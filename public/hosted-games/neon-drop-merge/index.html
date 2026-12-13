@@ -645,6 +645,14 @@
             gameOver = true;
             finalLine.textContent = `Final Score: ${score.toLocaleString()} • Best: ${bestScore.toLocaleString()}`;
             if (score >= 80) rewardTokens(10, 'Neon Merge Run!');
+            if (score > 0) {
+              try {
+                window.parent?.postMessage(
+                  { type: 'VIBEARCADE_SCORE', gameId: 'neon-drop-merge', score: Math.floor(score) },
+                  window.location.origin
+                );
+              } catch {}
+            }
             overlay.classList.remove('hidden');
           }
         } else {

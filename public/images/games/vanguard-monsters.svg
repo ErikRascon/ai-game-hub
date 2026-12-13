@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="vmBg" cx="50%" cy="42%" r="74%">
+      <stop offset="0%" stop-color="#261838"/>
+      <stop offset="55%" stop-color="#120d22"/>
+      <stop offset="100%" stop-color="#06050e"/>
+    </radialGradient>
+    <radialGradient id="vmG1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vmG2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="vmBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#vmBg)"/>
+  <ellipse cx="400" cy="225" rx="280" ry="175" fill="url(#vmG1)"/>
+  <ellipse cx="590" cy="145" rx="180" ry="130" fill="url(#vmG2)"/>
+  
+    <g filter="url(#vmBlur)">
+      <path d="M400 94 L506 146 L486 292 L400 356 L314 292 L294 146 Z" fill="#0e172a" stroke="#34d399" stroke-width="4"/>
+      <polygon points="348,188 378,208 352,220" fill="#fbbf24"/>
+      <polygon points="452,188 422,208 448,220" fill="#fbbf24"/>
+      <path d="M352 262 L372 246 L388 264 L400 246 L412 264 L428 246 L448 262" stroke="#c084fc" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </g>
+  
+</svg>

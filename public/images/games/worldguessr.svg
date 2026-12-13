@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="wgBg" cx="50%" cy="42%" r="74%">
+      <stop offset="0%" stop-color="#0e283a"/>
+      <stop offset="55%" stop-color="#081624"/>
+      <stop offset="100%" stop-color="#040a12"/>
+    </radialGradient>
+    <radialGradient id="wgG1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="wgG2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="wgBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#wgBg)"/>
+  <ellipse cx="400" cy="225" rx="280" ry="175" fill="url(#wgG1)"/>
+  <ellipse cx="590" cy="145" rx="180" ry="130" fill="url(#wgG2)"/>
+  
+    <g filter="url(#wgBlur)">
+      <circle cx="400" cy="236" r="128" fill="#091d30" stroke="#38bdf8" stroke-width="3.5"/>
+      <ellipse cx="400" cy="236" rx="62" ry="128" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2" fill="none"/>
+      <line x1="272" y1="236" x2="528" y2="236" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2"/>
+      <path d="M335 190 Q375 162 422 192 Q454 218 418 258 Q370 278 338 242 Z" fill="#10b981" fill-opacity="0.45"/>
+      <path d="M400 94 C368 94 348 118 348 144 C348 184 400 224 400 224 C400 224 452 184 452 144 C452 118 432 94 400 94 Z" fill="#fb7185" stroke="#fff1f2" stroke-width="3"/>
+      <circle cx="400" cy="144" r="16" fill="#090d16"/>
+    </g>
+  
+</svg>

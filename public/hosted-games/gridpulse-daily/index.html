@@ -308,10 +308,22 @@
               );
             } catch {}
           }
+          try {
+            const puzzleScore = Math.max(100, 1500 - moves * 45 + readStreak() * 150);
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_SCORE', gameId: 'gridpulse-daily', score: Math.floor(puzzleScore) },
+              window.location.origin
+            );
+          } catch {}
         } else {
           try {
             window.parent?.postMessage(
               { type: 'VIBEARCADE_REWARD', amount: 8, reason: 'GridPulse Circuit Clear' },
+              window.location.origin
+            );
+            const puzzleScore = Math.max(100, 1200 - moves * 40);
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_SCORE', gameId: 'gridpulse-daily', score: Math.floor(puzzleScore) },
               window.location.origin
             );
           } catch {}

@@ -133,6 +133,19 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
           </div>
         </div>
 
+        <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-white/[0.08] bg-[#080c14] px-3.5 py-2.5 transition hover:border-emerald-400/40">
+          <input
+            id="allowEmbed"
+            name="allow_embed"
+            type="checkbox"
+            class="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-emerald-500"
+          />
+          <div>
+            <span class="block text-sm font-semibold text-white">Allow On-Site Playable Embed</span>
+            <span class="block text-xs text-slate-400">Let players play your HTML5 build directly inside VibeArcade for top placement</span>
+          </div>
+        </label>
+
         <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 transition hover:border-amber-500/40">
           <input
             id="requiresWebGPU"
@@ -347,6 +360,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
     const playUrlInput = document.getElementById('playUrl');
     const genreSelect = document.getElementById('genre');
     const creationModeSelect = document.getElementById('creationMode');
+    const allowEmbedCheckbox = document.getElementById('allowEmbed');
     const webgpuCheckbox = document.getElementById('requiresWebGPU');
     const aiStackInput = document.getElementById('aiStack');
     const notesInput = document.getElementById('notes');
@@ -377,12 +391,16 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
       const playUrl = playUrlInput?.value.trim() || '';
       const genre = genreSelect?.value || 'Bullet Heaven';
       const creationMode = creationModeSelect?.value || 'ai-assisted';
+      const allowEmbed = Boolean(allowEmbedCheckbox?.checked);
       const requiresWebGPU = Boolean(webgpuCheckbox?.checked);
       const aiStack = aiStackInput?.value.trim() || '';
       const rawNotes = notesInput?.value.trim() || '';
 
       const noteSegments = [];
       noteSegments.push(`Creation Mode: ${creationMode}.`);
+      if (allowEmbed) {
+        noteSegments.push('On-Site Embed Opt-In: Yes.');
+      }
       noteSegments.push(`Requires WebGPU: ${requiresWebGPU ? 'Yes' : 'No'}.`);
       if (aiStack) {
         noteSegments.push(`Tech: ${aiStack}.`);

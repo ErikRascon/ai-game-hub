@@ -10,7 +10,8 @@ const boostedLaunchUrl =
   (import.meta.env.PUBLIC_BOOSTED_LAUNCH_URL || '').trim() ||
   'mailto:sponsors@vibearcade.gg?subject=Boosted%20Game%20Launch%20(%2429)&body=Hi%20VibeArcade%20Team%2C%0A%0AI%20would%20like%20to%20book%20a%20Boosted%20Launch%20for%20my%20browser%20game.%0A%0AGame%20Title%3A%0APlayable%20URL%3A%0AGenre%3A';
 
-const weeklySponsorMailto =
+const weeklySponsorUrl =
+  (import.meta.env.PUBLIC_WEEKLY_SPONSOR_URL || '').trim() ||
   'mailto:sponsors@vibearcade.gg?subject=Weekly%20Sponsor%20Slot%20Inquiry&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20are%20interested%20in%20booking%20a%20Weekly%20Sponsor%20Slot%20on%20VibeArcade.gg.%0A%0ACompany%20%2F%20Product%3A%0ATarget%20URL%3A%0APreferred%20Week%3A';
 
 const gameJamMailto =
@@ -127,7 +128,9 @@ const gameJamMailto =
 
       <div class="mt-7">
         <a
-          href={weeklySponsorMailto}
+          href={weeklySponsorUrl}
+          target={weeklySponsorUrl.startsWith('http') ? '_blank' : '_self'}
+          rel={weeklySponsorUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
           class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-5 py-3 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
         >
           <span>Reserve a Week</span>

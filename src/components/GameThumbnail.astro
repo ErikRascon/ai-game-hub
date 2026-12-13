@@ -28,12 +28,36 @@ const isOnSite = hostingType === 'self-hosted';
   <img
     src={bgArt}
     alt={`${title} cover artwork`}
-    class="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
+    class="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.04]"
     loading="lazy"
   />
 
-  <!-- Subtle edge scrim so corner chips stay crisp without darkening the illustration -->
-  <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d16]/70 via-transparent to-black/30"></div>
+  <!-- Restrained edge vignette -->
+  <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d16]/75 via-transparent to-black/28 transition duration-200 group-hover:bg-[#090d16]/25"></div>
+
+  <!-- Poki-style centered Hover Play Pill -->
+  <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center opacity-0 transition duration-200 group-hover:opacity-100">
+    <span
+      class:list={[
+        'inline-flex translate-y-1 scale-95 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-xl transition duration-200 group-hover:translate-y-0 group-hover:scale-100',
+        isOnSite
+          ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30'
+          : 'border border-white/20 bg-[#080c14]/90 text-white backdrop-blur-md',
+      ]}
+    >
+      {isOnSite ? (
+        <>
+          <Icon name="play-filled" class="h-3 w-3" />
+          <span>Play Now</span>
+        </>
+      ) : (
+        <>
+          <span>Open Game</span>
+          <Icon name="arrow-up-right" class="h-3.5 w-3.5 text-emerald-400" />
+        </>
+      )}
+    </span>
+  </div>
 
   <div class="absolute left-3 top-3 z-10">
     <span

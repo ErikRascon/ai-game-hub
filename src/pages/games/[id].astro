@@ -8,6 +8,8 @@ import SaveGameButton from '../../components/SaveGameButton';
 import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
 import EmbedBadge from '../../components/EmbedBadge.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
+import GameLeaderboard from '../../components/GameLeaderboard';
+import AdSlot from '../../components/AdSlot.astro';
 import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
@@ -100,7 +102,7 @@ const gameJsonLd = {
   ogImage={ogImagePath}
   jsonLd={gameJsonLd}
 >
-  <article class="mx-auto max-w-4xl">
+  <article id="gameDetailArticle" class="mx-auto max-w-4xl transition-[max-width] duration-200">
     <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-xs font-medium text-slate-400">
       <a href="/" class="hover:text-emerald-400">Games</a>
       <span class="text-slate-600">/</span>
@@ -148,6 +150,14 @@ const gameJsonLd = {
               <span>Pop Out</span>
               <Icon name="arrow-up-right" class="h-3.5 w-3.5 text-slate-400" />
             </a>
+            <button
+              type="button"
+              id="embeddedTheaterBtn"
+              class="hidden items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#080c14] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300 md:inline-flex"
+            >
+              <Icon name="expand" class="h-3.5 w-3.5 text-slate-400" />
+              <span>Theater</span>
+            </button>
             <button
               type="button"
               id="embeddedRestartBtn"
@@ -263,10 +273,17 @@ const gameJsonLd = {
       </div>
     </div>
 
+    <!-- Live Global & Daily Leaderboard for On-Site Arcade Games -->
+    {isSelfHosted && (
+      <GameLeaderboard client:load gameId={game.id} gameTitle={game.data.title} />
+    )}
+
     <!-- Concise Quick Notes & Tips -->
     <div class="prose-guide mt-6 rounded-2xl border border-white/[0.08] bg-[#0e1422]/80 p-5 sm:p-6">
       <Content />
     </div>
+
+    <AdSlot placement={`game_${game.id}`} />
 
     <!-- Play Next Recommendations -->
     {playNextGames.length > 0 && (
@@ -331,10 +348,18 @@ const gameJsonLd = {
   {isSelfHosted && (
     <script>
       const container = document.getElementById('embeddedGameContainer');
+      const articleEl = document.getElementById('gameDetailArticle');
       const iframe = document.getElementById('embeddedGameIframe') as HTMLIFrameElement | null;
       const loadingEl = document.getElementById('embeddedLoadingState');
       const fsBtn = document.getElementById('embeddedFullscreenBtn');
+      const theaterBtn = document.getElementById('embeddedTheaterBtn');
       const restartBtn = document.getElementById('embeddedRestartBtn');
+
+      theaterBtn?.addEventListener('click', () => {
+        if (!articleEl) return;
+        const expanded = articleEl.classList.toggle('max-w-none');
+        articleEl.classList.toggle('max-w-4xl', !expanded);
+      });
 
       iframe?.addEventListener('load', () => {
         loadingEl?.classList.add('hidden');

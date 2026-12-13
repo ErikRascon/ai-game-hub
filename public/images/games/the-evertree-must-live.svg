@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="etBg" cx="50%" cy="42%" r="74%">
+      <stop offset="0%" stop-color="#0e2b24"/>
+      <stop offset="55%" stop-color="#081715"/>
+      <stop offset="100%" stop-color="#040a09"/>
+    </radialGradient>
+    <radialGradient id="etG1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="etG2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="etBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#etBg)"/>
+  <ellipse cx="400" cy="225" rx="280" ry="175" fill="url(#etG1)"/>
+  <ellipse cx="590" cy="145" rx="180" ry="130" fill="url(#etG2)"/>
+  
+    <g filter="url(#etBlur)">
+      <path d="M380 390 Q392 310 385 245 Q340 215 310 190 M420 390 Q408 310 415 245 Q460 215 490 190" stroke="#a16207" stroke-width="14" stroke-linecap="round" fill="none"/>
+      <circle cx="400" cy="172" r="96" fill="#065f46" fill-opacity="0.65" stroke="#34d399" stroke-width="3.5"/>
+      <circle cx="332" cy="196" r="56" fill="#047857" fill-opacity="0.65" stroke="#6ee7b7" stroke-width="2.5"/>
+      <circle cx="468" cy="196" r="56" fill="#047857" fill-opacity="0.65" stroke="#6ee7b7" stroke-width="2.5"/>
+      <circle cx="400" cy="166" r="18" fill="#fef08a"/>
+      <circle cx="205" cy="280" r="8" fill="#fb7185"/><circle cx="602" cy="272" r="9" fill="#fb7185"/>
+    </g>
+  
+</svg>

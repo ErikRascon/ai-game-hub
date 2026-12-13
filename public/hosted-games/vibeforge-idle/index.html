@@ -522,6 +522,10 @@
             { type: 'VIBEARCADE_REWARD', amount: Math.min(40, 15 + pending * 5), reason: 'VibeForge Launch 2.0!' },
             window.location.origin
           );
+          window.parent?.postMessage(
+            { type: 'VIBEARCADE_SCORE', gameId: 'vibeforge-idle', score: Math.max(1, Math.floor(state.shards * 1000)) },
+            window.location.origin
+          );
         } catch {}
         save();
         renderAll();

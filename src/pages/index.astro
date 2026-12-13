@@ -2,27 +2,35 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SponsorSlot from '../components/SponsorSlot.astro';
+import AdSlot from '../components/AdSlot.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
 import Icon from '../components/Icon.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
 import NewsletterSignup from '../components/NewsletterSignup';
 import { GENRE_META, genreToSlug } from '../lib/genres';
 import { CREATION_MODES, CREATION_MODE_META, getCreationModeMeta } from '../lib/creationModes';
+import { getGameCoverImage } from '../lib/artwork';
 
 const rawGames = await getCollection('games');
 
+const PINNED_ORDER = ['vibe-jokers', 'neon-survivors', 'neon-drop-merge', 'azeroth-royale', 'neon-dodge'];
+
 const games = rawGames.sort((a, b) => {
-  if (a.id === 'neon-drop-merge') return -1;
-  if (b.id === 'neon-drop-merge') return 1;
-  if (a.id === 'neon-dodge') return -1;
-  if (b.id === 'neon-dodge') return 1;
+  const pa = PINNED_ORDER.indexOf(a.id);
+  const pb = PINNED_ORDER.indexOf(b.id);
+  if (pa !== -1 || pb !== -1) {
+    if (pa === -1) return 1;
+    if (pb === -1) return -1;
+    return pa - pb;
+  }
   if (a.data.featured !== b.data.featured) {
     return a.data.featured ? -1 : 1;
   }
   return b.data.editorScore - a.data.editorScore;
 });
 
-const heroFeatured = games.find((g) => g.id === 'neon-drop-merge') ?? games[0];
+const heroFeatured = games.find((g) => g.id === 'vibe-jokers') ?? games[0];
+const arcadeOriginals = games.filter((g) => g.data.hostingType === 'self-hosted');
 const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
 const allGamePaths = games.map((g) => `/games/${g.id}`);
 ---
@@ -49,11 +57,11 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
 
         <div class="mt-5 flex flex-wrap items-center gap-2.5">
           <a
-            href="/games/neon-drop-merge"
+            href="/games/vibe-jokers"
             class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400"
           >
             <Icon name="play-filled" class="h-3.5 w-3.5" />
-            <span>Play Neon Drop Merge</span>
+            <span>Play Vibe Jokers</span>
           </a>
           <a
             href="/prizes"
@@ -107,12 +115,64 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
     </div>
   </section>
 
-  <!-- Compact Player Retention Bar -->
+  <!-- Compact Player Profile & Retention Dock -->
   <MyArcadeDock client:load />
+
+  <!-- Poki-style Instant-Play Originals Quick-Launch Shelf -->
+  {arcadeOriginals.length > 0 && (
+    <section aria-label="Play Right Here" class="mb-7">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
+            <Icon name="gamepad" class="h-3.5 w-3.5" />
+          </span>
+          <h2 class="font-display text-base font-bold text-white sm:text-lg">
+            Play Right Here <span class="font-normal text-slate-400">({arcadeOriginals.length})</span>
+          </h2>
+        </div>
+        <a
+          href="/play"
+          class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+        >
+          <span>Full Arcade</span>
+          <Icon name="arrow-right" class="h-3.5 w-3.5" />
+        </a>
+      </div>
+
+      <div class="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+        {arcadeOriginals.map((game) => (
+          <a
+            href={`/games/${game.id}`}
+            class="arcade-card studio-card group relative w-44 shrink-0 overflow-hidden rounded-xl sm:w-48"
+          >
+            <div class="relative aspect-video w-full overflow-hidden bg-[#070b13]">
+              <img
+                src={getGameCoverImage(game.id, game.data.genre, game.data.coverImage)}
+                alt={game.data.title}
+                class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                loading="lazy"
+              />
+              <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d16]/85 via-transparent to-transparent"></div>
+              <span class="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-md transition group-hover:scale-110">
+                <Icon name="play-filled" class="h-3 w-3" />
+              </span>
+            </div>
+            <div class="px-3 py-2.5">
+              <div class="truncate font-display text-xs font-bold text-white transition group-hover:text-emerald-300">
+                {game.data.title}
+              </div>
+              <div class="mt-0.5 truncate text-[10px] font-medium text-slate-400">
+                {game.data.genre} &middot; Leaderboard
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
 
   <!-- Streamlined Discovery Controls -->
   <section class="mb-6 space-y-3">
-    <!-- Row 1: Single-line Genre Strip (scrollable on mobile, fits cleanly on desktop) -->
     <div
       id="genreFilters"
       class="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap"
@@ -133,7 +193,6 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
       ))}
     </div>
 
-    <!-- Row 2: Creation Mode Attribution + Sort + Search -->
     <div class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
       <div
         id="modeFilters"
@@ -203,17 +262,19 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
     </div>
   </section>
 
-  <!-- Clean Visual Game Cards -->
+  <!-- Full Visual Game Grid -->
   <section id="gamesGrid" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
     {games.map((game) => {
       const modeMeta = getCreationModeMeta(game.data.creationMode);
+      const pinRank = PINNED_ORDER.indexOf(game.id);
+      const featuredWeight = pinRank !== -1 ? 20 - pinRank : game.data.featured ? 5 : 0;
       return (
         <article
           data-game-id={game.id}
           data-genre={game.data.genre}
           data-mode={modeMeta.id}
           data-score={game.data.editorScore}
-          data-featured={game.id === 'neon-dodge' ? '2' : game.data.featured ? '1' : '0'}
+          data-featured={String(featuredWeight)}
           data-votes="0"
           data-search={`${game.data.title} ${game.data.tagline} ${game.data.genre} ${modeMeta.fullLabel}`.toLowerCase()}
           class="game-card arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl"
@@ -250,13 +311,19 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
                     <span>{modeMeta.shortLabel}</span>
                   </span>
                 </div>
-                <span
-                  class="vote-pill inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tabular-nums text-slate-400"
-                  title="Community Upvotes"
-                >
-                  <Icon name="chevron-up" class="h-3.5 w-3.5 text-slate-500" />
-                  <span class="vote-count">0</span>
-                </span>
+                <div class="flex shrink-0 items-center gap-1.5">
+                  <span class="hot-badge hidden items-center gap-0.5 rounded-full border border-amber-400/30 bg-amber-400/12 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-amber-300">
+                    <Icon name="flame" class="h-2.5 w-2.5" />
+                    <span>Hot</span>
+                  </span>
+                  <span
+                    class="vote-pill inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums text-slate-400"
+                    title="Community Upvotes"
+                  >
+                    <Icon name="chevron-up" class="h-3.5 w-3.5 text-slate-500" />
+                    <span class="vote-count">0</span>
+                  </span>
+                </div>
               </div>
 
               <h2 class="mt-2 font-display text-base font-bold text-white sm:text-lg">
@@ -273,6 +340,9 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
       );
     })}
   </section>
+
+  <!-- Optional Ad Slot (renders nothing until PUBLIC_ADSENSE_CLIENT is configured) -->
+  <AdSlot placement="homepage_bottom" />
 
   <!-- Compact Genre Hub Links -->
   <section class="mt-10 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-6 text-xs">
@@ -379,19 +449,33 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
 
     searchInput?.addEventListener('input', filterCards);
 
+    // Live D1 votes + Hot Trending highlights
     fetchAllVoteCounts().then((voteMap) => {
       cards.forEach((card) => {
         const id = card.dataset.gameId || '';
         const count = voteMap[id] ?? 0;
         card.dataset.votes = String(count);
         const countEl = card.querySelector('.vote-count');
-        if (countEl) {
-          countEl.textContent = String(count);
-        }
+        if (countEl) countEl.textContent = String(count);
       });
-      if (activeSort === 'votes') {
-        sortCards();
-      }
+      if (activeSort === 'votes') sortCards();
     });
+
+    fetch('/api/stats')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((stats) => {
+        const hotIds = new Set(Array.isArray(stats?.trendingGameIds) ? stats.trendingGameIds.slice(0, 5) : []);
+        cards.forEach((card) => {
+          const id = card.dataset.gameId || '';
+          if (hotIds.has(id)) {
+            const badge = card.querySelector('.hot-badge');
+            if (badge) {
+              badge.classList.remove('hidden');
+              badge.classList.add('inline-flex');
+            }
+          }
+        });
+      })
+      .catch(() => {});
   </script>
 </BaseLayout>

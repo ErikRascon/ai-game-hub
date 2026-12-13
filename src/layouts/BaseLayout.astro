@@ -26,6 +26,7 @@ const siteBase = Astro.site ?? new URL('https://ai-game-hub.pages.dev');
 const canonicalUrl = new URL(Astro.url.pathname, siteBase).toString();
 const resolvedOgImage = new URL(ogImage, siteBase).toString();
 const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim();
+const adsenseClient = (import.meta.env.PUBLIC_ADSENSE_CLIENT || '').trim();
 
 const path = Astro.url.pathname;
 const navItems = [
@@ -57,6 +58,13 @@ const navItems = [
     <title>{title} | VibeArcade</title>
     {jsonLd && (
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    )}
+    {adsenseClient && (
+      <script
+        async
+        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
+        crossorigin="anonymous"
+      ></script>
     )}
   </head>
   <body class="min-h-screen bg-[#080c14] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-100">

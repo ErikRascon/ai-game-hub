@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Flame, Play, Star } from 'lucide-react';
+import { Flame, Gift, Play, Star } from 'lucide-react';
+import { ARCADE_SPRITES, getSpriteById } from '../lib/sprites';
+import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
 
 interface DockEntry {
   id: string;
@@ -17,6 +19,7 @@ export default function MyArcadeDock() {
   const [saved, setSaved] = useState<DockEntry[]>([]);
   const [recent, setRecent] = useState<DockEntry[]>([]);
   const [dailyStreak, setDailyStreak] = useState<number>(0);
+  const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [tab, setTab] = useState<'recent' | 'saved'>('recent');
 
   useEffect(() => {
@@ -33,9 +36,16 @@ export default function MyArcadeDock() {
         setTab('saved');
       }
     } catch {}
+
+    setWallet(readWallet());
+    const onWallet = () => setWallet(readWallet());
+    window.addEventListener(WALLET_EVENT, onWallet);
+    return () => window.removeEventListener(WALLET_EVENT, onWallet);
   }, []);
 
   const activeItems = tab === 'saved' ? saved : recent.slice(0, 4);
+  const sprite = getSpriteById(wallet?.equippedSpriteId);
+  const unlockedCount = wallet ? Object.keys(wallet.unlocked).length : 0;
 
   return (
     <section
@@ -44,10 +54,24 @@ export default function MyArcadeDock() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            <Star className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+          <a
+            href="/prizes"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-200 transition hover:text-amber-200"
+            title="View your VibeArcade sprites and avatar"
+          >
+            {sprite ? (
+              <svg
+                viewBox="0 0 64 64"
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: sprite.svgInner }}
+              />
+            ) : (
+              <Star className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            )}
             <span>My Arcade</span>
-          </span>
+          </a>
+
           <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#080c14] p-0.5 text-xs font-medium">
             <button
               type="button"
@@ -74,13 +98,24 @@ export default function MyArcadeDock() {
           </div>
         </div>
 
-        <a
-          href="/play/gridpulse-daily"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/35 hover:text-emerald-300"
-        >
-          <Flame className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-          <span>Daily Streak: {dailyStreak}</span>
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/prizes"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-200 transition hover:border-amber-300/60"
+          >
+            <Gift className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <span className="tabular-nums">
+              {unlockedCount}/{ARCADE_SPRITES.length} Sprites
+            </span>
+          </a>
+          <a
+            href="/play/gridpulse-daily"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/35 hover:text-emerald-300"
+          >
+            <Flame className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            <span>Streak: {dailyStreak}</span>
+          </a>
+        </div>
       </div>
 
       {activeItems.length > 0 && (

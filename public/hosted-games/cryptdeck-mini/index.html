@@ -509,7 +509,14 @@
           : 'Tip: Draft Blight Surge + Venom Fang to melt late-floor bosses, or Emerald Aegis for heavy turns.';
         const btn = document.getElementById('modalBtn');
         btn.style.display = 'inline-block';
-        btn.textContent = won ? 'New Run ▶' : 'Retry Crypt ▶';
+        btn.textContent = won ? 'New Run' : 'Retry Crypt';
+        try {
+          const cryptScore = run.floor * 1000 + (won ? 5000 : 0) + Math.max(0, run.hp * 20);
+          window.parent?.postMessage(
+            { type: 'VIBEARCADE_SCORE', gameId: 'cryptdeck-mini', score: Math.floor(cryptScore) },
+            window.location.origin
+          );
+        } catch {}
         modal.classList.remove('hidden');
       }
 

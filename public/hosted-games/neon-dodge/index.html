@@ -497,6 +497,14 @@
             );
           } catch {}
         }
+        if (finalScore > 0) {
+          try {
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_SCORE', gameId: 'neon-dodge', score: finalScore },
+              window.location.origin
+            );
+          } catch {}
+        }
 
         overlayTitle.innerHTML = isNewBest ? 'New High <span>Score!</span>' : 'Run <span>Ended</span>';
         overlayDesc.textContent = isNewBest

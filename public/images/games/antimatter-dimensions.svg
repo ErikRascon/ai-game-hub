@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="adBg" cx="50%" cy="42%" r="74%">
+      <stop offset="0%" stop-color="#18183c"/>
+      <stop offset="55%" stop-color="#0b0d24"/>
+      <stop offset="100%" stop-color="#04050e"/>
+    </radialGradient>
+    <radialGradient id="adG1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="adG2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="adBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#adBg)"/>
+  <ellipse cx="400" cy="225" rx="280" ry="175" fill="url(#adG1)"/>
+  <ellipse cx="590" cy="145" rx="180" ry="130" fill="url(#adG2)"/>
+  
+    <g filter="url(#adBlur)">
+      <ellipse cx="400" cy="225" rx="220" ry="78" transform="rotate(-22 400 225)" stroke="#38bdf8" stroke-width="3" stroke-opacity="0.7"/>
+      <ellipse cx="400" cy="225" rx="220" ry="78" transform="rotate(22 400 225)" stroke="#c084fc" stroke-width="3" stroke-opacity="0.7"/>
+      <ellipse cx="400" cy="225" rx="145" ry="50" transform="rotate(66 400 225)" stroke="#34d399" stroke-width="2.5" stroke-opacity="0.75"/>
+      <circle cx="400" cy="225" r="34" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="4"/>
+      <path d="M376 225 C376 208 394 208 400 225 C406 242 424 242 424 225 C424 208 406 208 400 225 C394 242 376 242 376 225 Z" stroke="#ffffff" stroke-width="4.5" fill="none"/>
+    </g>
+    <circle cx="218" cy="146" r="6" fill="#38bdf8"/><circle cx="585" cy="306" r="7" fill="#c084fc"/><circle cx="515" cy="116" r="5" fill="#34d399"/>
+  
+</svg>

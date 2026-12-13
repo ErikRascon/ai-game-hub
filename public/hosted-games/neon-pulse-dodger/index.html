@@ -414,6 +414,14 @@
           localStorage.setItem(BEST_KEY, String(bestScore));
           bestEl.textContent = String(bestScore);
         }
+        if (finalScore > 0) {
+          try {
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_SCORE', gameId: 'neon-pulse-dodger', score: finalScore },
+              window.location.origin
+            );
+          } catch {}
+        }
 
         overlayTitle.innerHTML = 'Signal <span>Lost</span>';
         overlaySub.textContent =

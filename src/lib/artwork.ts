@@ -1,6 +1,8 @@
 import { genreToSlug } from './genres';
 
 const GAME_COVERS: Record<string, string> = {
+  'vibe-jokers': '/images/games/vibe-jokers.svg',
+  'neon-survivors': '/images/games/neon-survivors.svg',
   'neon-drop-merge': '/images/games/neon-drop-merge.svg',
   'neon-dodge': '/images/games/neon-dodge.svg',
   'azeroth-royale': '/images/games/azeroth-royale.svg',
@@ -8,6 +10,25 @@ const GAME_COVERS: Record<string, string> = {
   'gridpulse-daily': '/images/games/gridpulse-daily.jpg',
   'vibeforge-idle': '/images/games/vibeforge-idle.jpg',
   'cryptdeck-mini': '/images/games/cryptdeck-mini.jpg',
+  'antimatter-dimensions': '/images/games/antimatter-dimensions.svg',
+  'aqua-sort': '/images/games/aqua-sort.svg',
+  'azeroth-survivors': '/images/games/azeroth-survivors.svg',
+  'azeroth-survivors-reborn': '/images/games/azeroth-survivors-reborn.svg',
+  'cosyhex': '/images/games/cosyhex.svg',
+  'crystal-cracker': '/images/games/crystal-cracker.svg',
+  'dungeonbound': '/images/games/dungeonbound.svg',
+  'league-of-liars': '/images/games/league-of-liars.svg',
+  'lumiwisp': '/images/games/lumiwisp.svg',
+  'one-more-crypt': '/images/games/one-more-crypt.svg',
+  'pokerogue': '/images/games/pokerogue.svg',
+  'shadow-arena': '/images/games/shadow-arena.svg',
+  'smash-karts': '/images/games/smash-karts.svg',
+  'star-dominion': '/images/games/star-dominion.svg',
+  'suroi-io': '/images/games/suroi-io.svg',
+  'the-evertree-must-live': '/images/games/the-evertree-must-live.svg',
+  'vanguard-monsters': '/images/games/vanguard-monsters.svg',
+  'warcraft-survivors': '/images/games/warcraft-survivors.svg',
+  'worldguessr': '/images/games/worldguessr.svg',
 };
 
 export function getGenreCoverImage(genre: string): string {
@@ -19,7 +40,10 @@ export function getGameCoverImage(
   genre: string,
   explicitCover?: string
 ): string {
-  if (explicitCover) return explicitCover;
+  if (explicitCover && !explicitCover.startsWith('/images/genres/')) {
+    return explicitCover;
+  }
   if (GAME_COVERS[gameId]) return GAME_COVERS[gameId];
+  if (explicitCover) return explicitCover;
   return getGenreCoverImage(genre);
 }

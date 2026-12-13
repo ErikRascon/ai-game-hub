@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="siBg" cx="50%" cy="42%" r="74%">
+      <stop offset="0%" stop-color="#1c2b22"/>
+      <stop offset="55%" stop-color="#0d1713"/>
+      <stop offset="100%" stop-color="#050a08"/>
+    </radialGradient>
+    <radialGradient id="siG1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="siG2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="siBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#siBg)"/>
+  <ellipse cx="400" cy="225" rx="280" ry="175" fill="url(#siG1)"/>
+  <ellipse cx="590" cy="145" rx="180" ry="130" fill="url(#siG2)"/>
+  
+    <g filter="url(#siBlur)">
+      <circle cx="400" cy="225" r="180" stroke="#f43f5e" stroke-opacity="0.6" stroke-width="4" stroke-dasharray="14 10"/>
+      <rect x="240" y="138" width="90" height="54" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
+      <rect x="492" y="254" width="84" height="58" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
+      <circle cx="385" cy="232" r="32" fill="#f59e0b" stroke="#090d16" stroke-width="4"/>
+      <rect x="405" y="224" width="48" height="14" rx="4" fill="#cbd5e1"/>
+      <line x1="458" y1="231" x2="575" y2="210" stroke="#fef08a" stroke-width="3" stroke-dasharray="10 8"/>
+    </g>
+  
+</svg>
