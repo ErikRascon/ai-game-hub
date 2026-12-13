@@ -1,0 +1,128 @@
+---
+import {
+  buildGenreVectorArtwork,
+  getGenrePalette,
+  hashSeed,
+} from '../lib/thumbnailSvg';
+import { getGameCoverImage } from '../lib/artwork';
+
+interface Props {
+  id: string;
+  title: string;
+  genre: string;
+  hostingType: 'external' | 'self-hosted';
+  editorScore?: number;
+  coverImage?: string;
+  showTitleOverlay?: boolean;
+}
+
+const {
+  id,
+  title,
+  genre,
+  hostingType,
+  editorScore,
+  coverImage,
+  showTitleOverlay = true,
+} = Astro.props;
+
+const seed = hashSeed(`${id}:${title}`);
+const palette = getGenrePalette(genre);
+const vectorArtwork = buildGenreVectorArtwork(genre, seed, palette);
+const bgArt = getGameCoverImage(id, genre, coverImage);
+const isOnSite = hostingType === 'self-hosted';
+const gradientId = `thumb-bg-${seed}`;
+const gridId = `thumb-grid-${seed}`;
+const shortTitle = title.length > 24 ? `${title.slice(0, 23)}…` : title;
+---
+
+<div class="relative aspect-video w-full overflow-hidden bg-slate-950">
+  <!-- Subtle blended art backdrop -->
+  <img
+    src={bgArt}
+    alt={title}
+    class="absolute inset-0 h-full w-full object-cover opacity-55 transition duration-300 group-hover:scale-105"
+    loading="lazy"
+  />
+
+  <!-- Deterministic bespoke SVG vector illustration & typography -->
+  <svg
+    viewBox="0 0 640 360"
+    class="relative z-10 h-full w-full"
+    role="img"
+    aria-label={`${title} (${genre}) cover artwork`}
+    preserveAspectRatio="xMidYMid slice"
+  >
+    <defs>
+      <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color={palette.bgStart} stop-opacity="0.72" />
+        <stop offset="100%" stop-color={palette.bgEnd} stop-opacity="0.88" />
+      </linearGradient>
+      <pattern id={gridId} width="32" height="32" patternUnits="userSpaceOnUse">
+        <path
+          d="M 32 0 L 0 0 0 32"
+          fill="none"
+          stroke={palette.primary}
+          stroke-width="0.7"
+          opacity="0.16"
+        />
+      </pattern>
+    </defs>
+
+    <rect width="640" height="360" fill={`url(#${gradientId})`} />
+    <rect width="640" height="360" fill={`url(#${gridId})`} />
+
+    <g set:html={vectorArtwork} />
+
+    <!-- Bottom scrim for crisp custom typography -->
+    <rect x="0" y="210" width="640" height="150" fill="#020617" opacity="0.58" />
+
+    {showTitleOverlay && (
+      <g>
+        <text
+          x="26"
+          y="290"
+          font-family="system-ui, -apple-system, Segoe UI, sans-serif"
+          font-size="13"
+          font-weight="800"
+          letter-spacing="2"
+          fill={palette.primary}
+        >
+          {genre.toUpperCase()}
+        </text>
+        <text
+          x="26"
+          y="330"
+          font-family="system-ui, -apple-system, Segoe UI, sans-serif"
+          font-size="30"
+          font-weight="900"
+          fill="#ffffff"
+        >
+          {shortTitle}
+        </text>
+      </g>
+    )}
+  </svg>
+
+  <!-- Crisp PLAYABLE ON-SITE vs EXTERNAL badge -->
+  <div class="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5">
+    <span
+      class:list={[
+        'rounded-md px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow',
+        isOnSite
+          ? 'bg-emerald-500 text-slate-950'
+          : 'border border-slate-700/90 bg-slate-950/90 text-cyan-300 backdrop-blur',
+      ]}
+    >
+      {isOnSite ? '▶ PLAYABLE ON-SITE' : 'EXTERNAL'}
+    </span>
+  </div>
+
+  {typeof editorScore === 'number' && (
+    <div class="absolute right-3 top-3 z-20">
+      <span class="rounded-md border border-emerald-400/35 bg-slate-950/90 px-2 py-0.5 text-[11px] font-extrabold text-emerald-300 backdrop-blur">
+        {editorScore}/10
+      </span>
+    </div>
+  )}
+</div>

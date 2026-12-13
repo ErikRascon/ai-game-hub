@@ -28,7 +28,7 @@ export default function TrackedPlayButton({
       onClick={handleClick}
       className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
     >
-      {isSelfHosted ? 'Play In Browser Now ▶' : 'Play Official Web Build ↗'}
+      {isSelfHosted ? 'Open Full Arcade View ▶' : 'Play Official Web Build ↗'}
     </a>
   );
 }

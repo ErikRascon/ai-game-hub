@@ -30,14 +30,18 @@ const { game, relatedGuides } = Astro.props;
 const { Content } = await render(game);
 const genreSlug = genreToSlug(game.data.genre);
 const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
+const isSelfHosted = game.data.hostingType === 'self-hosted';
+const embedSrc = game.data.embedUrl || game.data.playUrl;
+const ogImagePath = `/og/${game.id}.svg`;
 const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
+
 const gameJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'VideoGame',
   name: game.data.title,
   description: game.data.tagline,
   genre: game.data.genre,
-  image: `${siteOrigin}${cover}`,
+  image: `${siteOrigin}${ogImagePath}`,
   gamePlatform: 'Web Browser',
   applicationCategory: 'Game',
   operatingSystem: 'Any (Web Browser)',
@@ -65,7 +69,7 @@ const gameJsonLd = {
 <BaseLayout
   title={game.data.title}
   description={game.data.tagline}
-  ogImage={cover}
+  ogImage={ogImagePath}
   jsonLd={gameJsonLd}
 >
   <article class="mx-auto max-w-4xl">
@@ -79,49 +83,104 @@ const gameJsonLd = {
       <span class="text-slate-200">{game.data.title}</span>
     </nav>
 
-    <!-- Visual Hero Card -->
-    <div class="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
-      <div class="relative aspect-[21/9] w-full overflow-hidden bg-slate-950">
-        <img
-          src={cover}
-          alt={game.data.title}
-          class="h-full w-full object-cover"
-        />
-        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent"></div>
-        <div class="absolute left-5 top-5 flex flex-wrap items-center gap-2">
-          <a
-            href={`/genres/${genreSlug}`}
-            class="rounded-md bg-slate-950/85 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300 backdrop-blur hover:bg-emerald-500 hover:text-slate-950"
-          >
-            {game.data.genre}
-          </a>
-          {game.data.hostingType === 'self-hosted' && (
-            <span class="rounded-md bg-emerald-500 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-950">
-              Instant On-Site Play ▶
-            </span>
-          )}
-          {game.data.requiresWebGPU && (
-            <span class="rounded-md bg-amber-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-200 backdrop-blur">
-              Requires WebGPU
-            </span>
-          )}
+    {/* Directly Embedded Responsive Player for Native Hosted Games */}
+    {isSelfHosted && (
+      <section class="mb-8 overflow-hidden rounded-3xl border border-emerald-500/40 bg-slate-900 shadow-2xl shadow-emerald-950/30">
+        <div
+          id="embeddedGameContainer"
+          class="relative aspect-video w-full bg-slate-950"
+        >
+          <iframe
+            id="embeddedGameIframe"
+            src={embedSrc}
+            title={`Play ${game.data.title}`}
+            allow="fullscreen; gamepad; autoplay"
+            sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+            class="h-full w-full border-0"
+          ></iframe>
         </div>
-        <span class="absolute right-5 top-5 rounded-xl border border-emerald-400/40 bg-slate-950/85 px-3.5 py-1.5 text-sm font-black text-emerald-300 backdrop-blur">
-          {game.data.editorScore}/10
-        </span>
-      </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900/95 px-5 py-3.5">
+          <div class="flex items-center gap-2.5 text-xs font-bold">
+            <span class="rounded bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
+              ▶ PLAYABLE ON-SITE
+            </span>
+            <span class="text-slate-300">Playing {game.data.title} natively in browser</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="embeddedRestartBtn"
+              class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/60 hover:text-emerald-300"
+            >
+              Restart ↻
+            </button>
+            <button
+              type="button"
+              id="embeddedFullscreenBtn"
+              class="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
+            >
+              Fullscreen ⛶
+            </button>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- Visual Info Card -->
+    <div class="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
+      {!isSelfHosted && (
+        <div class="relative aspect-[21/9] w-full overflow-hidden bg-slate-950">
+          <img
+            src={cover}
+            alt={game.data.title}
+            class="h-full w-full object-cover"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent"></div>
+          <div class="absolute left-5 top-5 flex flex-wrap items-center gap-2">
+            <a
+              href={`/genres/${genreSlug}`}
+              class="rounded-md bg-slate-950/85 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300 backdrop-blur hover:bg-emerald-500 hover:text-slate-950"
+            >
+              {game.data.genre}
+            </a>
+            <span class="rounded-md border border-slate-700 bg-slate-950/85 px-3 py-1 text-xs font-bold uppercase tracking-wider text-cyan-300 backdrop-blur">
+              EXTERNAL
+            </span>
+            {game.data.requiresWebGPU && (
+              <span class="rounded-md bg-amber-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-200 backdrop-blur">
+                Requires WebGPU
+              </span>
+            )}
+          </div>
+          <span class="absolute right-5 top-5 rounded-xl border border-emerald-400/40 bg-slate-950/85 px-3.5 py-1.5 text-sm font-black text-emerald-300 backdrop-blur">
+            {game.data.editorScore}/10
+          </span>
+        </div>
+      )}
 
       <div class="p-6 sm:p-8">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Engine: <span class="text-slate-200">{game.data.engine}</span>
-          {game.data.featured && (
-            <span class="ml-2 rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
-              {game.data.sponsorLabel || 'Featured'}
-            </span>
-          )}
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div class="flex flex-wrap items-center gap-2">
+            <a
+              href={`/genres/${genreSlug}`}
+              class="rounded bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950"
+            >
+              {game.data.genre}
+            </a>
+            <span>•</span>
+            <span>Engine: <strong class="text-slate-200">{game.data.engine}</strong></span>
+            {game.data.featured && (
+              <span class="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
+                {game.data.sponsorLabel || 'Featured'}
+              </span>
+            )}
+          </div>
+          <span class="rounded-lg bg-emerald-500/15 px-3 py-1 text-xs font-black text-emerald-300">
+            Editor Score: {game.data.editorScore}/10
+          </span>
         </div>
 
-        <h1 class="mt-2 text-3xl font-black text-white sm:text-4xl">{game.data.title}</h1>
+        <h1 class="mt-3 text-3xl font-black text-white sm:text-4xl">{game.data.title}</h1>
         <p class="mt-3 text-base leading-relaxed text-slate-300 sm:text-lg">{game.data.tagline}</p>
 
         {game.data.requiresWebGPU && <WebGPUCheck client:load />}
@@ -150,6 +209,7 @@ const gameJsonLd = {
               client:load
               gameId={game.id}
               gameTitle={game.data.title}
+              showShare={false}
             />
             <SaveGameButton
               client:load
@@ -157,7 +217,7 @@ const gameJsonLd = {
               gameTitle={game.data.title}
               genre={game.data.genre}
               cover={cover}
-              isPlayable={game.data.hostingType === 'self-hosted'}
+              isPlayable={isSelfHosted}
             />
           </div>
           <span class="text-xs text-slate-500">
@@ -215,4 +275,30 @@ const gameJsonLd = {
       <NewsletterSignup client:visible compact source={`game_${game.id}`} />
     </div>
   </article>
+
+  {isSelfHosted && (
+    <script>
+      const container = document.getElementById('embeddedGameContainer');
+      const iframe = document.getElementById('embeddedGameIframe') as HTMLIFrameElement | null;
+      const fsBtn = document.getElementById('embeddedFullscreenBtn');
+      const restartBtn = document.getElementById('embeddedRestartBtn');
+
+      fsBtn?.addEventListener('click', async () => {
+        if (!container) return;
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await container.requestFullscreen();
+          }
+        } catch {}
+      });
+
+      restartBtn?.addEventListener('click', () => {
+        if (!iframe) return;
+        const src = iframe.getAttribute('src');
+        if (src) iframe.setAttribute('src', src);
+      });
+    </script>
+  )}
 </BaseLayout>

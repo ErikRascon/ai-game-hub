@@ -2,9 +2,10 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import SponsorSlot from '../../components/SponsorSlot.astro';
+import GameThumbnail from '../../components/GameThumbnail.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { GENRE_META, type GenreMeta } from '../../lib/genres';
-import { getGameCoverImage, getGenreCoverImage } from '../../lib/artwork';
+import { getGenreCoverImage } from '../../lib/artwork';
 
 export async function getStaticPaths() {
   const [games, guides] = await Promise.all([
@@ -31,7 +32,7 @@ export async function getStaticPaths() {
       );
 
     return {
-      params: { slug: meta.slug },
+      params: { genre: meta.slug },
       props: { meta, genreGames, genreGuides },
     };
   });
@@ -46,12 +47,57 @@ interface Props {
 const { meta, genreGames, genreGuides } = Astro.props;
 const otherGenres = GENRE_META.filter((g) => g.slug !== meta.slug);
 const genreCover = getGenreCoverImage(meta.name);
+const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
+
+const collectionJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `Best ${meta.name} Browser Games | VibeArcade.gg`,
+  description: meta.seoDescription,
+  url: `${siteOrigin}/genres/${meta.slug}`,
+  numberOfItems: genreGames.length,
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: genreGames.length,
+    itemListElement: genreGames.map((game, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: {
+        '@type': 'VideoGame',
+        name: game.data.title,
+        description: game.data.tagline,
+        genre: game.data.genre,
+        gamePlatform: 'Web Browser',
+        applicationCategory: 'Game',
+        operatingSystem: 'Any (Web Browser)',
+        url: `${siteOrigin}/games/${game.id}`,
+        image: `${siteOrigin}/og/${game.id}.svg`,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+        review: {
+          '@type': 'Review',
+          author: { '@type': 'Organization', name: 'VibeArcade.gg' },
+          reviewRating: {
+            '@type': 'Rating',
+            ratingValue: game.data.editorScore,
+            bestRating: 10,
+            worstRating: 1,
+          },
+        },
+      },
+    })),
+  },
+};
 ---
 
 <BaseLayout
-  title={`Best ${meta.name} Browser Games`}
+  title={`Best ${meta.name} Browser Games (${genreGames.length} Free Picks)`}
   description={meta.seoDescription}
   ogImage={genreCover}
+  jsonLd={collectionJsonLd}
 >
   <nav class="mb-6 flex items-center gap-2 text-xs font-medium text-slate-400">
     <a href="/" class="hover:text-emerald-400">Home</a>
@@ -70,7 +116,7 @@ const genreCover = getGenreCoverImage(meta.name);
     <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/35"></div>
     <div class="relative z-10">
       <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300">
-        {genreGames.length} Curated {genreGames.length === 1 ? 'Game' : 'Games'}
+        {genreGames.length} Curated {genreGames.length === 1 ? 'Game' : 'Games'} • {genreGuides.length} Strategy {genreGuides.length === 1 ? 'Guide' : 'Guides'}
       </div>
       <h1 class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
         Best <span class="text-emerald-400">{meta.name}</span> Browser Games
@@ -87,57 +133,38 @@ const genreCover = getGenreCoverImage(meta.name);
 
   {genreGames.length > 0 ? (
     <section class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {genreGames.map((game) => {
-        const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
-        return (
-          <a
-            href={`/games/${game.id}`}
-            class="arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
-          >
-            <div>
-              <div class="relative aspect-video overflow-hidden bg-slate-950">
-                <img
-                  src={cover}
-                  alt={game.data.title}
-                  class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  loading="lazy"
-                />
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent"></div>
-                <div class="absolute left-3 top-3 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
-                  {game.data.hostingType === 'self-hosted' && (
-                    <span class="rounded bg-emerald-500 px-2 py-0.5 text-slate-950">
-                      On-Site ▶
-                    </span>
-                  )}
-                  {game.data.featured && game.data.hostingType !== 'self-hosted' && (
-                    <span class="rounded bg-amber-400 px-2 py-0.5 text-slate-950">
-                      {game.data.sponsorLabel || 'Featured'}
-                    </span>
-                  )}
-                </div>
-                <span class="absolute right-3 top-3 rounded bg-slate-950/85 px-2 py-0.5 text-xs font-extrabold text-emerald-300 backdrop-blur">
-                  {game.data.editorScore}/10
-                </span>
-              </div>
+      {genreGames.map((game) => (
+        <a
+          href={`/games/${game.id}`}
+          class="arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
+        >
+          <div>
+            <GameThumbnail
+              id={game.id}
+              title={game.data.title}
+              genre={game.data.genre}
+              hostingType={game.data.hostingType}
+              editorScore={game.data.editorScore}
+              coverImage={game.data.coverImage}
+            />
 
-              <div class="p-5 pb-3">
-                <h2 class="text-xl font-extrabold text-white group-hover:text-emerald-300">
-                  {game.data.title}
-                </h2>
-                <p class="mt-1.5 text-sm text-slate-400">{game.data.tagline}</p>
-              </div>
+            <div class="p-5 pb-3">
+              <h2 class="text-xl font-extrabold text-white group-hover:text-emerald-300">
+                {game.data.title}
+              </h2>
+              <p class="mt-1.5 text-sm text-slate-400">{game.data.tagline}</p>
             </div>
+          </div>
 
-            <div class="flex flex-wrap gap-1.5 px-5 pb-5 pt-2">
-              {game.data.aiStack.map((tech) => (
-                <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
-                  {tech}
-                </span>
-              ))}
-            </div>
-          </a>
-        );
-      })}
+          <div class="flex flex-wrap gap-1.5 px-5 pb-5 pt-2">
+            {game.data.aiStack.map((tech) => (
+              <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
+                {tech}
+              </span>
+            ))}
+          </div>
+        </a>
+      ))}
     </section>
   ) : (
     <section class="rounded-2xl border border-dashed border-slate-800 bg-slate-900/60 p-10 text-center">
@@ -178,7 +205,7 @@ const genreCover = getGenreCoverImage(meta.name);
         {genreGuides.map((guide) => (
           <a
             href={`/guides/${guide.id}`}
-            class="rounded-xl border border-slate-800 bg-slate-900 p-5 transition hover:border-emerald-500/60"
+            class="arcade-card rounded-xl border border-slate-800 bg-slate-900 p-5 hover:border-emerald-500/60"
           >
             <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
               {guide.data.guideType}

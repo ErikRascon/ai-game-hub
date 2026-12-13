@@ -27,6 +27,15 @@ function extractPlayUrl(mdxContent) {
   return (playUrlMatch[1] || playUrlMatch[2] || playUrlMatch[3] || '').trim();
 }
 
+const BLOCKED_GENERIC_HOSTS = new Set([
+  'itch.io',
+  'www.itch.io',
+  'github.com',
+  'www.github.com',
+  'example.com',
+  'www.example.com',
+]);
+
 function assertSpecificGameUrl(rawUrl, label = 'playUrl') {
   let parsed;
   try {
@@ -37,6 +46,13 @@ function assertSpecificGameUrl(rawUrl, label = 'playUrl') {
 
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error(`Invalid ${label}: "${rawUrl}" must use http:// or https://.`);
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (BLOCKED_GENERIC_HOSTS.has(host) || host.endsWith('.example.com')) {
+    throw new Error(
+      `Invalid ${label}: "${rawUrl}" points to a generic/non-game host (${host}). Expected a direct playable game URL.`
+    );
   }
 
   if (parsed.pathname === '/' || parsed.pathname.replace(/\/+$/, '') === '') {

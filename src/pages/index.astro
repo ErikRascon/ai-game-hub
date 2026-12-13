@@ -2,10 +2,11 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SponsorSlot from '../components/SponsorSlot.astro';
+import GameThumbnail from '../components/GameThumbnail.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
 import NewsletterSignup from '../components/NewsletterSignup';
 import { GENRE_META, genreToSlug } from '../lib/genres';
-import { getGameCoverImage, getGenreCoverImage } from '../lib/artwork';
+import { getGenreCoverImage } from '../lib/artwork';
 
 const [rawGames, guides] = await Promise.all([
   getCollection('games'),
@@ -13,127 +14,122 @@ const [rawGames, guides] = await Promise.all([
 ]);
 
 const games = rawGames.sort((a, b) => {
+  if (a.id === 'neon-dodge') return -1;
+  if (b.id === 'neon-dodge') return 1;
   if (a.data.featured !== b.data.featured) {
     return a.data.featured ? -1 : 1;
   }
   return b.data.editorScore - a.data.editorScore;
 });
 
+const neonDodge = games.find((g) => g.id === 'neon-dodge');
 const arcadeOriginals = games.filter((g) => g.data.hostingType === 'self-hosted');
 const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
-const allGamePaths = games.map((g) =>
-  g.data.hostingType === 'self-hosted' ? `/play/${g.id}` : `/games/${g.id}`
-);
+const allGamePaths = games.map((g) => `/games/${g.id}`);
 ---
 
 <BaseLayout title="Best AI-Made & Indie Browser Games">
-  <!-- Full-Bleed Custom Art Hero -->
-  <section class="relative mb-8 overflow-hidden rounded-3xl border border-emerald-500/30 bg-slate-900 shadow-2xl shadow-emerald-950/30">
+  <!-- Full-Bleed Custom Art Hero featuring Neon Dodge -->
+  <section class="relative mb-8 overflow-hidden rounded-3xl border border-emerald-500/35 bg-slate-900 shadow-2xl shadow-emerald-950/30">
     <img
       src="/images/hero-arcade.jpg"
       alt="VibeArcade cyber arcade showcase"
       class="absolute inset-0 h-full w-full object-cover object-center opacity-45"
     />
-    <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-slate-950/35"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-slate-950/40"></div>
 
-    <div class="relative z-10 p-7 sm:p-10 lg:p-12">
-      <div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300 backdrop-blur">
-        <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>
-        {games.length} Curated Games • {arcadeOriginals.length} Instant-Play Originals • {guides.length} Deep Guides
+    <div class="relative z-10 grid gap-8 p-7 sm:p-10 lg:grid-cols-12 lg:items-center lg:p-12">
+      <div class="lg:col-span-7">
+        <div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300 backdrop-blur">
+          <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>
+          {games.length} Curated Games • {arcadeOriginals.length} Playable On-Site • {guides.length} Guides
+        </div>
+
+        <h1 class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
+          Play the Best <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">AI-Made</span> &amp; Indie Browser Games
+        </h1>
+
+        <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
+          Zero downloads, zero broken prototypes. Play native HTML5 arcade originals right in your tab, chase daily puzzle streaks, and master meta build guides.
+        </p>
+
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <a
+            href="/games/neon-dodge"
+            class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400"
+          >
+            Play Neon Dodge Now ▶
+          </a>
+          <a
+            href="/play/gridpulse-daily"
+            class="inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-5 py-3 text-sm font-bold text-amber-200 backdrop-blur transition hover:bg-amber-400 hover:text-slate-950"
+          >
+            ⚡ Daily Puzzle
+          </a>
+          <button
+            type="button"
+            id="surpriseMeBtn"
+            class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/80 px-5 py-3 text-sm font-bold text-slate-200 backdrop-blur transition hover:border-emerald-400 hover:text-emerald-300"
+          >
+            🎲 Surprise Me
+          </button>
+        </div>
       </div>
 
-      <h1 class="mt-4 max-w-2xl text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl">
-        Play the Best <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">AI-Made</span> &amp; Indie Browser Games
-      </h1>
-
-      <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-        Zero downloads, zero broken prototypes. Play original arcade hits right in your tab, chase daily puzzle streaks, and master meta build guides.
-      </p>
-
-      <div class="mt-7 flex flex-wrap items-center gap-3">
-        <a
-          href="/play"
-          class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400"
-        >
-          Launch Instant Arcade ▶
-        </a>
-        <a
-          href="/play/gridpulse-daily"
-          class="inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-5 py-3 text-sm font-bold text-amber-200 backdrop-blur transition hover:bg-amber-400 hover:text-slate-950"
-        >
-          ⚡ Today&apos;s Daily Puzzle
-        </a>
-        <button
-          type="button"
-          id="surpriseMeBtn"
-          class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/80 px-5 py-3 text-sm font-bold text-slate-200 backdrop-blur transition hover:border-emerald-400 hover:text-emerald-300"
-        >
-          🎲 Surprise Me
-        </button>
-      </div>
+      {neonDodge && (
+        <div class="lg:col-span-5">
+          <a
+            href="/games/neon-dodge"
+            class="arcade-card group block overflow-hidden rounded-2xl border border-emerald-400/50 bg-slate-950/90 shadow-2xl"
+          >
+            <GameThumbnail
+              id={neonDodge.id}
+              title={neonDodge.data.title}
+              genre={neonDodge.data.genre}
+              hostingType={neonDodge.data.hostingType}
+              editorScore={neonDodge.data.editorScore}
+              coverImage={neonDodge.data.coverImage}
+            />
+            <div class="flex items-center justify-between gap-3 p-4">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  ★ Featured Native Mini-Game
+                </div>
+                <div class="text-sm font-extrabold text-white group-hover:text-emerald-300">
+                  Play Neon Dodge — Keyboard &amp; Mobile Touch
+                </div>
+              </div>
+              <span class="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-slate-950">
+                Play ▶
+              </span>
+            </div>
+          </a>
+        </div>
+      )}
     </div>
   </section>
 
-  <!-- Personalized Saved & Recently Played Dock -->
+  <!-- Player Retention Bar (Continue Playing, Saved Games & Daily Streak) -->
   <MyArcadeDock client:load />
 
-  <!-- Instant-Play On-Site Arcade Originals -->
-  {arcadeOriginals.length > 0 && (
-    <section class="mb-10">
-      <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">
-            Play Directly Inside VibeArcade — Zero Redirects
-          </span>
-          <h2 class="mt-1 text-2xl font-extrabold text-white">
-            Instant-Play Arcade Originals
-          </h2>
-        </div>
-        <a href="/play" class="text-xs font-bold text-emerald-400 hover:underline">
-          Open Full Arcade ({arcadeOriginals.length}) →
-        </a>
+  <!-- Direct SEO Genre Hub Pills -->
+  <section class="mb-8 rounded-2xl border border-slate-800/90 bg-slate-900/70 p-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+        Browse Genre Pages:
+      </span>
+      <div class="flex flex-wrap gap-2">
+        {GENRE_META.map((meta) => (
+          <a
+            href={`/genres/${meta.slug}`}
+            class="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-emerald-500/60 hover:text-emerald-300"
+          >
+            {meta.name}
+          </a>
+        ))}
       </div>
-
-      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {arcadeOriginals.map((game) => {
-          const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
-          return (
-            <a
-              href={`/play/${game.id}`}
-              class="arcade-card group overflow-hidden rounded-2xl border border-emerald-500/35 bg-slate-900/90"
-            >
-              <div class="relative aspect-video overflow-hidden bg-slate-950">
-                <img
-                  src={cover}
-                  alt={game.data.title}
-                  class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  loading="eager"
-                />
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent"></div>
-                <span class="absolute left-3 top-3 rounded-md bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950 shadow">
-                  ▶ Play Now
-                </span>
-                <span class="absolute right-3 top-3 rounded-md bg-slate-950/85 px-2 py-0.5 text-[11px] font-bold text-emerald-300 backdrop-blur">
-                  {game.data.editorScore}/10
-                </span>
-              </div>
-              <div class="p-4">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                  {game.data.genre}
-                </div>
-                <h3 class="mt-1 text-lg font-extrabold text-white group-hover:text-emerald-300">
-                  {game.data.title}
-                </h3>
-                <p class="mt-1 line-clamp-2 text-xs text-slate-400">
-                  {game.data.tagline}
-                </p>
-              </div>
-            </a>
-          );
-        })}
-      </div>
-    </section>
-  )}
+    </div>
+  </section>
 
   <div class="mb-8">
     <SponsorSlot placement="homepage_mid" />
@@ -145,11 +141,11 @@ const allGamePaths = games.map((g) =>
       <div>
         <h2 class="text-2xl font-extrabold text-white">Full Browser Game Directory</h2>
         <p class="text-sm text-slate-400">
-          Every game tested for instant browser play—filter by genre, search by AI stack, or sort by community upvotes.
+          Every game card includes bespoke vector artwork, verified status, and live community upvotes.
         </p>
       </div>
-      <a href="/submit" class="text-xs font-bold text-emerald-400 hover:underline">
-        + Submit Your Game
+      <a href="/play" class="text-xs font-bold text-emerald-400 hover:underline">
+        View All {arcadeOriginals.length} On-Site Originals →
       </a>
     </div>
 
@@ -201,80 +197,74 @@ const allGamePaths = games.map((g) =>
     </div>
   </section>
 
-  <!-- Visual Game Cards Grid -->
+  <!-- Visual Game Cards Grid with GameThumbnail SVG Art & Linked Genre Pills -->
   <section id="gamesGrid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-    {games.map((game) => {
-      const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
-      return (
-        <a
-          href={`/games/${game.id}`}
-          data-game-id={game.id}
-          data-genre={game.data.genre}
-          data-score={game.data.editorScore}
-          data-featured={game.data.featured ? '1' : '0'}
-          data-votes="0"
-          data-search={`${game.data.title} ${game.data.tagline} ${game.data.aiStack.join(' ')} ${game.data.genre}`.toLowerCase()}
-          class="game-card arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 hover:border-emerald-500/60"
-        >
-          <div>
-            <div class="relative aspect-video overflow-hidden bg-slate-950">
-              <img
-                src={cover}
-                alt={game.data.title}
-                class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                loading="lazy"
-              />
-              <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/20 to-transparent"></div>
+    {games.map((game) => (
+      <article
+        data-game-id={game.id}
+        data-genre={game.data.genre}
+        data-score={game.data.editorScore}
+        data-featured={game.id === 'neon-dodge' ? '2' : game.data.featured ? '1' : '0'}
+        data-votes="0"
+        data-search={`${game.data.title} ${game.data.tagline} ${game.data.aiStack.join(' ')} ${game.data.genre}`.toLowerCase()}
+        class="game-card arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 hover:border-emerald-500/60"
+      >
+        <div>
+          <a href={`/games/${game.id}`} class="block">
+            <GameThumbnail
+              id={game.id}
+              title={game.data.title}
+              genre={game.data.genre}
+              hostingType={game.data.hostingType}
+              editorScore={game.data.editorScore}
+              coverImage={game.data.coverImage}
+            />
+          </a>
 
-              <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                <span class="rounded-md bg-slate-950/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 backdrop-blur">
-                  {game.data.genre}
-                </span>
-                {game.data.hostingType === 'self-hosted' && (
-                  <span class="rounded-md bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
-                    On-Site ▶
-                  </span>
-                )}
-                {game.data.featured && game.data.hostingType !== 'self-hosted' && (
-                  <span class="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
-                    {game.data.sponsorLabel || 'Featured'}
-                  </span>
-                )}
-              </div>
-
-              <div class="absolute right-3 top-3 flex items-center gap-1.5">
-                <span
-                  class="vote-pill rounded-md border border-slate-700/80 bg-slate-950/85 px-2 py-0.5 text-[11px] font-bold text-slate-200 backdrop-blur"
-                  title="Community Upvotes"
-                >
-                  ▲ <span class="vote-count">0</span>
-                </span>
-                <span class="rounded-md bg-slate-950/85 px-2 py-0.5 text-[11px] font-extrabold text-emerald-300 backdrop-blur">
-                  {game.data.editorScore}/10
-                </span>
-              </div>
+          <div class="p-5 pb-3">
+            <div class="flex items-center justify-between gap-2 text-xs font-bold">
+              <a
+                href={`/genres/${genreToSlug(game.data.genre)}`}
+                class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+              >
+                {game.data.genre}
+              </a>
+              <span
+                class="vote-pill rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] font-bold text-slate-300"
+                title="Community Upvotes"
+              >
+                ▲ <span class="vote-count">0</span>
+              </span>
             </div>
 
-            <div class="p-5 pb-3">
-              <h3 class="text-xl font-extrabold text-white group-hover:text-emerald-300">
+            <h3 class="mt-2.5 text-xl font-extrabold text-white">
+              <a href={`/games/${game.id}`} class="transition group-hover:text-emerald-300">
                 {game.data.title}
-              </h3>
-              <p class="mt-1.5 line-clamp-2 text-sm text-slate-400">
-                {game.data.tagline}
-              </p>
-            </div>
+              </a>
+            </h3>
+            <p class="mt-1.5 line-clamp-2 text-sm text-slate-400">
+              {game.data.tagline}
+            </p>
           </div>
+        </div>
 
-          <div class="flex flex-wrap gap-1.5 px-5 pb-5 pt-2">
-            {game.data.aiStack.map((tech) => (
-              <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 px-5 py-3.5">
+          <div class="flex flex-wrap gap-1.5">
+            {game.data.aiStack.slice(0, 2).map((tech) => (
+              <span class="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] font-medium text-slate-300">
                 {tech}
               </span>
             ))}
           </div>
-        </a>
-      );
-    })}
+          <a
+            href={`/games/${game.id}`}
+            class="shrink-0 text-xs font-extrabold text-emerald-400 hover:underline"
+          >
+            {game.data.hostingType === 'self-hosted' ? 'Play Now ▶' : 'Details →'}
+          </a>
+        </div>
+      </article>
+    ))}
   </section>
 
   <!-- Visual Genre Collections -->
