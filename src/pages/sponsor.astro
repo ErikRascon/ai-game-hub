@@ -1,0 +1,198 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const [games, guides] = await Promise.all([
+  getCollection('games'),
+  getCollection('guides'),
+]);
+
+const boostedLaunchUrl =
+  (import.meta.env.PUBLIC_BOOSTED_LAUNCH_URL || '').trim() ||
+  'mailto:sponsors@vibearcade.gg?subject=Boosted%20Game%20Launch%20(%2429)&body=Hi%20VibeArcade%20Team%2C%0A%0AI%20would%20like%20to%20book%20a%20Boosted%20Launch%20for%20my%20browser%20game.%0A%0AGame%20Title%3A%0APlayable%20URL%3A%0AGenre%3A';
+
+const weeklySponsorMailto =
+  'mailto:sponsors@vibearcade.gg?subject=Weekly%20Sponsor%20Slot%20Inquiry&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20are%20interested%20in%20booking%20a%20Weekly%20Sponsor%20Slot%20on%20VibeArcade.gg.%0A%0ACompany%20%2F%20Product%3A%0ATarget%20URL%3A%0APreferred%20Week%3A';
+
+const gameJamMailto =
+  'mailto:sponsors@vibearcade.gg?subject=VibeArcade%20Game%20Jam%20Sponsorship&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20would%20like%20to%20discuss%20sponsoring%20a%20monthly%20VibeArcade%20AI%20Browser%20Game%20Jam.%0A%0ACompany%3A%0ABudget%20%2F%20Prize%20Pool%3A';
+---
+
+<BaseLayout
+  title="Sponsor & Promote on VibeArcade"
+  description="Put your playable browser game, AI coding tool, or game engine in front of players and indie web game builders on VibeArcade.gg."
+>
+  <section class="mb-12">
+    <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+      Partnerships &amp; Promotions
+    </div>
+    <h1 class="mt-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+      Reach <span class="text-emerald-400">Browser Gamers</span> &amp; AI Game Builders
+    </h1>
+    <p class="mt-3 max-w-2xl text-lg text-slate-400">
+      VibeArcade.gg connects two high-intent audiences: players hunting for instant browser games and indie builders shipping with Claude, Gemini, Cursor, Three.js, Phaser, and WebGPU.
+    </p>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-3">
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <div class="text-3xl font-extrabold text-emerald-400">{games.length}</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Curated Playable Games
+        </div>
+      </div>
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <div class="text-3xl font-extrabold text-emerald-400">{guides.length}</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          SEO Strategy &amp; Build Guides
+        </div>
+      </div>
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <div class="text-3xl font-extrabold text-emerald-400">100%</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Zero-Clutter Editorial Slots
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Monetization Packages -->
+  <section class="grid gap-6 lg:grid-cols-3">
+    <!-- Package 1: Boosted Game Launch -->
+    <article class="flex flex-col justify-between rounded-2xl border border-emerald-500/50 bg-slate-900 p-7 shadow-lg shadow-emerald-950/20">
+      <div>
+        <span class="inline-flex rounded bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+          For Indie Devs
+        </span>
+        <h2 class="mt-3 text-2xl font-extrabold text-white">Boosted Game Launch</h2>
+        <div class="mt-3 flex items-baseline gap-1">
+          <span class="text-4xl font-extrabold text-white">$29</span>
+          <span class="text-sm text-slate-400">one-time</span>
+        </div>
+        <p class="mt-3 text-sm text-slate-400">
+          Skip the free submission queue and put your playable browser game at the top of VibeArcade.gg.
+        </p>
+
+        <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Pinned <strong>Featured Launch</strong> spotlight on homepage &amp; genre hub for 7 days</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Guaranteed 24-hour review &amp; permanent SEO game page</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Custom companion Strategy / Build Guide published on <code class="text-emerald-300">/guides</code></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Featured shoutout in Monday's weekly digest</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="mt-8 space-y-2.5">
+        <a
+          href={boostedLaunchUrl}
+          target={boostedLaunchUrl.startsWith('http') ? '_blank' : '_self'}
+          rel={boostedLaunchUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+          class="block w-full rounded-lg bg-emerald-500 px-5 py-3 text-center text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
+        >
+          Book Boosted Launch →
+        </a>
+        <a
+          href="/submit"
+          class="block w-full text-center text-xs font-semibold text-slate-400 hover:text-emerald-300"
+        >
+          Or submit via the free community queue
+        </a>
+      </div>
+    </article>
+
+    <!-- Package 2: Weekly Sponsor Slot -->
+    <article class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-7">
+      <div>
+        <span class="inline-flex rounded bg-slate-800 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-slate-300">
+          For Dev Tools &amp; Engines
+        </span>
+        <h2 class="mt-3 text-2xl font-extrabold text-white">Sitewide Weekly Sponsor</h2>
+        <div class="mt-3 flex items-baseline gap-1">
+          <span class="text-4xl font-extrabold text-white">$149</span>
+          <span class="text-sm text-slate-400">/ week</span>
+        </div>
+        <p class="mt-3 text-sm text-slate-400">
+          Exclusive single-sponsor placement across the homepage, genre hubs, arcade player, and Monday newsletter.
+        </p>
+
+        <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Only <strong>1 active sponsor</strong> per week — zero competing banners</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Appears on <code class="text-slate-200">/</code>, <code class="text-slate-200">/genres/*</code>, and <code class="text-slate-200">/play/*</code> arcade frames</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Top sponsor mention in Monday's browser-game newsletter</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Tracked outbound click report at the end of the week</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="mt-8">
+        <a
+          href={weeklySponsorMailto}
+          class="block w-full rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-5 py-3 text-center text-sm font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+        >
+          Reserve a Week ↗
+        </a>
+      </div>
+    </article>
+
+    <!-- Package 3: Game Jam & Arcade Rev-Share -->
+    <article class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-7">
+      <div>
+        <span class="inline-flex rounded bg-slate-800 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-slate-300">
+          Custom Partnership
+        </span>
+        <h2 class="mt-3 text-2xl font-extrabold text-white">Game Jam &amp; Arcade Hosting</h2>
+        <div class="mt-3 flex items-baseline gap-1">
+          <span class="text-4xl font-extrabold text-white">Custom</span>
+        </div>
+        <p class="mt-3 text-sm text-slate-400">
+          Co-host a monthly AI Browser Game Jam or host your HTML5 game directly on VibeArcade with revenue sharing.
+        </p>
+
+        <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Co-branded monthly jam featuring your AI tool, SDK, or engine</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Dedicated <code class="text-slate-200">/play/&lt;slug&gt;</code> on-site hosting for HTML5 / WebGPU builds</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400">✓</span>
+            <span>Creator credit, outbound store links, and optional ad rev-share</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="mt-8">
+        <a
+          href={gameJamMailto}
+          class="block w-full rounded-lg border border-slate-700 bg-slate-950 px-5 py-3 text-center text-sm font-bold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+        >
+          Start a Conversation ↗
+        </a>
+      </div>
+    </article>
+  </section>
+</BaseLayout>

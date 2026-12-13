@@ -12,6 +12,18 @@ for (const file of files) {
   const match = content.match(/playUrl:\s*["']([^"']+)["']/);
   if (!match) continue;
   const url = match[1];
+  if (url.startsWith('/')) {
+    const embedMatch = content.match(/embedUrl:\s*["']([^"']+)["']/);
+    if (embedMatch && embedMatch[1].startsWith('/')) {
+      const localPath = path.join('public', embedMatch[1].replace(/^\/+/, ''));
+      if (!fs.existsSync(localPath)) {
+        broken.push(`${file}: missing self-hosted asset ${localPath}`);
+        continue;
+      }
+    }
+    console.log(`OK (self-hosted): ${file} -> ${url}`);
+    continue;
+  }
   try {
     const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
     if (res.status >= 400 && res.status !== 403 && res.status !== 405) {

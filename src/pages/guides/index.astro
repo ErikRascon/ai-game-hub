@@ -1,16 +1,8 @@
 ﻿---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-
-const ALLOWED_GENRES = [
-  'Bullet Heaven',
-  'Incremental & Idle',
-  'Roguelike Deckbuilder',
-  'Browser MMO & .io',
-  'Retro & RPG',
-  'Strategy & Simulation',
-  'Puzzle & Daily',
-] as const;
+import NewsletterSignup from '../../components/NewsletterSignup';
+import { ALLOWED_GENRES } from '../../lib/genres';
 
 const [rawGuides, games] = await Promise.all([
   getCollection('guides'),
@@ -218,6 +210,10 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
       </a>
     </div>
   </section>
+
+  <div class="mt-12">
+    <NewsletterSignup client:visible source="guides_hub" />
+  </div>
 
   <script>
     const genreButtons = document.querySelectorAll('.guide-genre-btn');

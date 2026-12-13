@@ -23,6 +23,9 @@ const games = defineCollection({
     requiresWebGPU: z.boolean().default(false),
     editorScore: z.number().min(1).max(10),
     releaseDate: z.coerce.date(),
+    featured: z.boolean().default(false),
+    sponsorLabel: z.string().optional(),
+    embedUrl: z.string().optional(),
   }),
 });
 

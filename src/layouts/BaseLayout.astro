@@ -1,5 +1,6 @@
 ﻿---
 import '../styles/global.css';
+import { GENRE_META } from '../lib/genres';
 
 interface Props {
   title: string;
@@ -10,6 +11,8 @@ const {
   title,
   description = 'Curated directory, strategy guides, and playable AI-made browser games.',
 } = Astro.props;
+
+const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim();
 ---
 
 <!doctype html>
@@ -23,13 +26,16 @@ const {
   </head>
   <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
     <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
         <a href="/" class="text-xl font-extrabold tracking-tight text-emerald-400">
           VibeArcade<span class="text-slate-400 font-normal">.gg</span>
         </a>
-        <nav class="flex items-center gap-6 text-sm font-medium text-slate-300">
+        <nav class="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-300 sm:gap-5">
           <a href="/" class="hover:text-emerald-400 transition">Games</a>
-          <a href="/guides" class="hover:text-emerald-400 transition">Guides & Tier Lists</a>
+          <a href="/play" class="hover:text-emerald-400 transition">Arcade</a>
+          <a href="/genres" class="hover:text-emerald-400 transition">Genres</a>
+          <a href="/guides" class="hover:text-emerald-400 transition">Guides</a>
+          <a href="/sponsor" class="hover:text-emerald-400 transition">Sponsor</a>
           <a
             href="/submit"
             class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
@@ -44,8 +50,58 @@ const {
       <slot />
     </main>
 
-    <footer class="border-t border-slate-800 py-8 text-center text-sm text-slate-500">
-      Curated AI-Made Browser Games & Strategy Guides
+    <footer class="border-t border-slate-800 bg-slate-950/80 py-10 text-sm text-slate-400">
+      <div class="mx-auto max-w-6xl px-4">
+        <div class="grid gap-8 sm:grid-cols-3">
+          <div>
+            <a href="/" class="text-lg font-extrabold tracking-tight text-emerald-400">
+              VibeArcade<span class="font-normal text-slate-400">.gg</span>
+            </a>
+            <p class="mt-2 text-xs leading-relaxed text-slate-500">
+              Curated playable AI-made and indie browser games, strategy guides, and instant on-site arcade drops.
+            </p>
+          </div>
+
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">
+              Genres
+            </h2>
+            <ul class="mt-2.5 grid grid-cols-2 gap-1.5 text-xs">
+              {GENRE_META.map((genre) => (
+                <li>
+                  <a href={`/genres/${genre.slug}`} class="text-slate-400 transition hover:text-emerald-400">
+                    {genre.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">
+              Explore &amp; Partner
+            </h2>
+            <ul class="mt-2.5 space-y-1.5 text-xs">
+              <li><a href="/play" class="text-slate-400 transition hover:text-emerald-400">Instant-Play Arcade</a></li>
+              <li><a href="/guides" class="text-slate-400 transition hover:text-emerald-400">Strategy Guides &amp; Tier Lists</a></li>
+              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-400">Submit a Browser Game</a></li>
+              <li><a href="/sponsor" class="text-slate-400 transition hover:text-emerald-400">Sponsor &amp; Boosted Launches</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 border-t border-slate-900 pt-6 text-center text-xs text-slate-600">
+          Curated AI-Made Browser Games &amp; Strategy Guides
+        </div>
+      </div>
     </footer>
+
+    {cfAnalyticsToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
+      ></script>
+    )}
   </body>
 </html>

@@ -1,15 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { ALLOWED_GENRES } from '../lib/genres';
 
-const ALLOWED_GENRES = [
-  'Bullet Heaven',
-  'Incremental & Idle',
-  'Roguelike Deckbuilder',
-  'Browser MMO & .io',
-  'Retro & RPG',
-  'Strategy & Simulation',
-  'Puzzle & Daily',
-] as const;
+const BOOSTED_LAUNCH_URL =
+  (import.meta.env.PUBLIC_BOOSTED_LAUNCH_URL || '').trim() || '/sponsor';
 
 const SUGGESTED_AI_STACK = [
   'Gemini',
@@ -41,6 +35,39 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
     <p class="mt-3 max-w-2xl text-lg text-slate-400">
       Built an addictive browser game or found a hidden gem? Fill out the details below to generate a ready-to-run GitHub Actions <code class="rounded bg-slate-800 px-1.5 py-0.5 text-sm text-emerald-300">workflow_dispatch</code> payload, send it via email, or post to a submission webhook.
     </p>
+
+    <div class="mt-6 grid gap-4 md:grid-cols-2">
+      <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-white">Free Community Queue</span>
+          <span class="rounded bg-slate-800 px-2.5 py-0.5 text-xs font-bold text-slate-300">$0</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">
+          Standard review queue, permanent game listing, and genre hub inclusion. Use the form below.
+        </p>
+      </div>
+      <div class="flex flex-col justify-between rounded-xl border border-emerald-500/45 bg-emerald-500/10 p-5">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">Boosted Game Launch</span>
+            <span class="rounded bg-emerald-500 px-2.5 py-0.5 text-xs font-extrabold text-slate-950">$29 one-time</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-300">
+            24-hour priority review, 7-day pinned Featured Spotlight on homepage &amp; genre hub, custom Strategy Guide, and Monday newsletter shoutout.
+          </p>
+        </div>
+        <div class="mt-3">
+          <a
+            href={BOOSTED_LAUNCH_URL}
+            target={BOOSTED_LAUNCH_URL.startsWith('http') ? '_blank' : '_self'}
+            rel={BOOSTED_LAUNCH_URL.startsWith('http') ? 'noopener noreferrer' : undefined}
+            class="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 hover:underline"
+          >
+            Book Boosted Launch →
+          </a>
+        </div>
+      </div>
+    </div>
   </section>
 
   <div class="grid gap-8 lg:grid-cols-12">

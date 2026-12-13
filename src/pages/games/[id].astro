@@ -2,31 +2,67 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import WebGPUCheck from '../../components/WebGPUCheck';
+import TrackedPlayButton from '../../components/TrackedPlayButton';
+import GameUpvoteButton from '../../components/GameUpvoteButton';
+import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
+import NewsletterSignup from '../../components/NewsletterSignup';
+import { genreToSlug } from '../../lib/genres';
 
 export async function getStaticPaths() {
-  const games = await getCollection('games');
+  const [games, guides] = await Promise.all([
+    getCollection('games'),
+    getCollection('guides'),
+  ]);
+
   return games.map((game) => ({
     params: { id: game.id },
-    props: { game },
+    props: {
+      game,
+      relatedGuides: guides.filter((guide) => guide.data.gameId === game.id),
+    },
   }));
 }
 
-const { game } = Astro.props;
+const { game, relatedGuides } = Astro.props;
 const { Content } = await render(game);
+const genreSlug = genreToSlug(game.data.genre);
 ---
 
 <BaseLayout title={game.data.title} description={game.data.tagline}>
   <article class="mx-auto max-w-3xl">
-    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-8">
-      <div class="flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-        <span>{game.data.genre}</span>
-        <span>•</span>
-        <span>Engine: {game.data.engine}</span>
-        {game.data.requiresWebGPU && (
-          <span class="rounded bg-amber-500/10 px-2 py-0.5 text-amber-300">
-            Requires WebGPU
-          </span>
-        )}
+    <nav class="mb-5 flex items-center gap-2 text-xs font-medium text-slate-400">
+      <a href="/" class="hover:text-emerald-400">Games</a>
+      <span>/</span>
+      <a href={`/genres/${genreSlug}`} class="hover:text-emerald-400">
+        {game.data.genre}
+      </a>
+      <span>/</span>
+      <span class="text-slate-200">{game.data.title}</span>
+    </nav>
+
+    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+          <a href={`/genres/${genreSlug}`} class="hover:underline">
+            {game.data.genre}
+          </a>
+          <span>•</span>
+          <span>Engine: {game.data.engine}</span>
+          {game.data.requiresWebGPU && (
+            <span class="rounded bg-amber-500/10 px-2 py-0.5 text-amber-300">
+              Requires WebGPU
+            </span>
+          )}
+          {game.data.featured && (
+            <span class="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
+              {game.data.sponsorLabel || 'Featured'}
+            </span>
+          )}
+        </div>
+
+        <span class="rounded-lg bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
+          Editor Score: {game.data.editorScore}/10
+        </span>
       </div>
 
       <h1 class="mt-3 text-4xl font-extrabold text-white">{game.data.title}</h1>
@@ -43,19 +79,67 @@ const { Content } = await render(game);
           ))}
         </div>
 
-        <a
-          href={game.data.playUrl}
-          target={game.data.hostingType === 'external' ? '_blank' : '_self'}
-          rel="noopener noreferrer"
-          class="rounded-lg bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
-        >
-          {game.data.hostingType === 'external' ? 'Play Official Web Build ↗' : 'Play In Browser ▶'}
-        </a>
+        <TrackedPlayButton
+          client:load
+          gameId={game.id}
+          playUrl={game.data.playUrl}
+          hostingType={game.data.hostingType}
+          source="game_detail"
+        />
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/80 pt-5">
+        <GameUpvoteButton
+          client:load
+          gameId={game.id}
+          gameTitle={game.data.title}
+        />
+        <span class="text-xs text-slate-500">
+          Are you the creator?{' '}
+          <a href="/sponsor" class="font-semibold text-emerald-400 hover:underline">
+            Boost this listing →
+          </a>
+        </span>
       </div>
     </div>
 
+    {relatedGuides.length > 0 && (
+      <section class="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+          Companion Strategy {relatedGuides.length === 1 ? 'Guide' : 'Guides'}
+        </div>
+        <div class="mt-2.5 space-y-2.5">
+          {relatedGuides.map((guide) => (
+            <a
+              href={`/guides/${guide.id}`}
+              class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-4 py-3 transition hover:border-emerald-500/60"
+            >
+              <div>
+                <div class="text-sm font-bold text-white">{guide.data.title}</div>
+                <div class="text-xs text-slate-400">{guide.data.description}</div>
+              </div>
+              <span class="shrink-0 text-xs font-bold text-emerald-400">
+                Read Guide →
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
     <div class="mt-10 space-y-4 text-slate-300 [&_h2]:mt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-white [&_li]:ml-5 [&_li]:list-disc">
       <Content />
+    </div>
+
+    <BuildStackAffiliates
+      gameTitle={game.data.title}
+      aiStack={game.data.aiStack}
+      engine={game.data.engine}
+      requiresWebGPU={game.data.requiresWebGPU}
+    />
+
+    <div class="mt-10">
+      <NewsletterSignup client:visible compact source={`game_${game.id}`} />
     </div>
   </article>
 </BaseLayout>

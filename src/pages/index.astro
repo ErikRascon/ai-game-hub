@@ -1,10 +1,18 @@
 ﻿---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SponsorSlot from '../components/SponsorSlot.astro';
+import NewsletterSignup from '../components/NewsletterSignup';
+import { GENRE_META, genreToSlug } from '../lib/genres';
 
-const games = (await getCollection('games')).sort(
-  (a, b) => b.data.editorScore - a.data.editorScore
-);
+const games = (await getCollection('games')).sort((a, b) => {
+  if (a.data.featured !== b.data.featured) {
+    return a.data.featured ? -1 : 1;
+  }
+  return b.data.editorScore - a.data.editorScore;
+});
+
+const featuredGames = games.filter((g) => g.data.featured);
 const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
 ---
 
@@ -14,10 +22,76 @@ const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
       Hand-Picked <span class="text-emerald-400">AI-Made</span> Browser Games
     </h1>
     <p class="mt-3 max-w-2xl text-lg text-slate-400">
-      Skip the broken prototypes. We test, rate, and write build guides for the most addictive browser games on the web.
+      Skip the broken prototypes. We test, rate, host, and write build guides for the most addictive browser games on the web.
     </p>
 
-    <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mt-6">
+      <SponsorSlot placement="homepage_top" />
+    </div>
+
+    {featuredGames.length > 0 && (
+      <div class="mt-8 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/30 p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="rounded bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              Featured &amp; Instant Play
+            </span>
+            <h2 class="text-sm font-bold text-white">Spotlight Launches</h2>
+          </div>
+          <a href="/sponsor" class="text-xs font-semibold text-emerald-400 hover:underline">
+            Feature your game here →
+          </a>
+        </div>
+
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+          {featuredGames.map((game) => (
+            <div class="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950/80 p-5">
+              <div>
+                <div class="flex items-center justify-between text-xs font-semibold">
+                  <span class="text-emerald-400">
+                    {game.data.sponsorLabel || 'Featured'} • {game.data.genre}
+                  </span>
+                  <span class="rounded bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
+                    {game.data.editorScore}/10
+                  </span>
+                </div>
+                <h3 class="mt-2 text-xl font-extrabold text-white">
+                  <a href={`/games/${game.id}`} class="hover:text-emerald-300">
+                    {game.data.title}
+                  </a>
+                </h3>
+                <p class="mt-1.5 text-sm text-slate-400">{game.data.tagline}</p>
+              </div>
+              <div class="mt-4 flex flex-wrap items-center gap-2.5">
+                {game.data.hostingType === 'self-hosted' ? (
+                  <a
+                    href={`/play/${game.id}`}
+                    class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+                  >
+                    Play In Browser Now ▶
+                  </a>
+                ) : (
+                  <a
+                    href={`/games/${game.id}`}
+                    class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+                  >
+                    View Review &amp; Play →
+                  </a>
+                )}
+                <a
+                  href={`/games/${game.id}`}
+                  class="rounded-lg border border-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+                >
+                  Details
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
+    <div class="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div id="genreFilters" class="flex flex-wrap gap-2">
         {genres.map((genre, idx) => (
           <button
@@ -35,12 +109,33 @@ const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
         ))}
       </div>
 
-      <input
-        id="searchInput"
-        type="search"
-        placeholder="Search games or stack..."
-        class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-64"
-      />
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs font-semibold">
+          <button
+            type="button"
+            id="sortScoreBtn"
+            data-sort="score"
+            class="sort-btn rounded-md bg-emerald-500 px-3 py-1.5 text-slate-950 transition"
+          >
+            Top Rated
+          </button>
+          <button
+            type="button"
+            id="sortVotesBtn"
+            data-sort="votes"
+            class="sort-btn rounded-md px-3 py-1.5 text-slate-300 transition hover:text-white"
+          >
+            ▲ Trending
+          </button>
+        </div>
+
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search games or stack..."
+          class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-56"
+        />
+      </div>
     </div>
   </section>
 
@@ -48,18 +143,44 @@ const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
     {games.map((game) => (
       <a
         href={`/games/${game.id}`}
+        data-game-id={game.id}
         data-genre={game.data.genre}
-        data-search={`${game.data.title} ${game.data.tagline} ${game.data.aiStack.join(' ')}`.toLowerCase()}
+        data-score={game.data.editorScore}
+        data-featured={game.data.featured ? '1' : '0'}
+        data-votes="0"
+        data-search={`${game.data.title} ${game.data.tagline} ${game.data.aiStack.join(' ')} ${game.data.genre}`.toLowerCase()}
         class="game-card group flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900 p-6 transition hover:border-emerald-500/60"
       >
         <div>
-          <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-emerald-400">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
             <span>{game.data.genre}</span>
-            <span class="rounded bg-emerald-500/10 px-2 py-0.5">
-              Score: {game.data.editorScore}/10
-            </span>
+            <div class="flex items-center gap-1.5">
+              <span
+                class="vote-pill rounded border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] font-bold text-slate-300"
+                title="Community Upvotes"
+              >
+                ▲ <span class="vote-count">0</span>
+              </span>
+              <span class="rounded bg-emerald-500/10 px-2 py-0.5">
+                {game.data.editorScore}/10
+              </span>
+            </div>
           </div>
-          <h2 class="mt-3 text-2xl font-bold text-white group-hover:text-emerald-300">
+
+          <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            {game.data.featured && (
+              <span class="rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                {game.data.sponsorLabel || 'Featured'}
+              </span>
+            )}
+            {game.data.hostingType === 'self-hosted' && (
+              <span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                Play On-Site
+              </span>
+            )}
+          </div>
+
+          <h2 class="mt-2 text-2xl font-bold text-white group-hover:text-emerald-300">
             {game.data.title}
           </h2>
           <p class="mt-2 text-sm text-slate-400">{game.data.tagline}</p>
@@ -76,16 +197,62 @@ const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
     ))}
   </section>
 
+  <!-- Dedicated SEO Genre Hub Links -->
+  <section class="mt-12 rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">
+        Dedicated Genre Collections
+      </h2>
+      <a href="/genres" class="text-xs font-semibold text-emerald-400 hover:underline">
+        View all hubs →
+      </a>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {GENRE_META.map((meta) => (
+        <a
+          href={`/genres/${genreToSlug(meta.name)}`}
+          class="rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+        >
+          Best {meta.name} Games →
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <div class="mt-12">
+    <NewsletterSignup client:visible source="homepage" />
+  </div>
+
   <script>
+    import { fetchAllVoteCounts } from '../lib/supabase';
+
+    const grid = document.getElementById('gamesGrid');
     const buttons = document.querySelectorAll('.genre-btn');
-    const cards = document.querySelectorAll('.game-card');
+    const sortButtons = document.querySelectorAll('.sort-btn');
+    const cards = Array.from(document.querySelectorAll('.game-card')) as HTMLElement[];
     const searchInput = document.getElementById('searchInput') as HTMLInputElement | null;
+
     let activeGenre = 'All';
+    let activeSort: 'score' | 'votes' = 'score';
+
+    function sortCards() {
+      if (!grid) return;
+      const sorted = [...cards].sort((a, b) => {
+        if (activeSort === 'votes') {
+          const votesDiff = Number(b.dataset.votes || 0) - Number(a.dataset.votes || 0);
+          if (votesDiff !== 0) return votesDiff;
+        } else {
+          const featDiff = Number(b.dataset.featured || 0) - Number(a.dataset.featured || 0);
+          if (featDiff !== 0) return featDiff;
+        }
+        return Number(b.dataset.score || 0) - Number(a.dataset.score || 0);
+      });
+      sorted.forEach((card) => grid.appendChild(card));
+    }
 
     function filterCards() {
       const term = (searchInput?.value || '').trim().toLowerCase();
-      cards.forEach((card) => {
-        const el = card as HTMLElement;
+      cards.forEach((el) => {
         const matchesGenre = activeGenre === 'All' || el.dataset.genre === activeGenre;
         const matchesSearch = !term || (el.dataset.search || '').includes(term);
         el.style.display = matchesGenre && matchesSearch ? 'flex' : 'none';
@@ -105,6 +272,32 @@ const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
       });
     });
 
+    sortButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeSort = ((btn as HTMLElement).dataset.sort as 'score' | 'votes') || 'score';
+        sortButtons.forEach((b) => {
+          b.className = 'sort-btn rounded-md px-3 py-1.5 text-slate-300 transition hover:text-white';
+        });
+        btn.className = 'sort-btn rounded-md bg-emerald-500 px-3 py-1.5 text-slate-950 transition';
+        sortCards();
+      });
+    });
+
     searchInput?.addEventListener('input', filterCards);
+
+    fetchAllVoteCounts().then((voteMap) => {
+      cards.forEach((card) => {
+        const id = card.dataset.gameId || '';
+        const count = voteMap[id] ?? 0;
+        card.dataset.votes = String(count);
+        const countEl = card.querySelector('.vote-count');
+        if (countEl) {
+          countEl.textContent = String(count);
+        }
+      });
+      if (activeSort === 'votes') {
+        sortCards();
+      }
+    });
   </script>
 </BaseLayout>

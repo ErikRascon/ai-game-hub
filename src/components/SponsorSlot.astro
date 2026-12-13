@@ -1,0 +1,60 @@
+---
+interface Props {
+  placement?: string;
+}
+
+const { placement = 'homepage' } = Astro.props;
+const sponsorName = (import.meta.env.PUBLIC_SPONSOR_NAME || '').trim();
+const sponsorTagline = (import.meta.env.PUBLIC_SPONSOR_TAGLINE || '').trim();
+const sponsorUrl = (import.meta.env.PUBLIC_SPONSOR_URL || '').trim();
+const hasSponsor = Boolean(sponsorName && sponsorUrl);
+---
+
+{hasSponsor ? (
+  <aside
+    data-placement={placement}
+    class="rounded-xl border border-emerald-500/30 bg-slate-900/90 px-5 py-4"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+          Sponsored
+        </span>
+        <p class="text-sm text-slate-200">
+          <strong class="font-bold text-white">{sponsorName}</strong>
+          {sponsorTagline && <span class="text-slate-400"> — {sponsorTagline}</span>}
+        </p>
+      </div>
+      <a
+        href={sponsorUrl}
+        target="_blank"
+        rel="noopener noreferrer sponsored"
+        class="shrink-0 rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+      >
+        Check It Out ↗
+      </a>
+    </div>
+  </aside>
+) : (
+  <aside
+    data-placement={placement}
+    class="rounded-xl border border-dashed border-slate-800 bg-slate-900/60 px-5 py-3.5"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-2.5 text-slate-400">
+        <span class="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+          Sponsor Slot Open
+        </span>
+        <span>
+          Building an AI game engine, dev tool, or indie browser hit? Reach players &amp; vibe-coders on VibeArcade.gg.
+        </span>
+      </div>
+      <a
+        href="/sponsor"
+        class="shrink-0 font-semibold text-emerald-400 hover:underline"
+      >
+        Sponsor / Boost Your Game →
+      </a>
+    </div>
+  </aside>
+)}
