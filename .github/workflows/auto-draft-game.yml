@@ -15,6 +15,10 @@ on:
       notes:
         description: 'Quick notes on AI stack, WebGPU, and why it is fun'
         required: true
+      with_guide:
+        description: 'Generate companion strategy guide? (true/false)'
+        required: false
+        default: 'true'
 
 permissions:
   contents: write
@@ -35,6 +39,7 @@ jobs:
           PLAY_URL: ${{ github.event.inputs.play_url }}
           GENRE: ${{ github.event.inputs.genre }}
           NOTES: ${{ github.event.inputs.notes }}
+          WITH_GUIDE: ${{ github.event.inputs.with_guide }}
         run: node scripts/draft-game.mjs
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v7
@@ -42,4 +47,4 @@ jobs:
           commit-message: "feat: add game draft ${{ github.event.inputs.game_title }}"
           branch: "draft/${{ github.run_id }}"
           title: "New Game Draft: ${{ github.event.inputs.game_title }}"
-          body: "Auto-generated MDX draft via Gemini. Verify frontmatter and merge to publish."
+          body: "Auto-generated game and guide MDX drafts via Gemini. Verify frontmatter and merge to publish."
