@@ -56,6 +56,20 @@ export async function fetchGameVoteCount(gameId: string): Promise<number> {
   const localCounts = readJsonMap<number>(LOCAL_COUNTS_KEY);
   const localFallback = localCounts[gameId] ?? 0;
 
+  // 1. Primary: Cloudflare Pages Functions + D1 (/api/votes)
+  try {
+    const res = await fetch(`/api/votes?gameId=${encodeURIComponent(gameId)}`);
+    if (res.ok) {
+      const data = (await res.json()) as { votes?: number };
+      if (typeof data.votes === 'number') {
+        return Math.max(data.votes, localFallback);
+      }
+    }
+  } catch {
+    // Fall through to Supabase or localStorage
+  }
+
+  // 2. Optional: Supabase fallback
   const client = getSupabaseClient();
   if (!client) return localFallback;
 
@@ -75,6 +89,21 @@ export async function fetchGameVoteCount(gameId: string): Promise<number> {
 
 export async function fetchAllVoteCounts(): Promise<Record<string, number>> {
   const localCounts = readJsonMap<number>(LOCAL_COUNTS_KEY);
+
+  // 1. Primary: Cloudflare Pages Functions + D1 (/api/votes)
+  try {
+    const res = await fetch('/api/votes');
+    if (res.ok) {
+      const data = (await res.json()) as { votes?: Record<string, number> };
+      if (data.votes && typeof data.votes === 'object') {
+        return { ...localCounts, ...data.votes };
+      }
+    }
+  } catch {
+    // Fall through
+  }
+
+  // 2. Optional: Supabase fallback
   const client = getSupabaseClient();
   if (!client) return localCounts;
 
@@ -110,22 +139,40 @@ export async function upvoteGame(
   localCounts[gameId] = nextLocal;
   writeJsonMap(LOCAL_COUNTS_KEY, localCounts);
 
-  const client = getSupabaseClient();
-  if (!client) {
-    return { votes: nextLocal, voted: true };
-  }
-
+  // 1. Primary: Cloudflare Pages Functions + D1 (/api/votes)
   try {
-    const { data, error } = await client.rpc('increment_game_vote', {
-      p_game_id: gameId,
+    const res = await fetch('/api/votes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gameId }),
     });
-    if (!error && typeof data === 'number') {
-      localCounts[gameId] = data;
-      writeJsonMap(LOCAL_COUNTS_KEY, localCounts);
-      return { votes: data, voted: true };
+    if (res.ok) {
+      const data = (await res.json()) as { votes?: number };
+      if (typeof data.votes === 'number') {
+        localCounts[gameId] = data.votes;
+        writeJsonMap(LOCAL_COUNTS_KEY, localCounts);
+        return { votes: data.votes, voted: true };
+      }
     }
   } catch {
-    // Keep optimistic local count
+    // Fall through
+  }
+
+  // 2. Optional: Supabase fallback
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data, error } = await client.rpc('increment_game_vote', {
+        p_game_id: gameId,
+      });
+      if (!error && typeof data === 'number') {
+        localCounts[gameId] = data;
+        writeJsonMap(LOCAL_COUNTS_KEY, localCounts);
+        return { votes: data, voted: true };
+      }
+    } catch {
+      // Keep optimistic local count
+    }
   }
 
   return { votes: nextLocal, voted: true };
@@ -136,6 +183,20 @@ export async function trackOutboundClick(
   targetUrl: string,
   source: string = 'game_page'
 ): Promise<void> {
+  // 1. Primary: Cloudflare Pages Functions + D1 (/api/click) with keepalive
+  try {
+    await fetch('/api/click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ gameId, targetUrl, source }),
+    });
+    return;
+  } catch {
+    // Fall through
+  }
+
+  // 2. Optional: Supabase fallback
   const client = getSupabaseClient();
   if (client) {
     try {
@@ -145,7 +206,7 @@ export async function trackOutboundClick(
         p_source: source,
       });
     } catch {
-      // Never block outbound navigation on analytics failures
+      // Never block outbound navigation
     }
   }
 }
@@ -159,6 +220,7 @@ export async function subscribeNewsletter(
     return { ok: false, message: 'Please enter a valid email address.' };
   }
 
+  // 1. Optional custom newsletter webhook (Beehiiv / Buttondown / ConvertKit)
   const webhookUrl = (import.meta.env.PUBLIC_NEWSLETTER_WEBHOOK_URL || '').trim();
   if (webhookUrl) {
     try {
@@ -175,10 +237,30 @@ export async function subscribeNewsletter(
         return { ok: true, message: 'Subscribed! Watch your inbox on Monday.' };
       }
     } catch {
-      // Fall through to Supabase or local confirmation
+      // Fall through to D1
     }
   }
 
+  // 2. Primary: Cloudflare Pages Functions + D1 (/api/subscribe)
+  try {
+    const res = await fetch('/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: normalized, source }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      return {
+        ok: data.ok ?? true,
+        message:
+          data.message || 'Subscribed! Watch your inbox on Monday.',
+      };
+    }
+  } catch {
+    // Fall through
+  }
+
+  // 3. Optional: Supabase fallback
   const client = getSupabaseClient();
   if (client) {
     try {
@@ -197,7 +279,7 @@ export async function subscribeNewsletter(
     }
   }
 
-  // Graceful local persistence when backend env vars are not yet connected
+  // 4. Local dev fallback
   if (typeof window !== 'undefined') {
     const saved = readJsonMap<string>('vibearcade_newsletter_v1');
     saved[normalized] = new Date().toISOString();
@@ -205,7 +287,6 @@ export async function subscribeNewsletter(
   }
   return {
     ok: true,
-    message:
-      'Saved! (Connect Supabase or PUBLIC_NEWSLETTER_WEBHOOK_URL in Cloudflare Pages to sync signups globally.)',
+    message: 'Subscribed locally! On Cloudflare Pages, signups save directly to D1.',
   };
 }

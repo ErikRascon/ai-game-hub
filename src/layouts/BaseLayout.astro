@@ -5,13 +5,18 @@ import { GENRE_META } from '../lib/genres';
 interface Props {
   title: string;
   description?: string;
+  ogType?: 'website' | 'article';
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
 const {
   title,
   description = 'Curated directory, strategy guides, and playable AI-made browser games.',
+  ogType = 'website',
+  jsonLd,
 } = Astro.props;
 
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://ai-game-hub.pages.dev').toString();
 const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim();
 ---
 
@@ -22,7 +27,20 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="wcJ93WmuvIGCrNAwfYTKI3oEKuf-daojUSGN5eKNWqw" />
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" type="application/rss+xml" title="VibeArcade.gg RSS Feed" href="/rss.xml" />
+    <meta property="og:site_name" content="VibeArcade.gg" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={`${title} | VibeArcade`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={`${title} | VibeArcade`} />
+    <meta name="twitter:description" content={description} />
     <title>{title} | VibeArcade</title>
+    {jsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    )}
   </head>
   <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
     <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">

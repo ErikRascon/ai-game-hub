@@ -199,13 +199,26 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
           class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
         ></div>
 
+        <div
+          id="formSuccess"
+          role="status"
+          class="hidden rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
+        ></div>
+
         <div class="flex flex-wrap items-center gap-3 border-t border-slate-800 pt-5">
           <button
             type="submit"
-            id="copyPayloadPrimaryBtn"
+            id="directSubmitBtn"
             class="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
           >
-            Validate & Copy Dispatch Payload
+            Submit Directly to VibeArcade
+          </button>
+          <button
+            type="button"
+            id="copyPayloadPrimaryBtn"
+            class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+          >
+            Copy Dispatch Payload
           </button>
           <button
             type="button"
@@ -347,6 +360,9 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
     const copyCliBtn = document.getElementById('copyCliBtn');
     const copyStatus = document.getElementById('copyStatus');
     const formError = document.getElementById('formError');
+    const formSuccess = document.getElementById('formSuccess');
+    const directSubmitBtn = document.getElementById('directSubmitBtn');
+    const copyPayloadPrimaryBtn = document.getElementById('copyPayloadPrimaryBtn');
     const resetFormBtn = document.getElementById('resetFormBtn');
 
     const mailtoLink = document.getElementById('mailtoLink');
@@ -517,8 +533,63 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
       updateOutputs();
     });
 
+    function showFormSuccess(message) {
+      if (!formSuccess) return;
+      if (message) {
+        formSuccess.textContent = message;
+        formSuccess.classList.remove('hidden');
+      } else {
+        formSuccess.textContent = '';
+        formSuccess.classList.add('hidden');
+      }
+    }
+
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
+      const values = getFormValues();
+      const error = validateForm(values);
+      if (error) {
+        showFormError(error);
+        showFormSuccess(null);
+        return;
+      }
+      showFormError(null);
+      showFormSuccess(null);
+
+      directSubmitBtn?.setAttribute('disabled', 'true');
+      try {
+        const res = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gameTitle: values.title,
+            playUrl: values.playUrl,
+            genre: values.genre,
+            requiresWebGPU: values.requiresWebGPU,
+            aiStack: values.aiStack,
+            notes: values.rawNotes,
+            withGuide: values.withGuide,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.message || `HTTP ${res.status}`);
+        }
+        showFormSuccess(
+          data.message || 'Submission saved directly to VibeArcade.gg!'
+        );
+      } catch (err) {
+        const payload = buildDispatchPayload(values);
+        await copyText(JSON.stringify(payload, null, 2), 'Copied JSON fallback!');
+        showFormError(
+          `Direct submit unavailable right now (${err instanceof Error ? err.message : 'offline'}). Your workflow_dispatch JSON was copied so you can still submit via GitHub Actions or Email.`
+        );
+      } finally {
+        directSubmitBtn?.removeAttribute('disabled');
+      }
+    });
+
+    copyPayloadPrimaryBtn?.addEventListener('click', async () => {
       const values = getFormValues();
       const error = validateForm(values);
       if (error) {

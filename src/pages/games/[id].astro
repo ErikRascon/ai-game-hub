@@ -5,6 +5,7 @@ import WebGPUCheck from '../../components/WebGPUCheck';
 import TrackedPlayButton from '../../components/TrackedPlayButton';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
+import EmbedBadge from '../../components/EmbedBadge.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
 
@@ -26,9 +27,38 @@ export async function getStaticPaths() {
 const { game, relatedGuides } = Astro.props;
 const { Content } = await render(game);
 const genreSlug = genreToSlug(game.data.genre);
+const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
+const gameJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoGame',
+  name: game.data.title,
+  description: game.data.tagline,
+  genre: game.data.genre,
+  gamePlatform: 'Web Browser',
+  applicationCategory: 'Game',
+  operatingSystem: 'Any (Web Browser)',
+  url: `${siteOrigin}/games/${game.id}`,
+  datePublished: game.data.releaseDate.toISOString().slice(0, 10),
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+    availability: 'https://schema.org/InStock',
+  },
+  review: {
+    '@type': 'Review',
+    author: { '@type': 'Organization', name: 'VibeArcade.gg' },
+    reviewRating: {
+      '@type': 'Rating',
+      ratingValue: game.data.editorScore,
+      bestRating: 10,
+      worstRating: 1,
+    },
+  },
+};
 ---
 
-<BaseLayout title={game.data.title} description={game.data.tagline}>
+<BaseLayout title={game.data.title} description={game.data.tagline} jsonLd={gameJsonLd}>
   <article class="mx-auto max-w-3xl">
     <nav class="mb-5 flex items-center gap-2 text-xs font-medium text-slate-400">
       <a href="/" class="hover:text-emerald-400">Games</a>
@@ -136,6 +166,12 @@ const genreSlug = genreToSlug(game.data.genre);
       aiStack={game.data.aiStack}
       engine={game.data.engine}
       requiresWebGPU={game.data.requiresWebGPU}
+    />
+
+    <EmbedBadge
+      gameId={game.id}
+      gameTitle={game.data.title}
+      score={game.data.editorScore}
     />
 
     <div class="mt-10">

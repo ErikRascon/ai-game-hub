@@ -12,9 +12,26 @@ export async function getStaticPaths() {
 
 const { guide } = Astro.props;
 const { Content } = await render(guide);
+const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: guide.data.title,
+  description: guide.data.description,
+  dateModified: guide.data.updatedDate.toISOString().slice(0, 10),
+  datePublished: guide.data.updatedDate.toISOString().slice(0, 10),
+  author: { '@type': 'Organization', name: 'VibeArcade.gg' },
+  publisher: { '@type': 'Organization', name: 'VibeArcade.gg' },
+  mainEntityOfPage: `${siteOrigin}/guides/${guide.id}`,
+};
 ---
 
-<BaseLayout title={guide.data.title} description={guide.data.description}>
+<BaseLayout
+  title={guide.data.title}
+  description={guide.data.description}
+  ogType="article"
+  jsonLd={articleJsonLd}
+>
   <article class="mx-auto max-w-3xl">
     <div class="mb-6">
       <a href={`/games/${guide.data.gameId}`} class="text-sm font-semibold text-emerald-400 hover:underline">

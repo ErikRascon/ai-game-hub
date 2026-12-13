@@ -1,0 +1,77 @@
+---
+interface Props {
+  gameId: string;
+  gameTitle: string;
+  score: number;
+}
+
+const { gameId, gameTitle, score } = Astro.props;
+const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
+const gameUrl = `${siteOrigin}/games/${gameId}`;
+
+const htmlSnippet = `<a href="${gameUrl}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#0f172a;border:1px solid #10b981;color:#f8fafc;font-family:system-ui,sans-serif;font-size:13px;font-weight:700;text-decoration:none;">Featured on <span style="color:#34d399;">VibeArcade.gg</span> • ${score}/10</a>`;
+const markdownSnippet = `[![Featured on VibeArcade.gg (${score}/10)](https://img.shields.io/badge/VibeArcade.gg-${score}%2F10-10b981?style=for-the-badge)](${gameUrl})`;
+---
+
+<section class="mt-10 rounded-2xl border border-slate-800 bg-slate-900/80 p-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+        For the Creator of {gameTitle}
+      </span>
+      <h2 class="mt-1 text-lg font-bold text-white">
+        Embed Your &ldquo;Featured on VibeArcade&rdquo; Badge
+      </h2>
+      <p class="mt-1 text-xs text-slate-400">
+        Paste on your itch.io page or GitHub README to drive player upvotes back to your listing.
+      </p>
+    </div>
+
+    <div class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/70 bg-slate-950 px-3.5 py-2 text-xs font-bold text-white">
+      <span>Featured on</span>
+      <span class="text-emerald-400">VibeArcade.gg</span>
+      <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">{score}/10</span>
+    </div>
+  </div>
+
+  <div class="mt-4 flex flex-wrap gap-2">
+    <button
+      type="button"
+      data-copy-snippet={htmlSnippet}
+      class="badge-copy-btn rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+    >
+      Copy HTML Badge (itch.io)
+    </button>
+    <button
+      type="button"
+      data-copy-snippet={markdownSnippet}
+      class="badge-copy-btn rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+    >
+      Copy Markdown Badge (GitHub)
+    </button>
+    <span id="badgeCopyStatus" class="self-center text-xs font-medium text-emerald-300" aria-live="polite"></span>
+  </div>
+</section>
+
+<script>
+  const copyButtons = document.querySelectorAll('.badge-copy-btn');
+  const statusEl = document.getElementById('badgeCopyStatus');
+
+  copyButtons.forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const snippet = btn.getAttribute('data-copy-snippet') || '';
+      if (!snippet) return;
+      try {
+        await navigator.clipboard.writeText(snippet);
+        if (statusEl) {
+          statusEl.textContent = 'Copied badge snippet!';
+          window.setTimeout(() => {
+            statusEl.textContent = '';
+          }, 2200);
+        }
+      } catch {
+        if (statusEl) statusEl.textContent = 'Copy blocked by browser.';
+      }
+    });
+  });
+</script>
