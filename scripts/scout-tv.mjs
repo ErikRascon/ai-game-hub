@@ -132,17 +132,17 @@ const [signals, viewerTopic] = await Promise.all([
 
 console.log(`Scouting VibeTV channel "${channel}" (${signals.length} live signals found)`);
 
-const prompt = `You are the showrunner and short-form video producer for VibeTV on VibeArcade.gg.
+const prompt = `You are the editor and showrunner for VibeTV on VibeArcade.gg—a fun, approachable gaming, anime, pop culture, and science web portal for everyday audiences.
 Channel: "${channel}"
 Date: ${today}
-Top Viewer-Voted Topic Request: ${viewerTopic || 'None — pick the most exciting angle from live signals'}
+Top Community-Voted Topic Request: ${viewerTopic || 'None — pick the most entertaining angle from live signals'}
 Available VibeArcade game IDs you may optionally cross-link in "relatedGameId": ${availableGameIds.join(', ')}
 
 Live Public Signals Fetched Today:
 ${JSON.stringify(signals, null, 2)}
 
-Analyze what makes high-retention 40-second short videos work (a bold 3-second hook, concrete stat callouts, rapid pattern interrupts every 7–9 seconds, conversational voiceover narration, and a closing viewer question).
-Synthesize ONE 100% ORIGINAL, entertaining, copyright-safe broadcast episode (NEVER copy source paragraphs verbatim; synthesize fresh commentary from the facts and cite the real source URLs).
+Write in a warm, energetic, human editorial voice (like a favorite YouTube gaming/anime/science creator). Avoid robotic buzzwords or mentioning "AI-generated" in the story copy.
+Synthesize ONE 100% ORIGINAL, entertaining, copyright-safe 40-second visual story (NEVER copy source paragraphs verbatim; synthesize fresh commentary from the facts and cite the real source URLs).
 
 Return ONLY valid JSON with these exact keys:
 {

@@ -34,6 +34,7 @@ const episodes: EpisodeItem[] = rawEpisodes
         ? gameTitleMap.get(ep.data.relatedGameId)
         : undefined,
       coverImage: ep.data.coverImage || ch.backdropImage,
+      audioUrl: ep.data.audioUrl,
       sources: ep.data.sources,
       scenes: ep.data.scenes,
     };
@@ -41,19 +42,19 @@ const episodes: EpisodeItem[] = rawEpisodes
 ---
 
 <BaseLayout
-  title="VibeTV — Curated AI Channels (Anime, Gaming, AI & Science)"
-  description="Watch bite-sized, data-driven AI broadcast episodes across Anime Pulse, Arcade News, AI & Tech Wire, Internet Culture, and Science Drops — and vote on tomorrow's topics."
+  title="VibeTV — Bite-Sized Gaming, Anime, Pop Culture & Science Channels"
+  description="Flip through 5 bite-sized visual story channels covering seasonal anime, indie browser games, cool tech, internet culture, and space—set to chill lo-fi audio."
 >
   <section class="mb-8">
     <div class="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-rose-300">
       <span class="h-2 w-2 animate-pulse rounded-full bg-rose-400"></span>
-      VibeTV Interactive Broadcast • 5 Live Channels
+      VibeTV • 5 Curated Channels
     </div>
     <h1 class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
-      Tune Into <span class="bg-gradient-to-r from-emerald-400 via-cyan-300 to-pink-400 bg-clip-text text-transparent">VibeTV</span> Channels
+      Catch Up on <span class="bg-gradient-to-r from-emerald-400 via-cyan-300 to-pink-400 bg-clip-text text-transparent">Gaming, Anime &amp; Culture</span> in 45 Seconds
     </h1>
     <p class="mt-3 max-w-2xl text-base text-slate-400 sm:text-lg">
-      Bite-sized, freshly researched broadcasts synthesized from real AniList charts, Hacker News, gaming feeds, and science updates—complete with voiceover narration, synced captions, and live viewer topic voting.
+      Flip channels between seasonal anime recaps, breakout indie games, pop culture explainers, and space drops—set to a chill lo-fi soundtrack with live community polls.
     </p>
   </section>
 

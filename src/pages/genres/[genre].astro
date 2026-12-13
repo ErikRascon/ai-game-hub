@@ -157,11 +157,16 @@ const collectionJsonLd = {
           </div>
 
           <div class="flex flex-wrap gap-1.5 px-5 pb-5 pt-2">
-            {game.data.aiStack.map((tech) => (
-              <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
-                {tech}
-              </span>
-            ))}
+            <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
+              Free to Play
+            </span>
+            <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
+              {game.data.requiresWebGPU
+                ? '3D WebGPU'
+                : game.data.hostingType === 'self-hosted'
+                  ? 'Instant Tab Play'
+                  : 'No Download'}
+            </span>
           </div>
         </a>
       ))}

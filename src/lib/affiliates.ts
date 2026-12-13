@@ -11,64 +11,53 @@ export interface AffiliateTool {
 const AFFILIATE_CATALOG: AffiliateTool[] = [
   {
     id: 'cursor',
-    name: 'Cursor AI Code Editor',
-    category: 'AI Coding',
-    tagline: 'Ship playable TypeScript, Canvas, and WebGL games 5x faster with multi-file AI edits.',
+    name: 'Cursor Code Editor',
+    category: 'Game Coding',
+    tagline: 'Write TypeScript, HTML5 Canvas, and WebGL game prototypes dramatically faster.',
     url:
       import.meta.env.PUBLIC_AFFILIATE_CURSOR_URL ||
       'https://www.cursor.com/?utm_source=vibearcade&utm_medium=affiliate',
-    ctaLabel: 'Try Cursor',
+    ctaLabel: 'Explore Cursor',
     matchKeywords: ['cursor', 'copilot', 'ai-assisted', 'ai', 'vibe', 'llm', 'openai', 'gpt'],
   },
   {
     id: 'claude',
     name: 'Claude by Anthropic',
-    category: 'AI Game Design',
-    tagline: 'Generate clean Phaser scenes, shaders, balancing math, and single-file prototypes.',
+    category: 'Creative Partner',
+    tagline: 'Great for sketching Phaser scenes, level balance math, and rapid single-file game ideas.',
     url:
       import.meta.env.PUBLIC_AFFILIATE_CLAUDE_URL ||
       'https://claude.ai/?utm_source=vibearcade&utm_medium=affiliate',
-    ctaLabel: 'Build with Claude',
+    ctaLabel: 'Try Claude',
     matchKeywords: ['claude', 'anthropic', 'sonnet', 'llm', 'ai'],
-  },
-  {
-    id: 'gemini',
-    name: 'Google AI Studio (Gemini)',
-    category: 'AI & Multimodal',
-    tagline: 'Fast multimodal models for procedural quests, dialogue, and automated game balancing.',
-    url:
-      import.meta.env.PUBLIC_AFFILIATE_GEMINI_URL ||
-      'https://aistudio.google.com/?utm_source=vibearcade&utm_medium=affiliate',
-    ctaLabel: 'Open AI Studio',
-    matchKeywords: ['gemini', 'google', 'ai', 'llm'],
   },
   {
     id: 'elevenlabs',
     name: 'ElevenLabs Sound Effects',
-    category: 'AI Audio & SFX',
-    tagline: 'Create custom browser game sound effects, UI clicks, and boss voiceovers in seconds.',
+    category: 'Game Audio & SFX',
+    tagline: 'Design crisp browser game sound effects, UI clicks, and character audio in seconds.',
     url:
       import.meta.env.PUBLIC_AFFILIATE_ELEVENLABS_URL ||
       'https://elevenlabs.io/?utm_source=vibearcade&utm_medium=affiliate',
-    ctaLabel: 'Generate SFX',
+    ctaLabel: 'Create SFX',
     matchKeywords: ['suno', 'audio', 'sound', 'music', 'phaser', 'canvas', 'html5'],
   },
   {
     id: 'cloudflare',
-    name: 'Cloudflare Pages & Workers',
-    category: 'Zero-Cost Hosting',
-    tagline: 'Deploy static HTML5, WebGPU, and WASM browser games globally with unlimited bandwidth.',
+    name: 'Cloudflare Pages',
+    category: 'Free Web Hosting',
+    tagline: 'Host static HTML5, WebGPU, and WebAssembly games globally with fast edge speeds.',
     url:
       import.meta.env.PUBLIC_AFFILIATE_CLOUDFLARE_URL ||
       'https://pages.cloudflare.com/?utm_source=vibearcade&utm_medium=affiliate',
-    ctaLabel: 'Deploy Free',
+    ctaLabel: 'Host Free',
     matchKeywords: ['webgpu', 'wasm', 'webassembly', 'rust', 'vite', 'vercel', 'tailwind', 'react'],
   },
   {
     id: 'supabase',
-    name: 'Supabase for Game Backends',
+    name: 'Supabase',
     category: 'Leaderboards & Saves',
-    tagline: 'Add Postgres high scores, daily challenge seeds, and realtime multiplayer rooms in minutes.',
+    tagline: 'Add Postgres high-score tables, daily seeds, and multiplayer rooms without building a backend.',
     url:
       import.meta.env.PUBLIC_AFFILIATE_SUPABASE_URL ||
       'https://supabase.com/?utm_source=vibearcade&utm_medium=affiliate',

@@ -44,10 +44,10 @@ export default function NewsletterSignup({
             Free Weekly Drop
           </span>
           <h2 className="mt-2.5 text-2xl font-extrabold text-white">
-            3 Addictive Browser Games + 1 Build Breakdown Every Monday
+            3 Fun Browser Games + 1 Strategy Guide Every Monday
           </h2>
           <p className="mt-1.5 text-sm text-slate-400">
-            Zero spam. Hand-tested playable web games, starter build guides, and the AI dev stacks behind them.
+            Zero spam. Hand-tested free web games, daily puzzle picks, and quick tips to kick off your week.
           </p>
         </div>
 

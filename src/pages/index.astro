@@ -28,7 +28,7 @@ const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
 const allGamePaths = games.map((g) => `/games/${g.id}`);
 ---
 
-<BaseLayout title="Best AI-Made & Indie Browser Games">
+<BaseLayout title="Free Instant-Play Browser Games, Daily Puzzles & Guides">
   <!-- Full-Bleed Custom Art Hero featuring Neon Dodge -->
   <section class="relative mb-8 overflow-hidden rounded-3xl border border-emerald-500/35 bg-slate-900 shadow-2xl shadow-emerald-950/30">
     <img
@@ -46,11 +46,11 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
         </div>
 
         <h1 class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
-          Play the Best <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">AI-Made</span> &amp; Indie Browser Games
+          Jump Into the Best <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">Free Browser Games</span>
         </h1>
 
         <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
-          Zero downloads, zero broken prototypes. Play native HTML5 arcade originals right in your tab, chase daily puzzle streaks, and master meta build guides.
+          No downloads, no paywalls, no clutter. Play original arcade hits right in your tab, keep your daily puzzle streak alive, and discover indie gems worth your break.
         </p>
 
         <div class="mt-6 flex flex-wrap items-center gap-3">
@@ -147,7 +147,7 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
       <div>
         <h2 class="text-2xl font-extrabold text-white">Full Browser Game Directory</h2>
         <p class="text-sm text-slate-400">
-          Every game card includes bespoke vector artwork, verified status, and live community upvotes.
+          Hand-tested free web games with quick reviews, strategy guides, and live community upvotes.
         </p>
       </div>
       <a href="/play" class="text-xs font-bold text-emerald-400 hover:underline">
@@ -196,7 +196,7 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
         <input
           id="searchInput"
           type="search"
-          placeholder="Search games or stack..."
+          placeholder="Search games or genres..."
           class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-56"
         />
       </div>
@@ -256,17 +256,22 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 px-5 py-3.5">
           <div class="flex flex-wrap gap-1.5">
-            {game.data.aiStack.slice(0, 2).map((tech) => (
-              <span class="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                {tech}
-              </span>
-            ))}
+            <span class="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+              Free to Play
+            </span>
+            <span class="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+              {game.data.requiresWebGPU
+                ? '3D WebGPU'
+                : game.data.hostingType === 'self-hosted'
+                  ? 'Instant Tab Play'
+                  : 'No Download'}
+            </span>
           </div>
           <a
             href={`/games/${game.id}`}
             class="shrink-0 text-xs font-extrabold text-emerald-400 hover:underline"
           >
-            {game.data.hostingType === 'self-hosted' ? 'Play Now ▶' : 'Details →'}
+            {game.data.hostingType === 'self-hosted' ? 'Play Now ▶' : 'Play & Review →'}
           </a>
         </div>
       </article>

@@ -35,9 +35,9 @@ export const GET: APIRoute = async ({ site }) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>VibeArcade.gg — Curated AI-Made &amp; Indie Browser Games</title>
+    <title>VibeArcade.gg — Free Browser Games &amp; Strategy Guides</title>
     <link>${baseUrl}</link>
-    <description>Playable AI-made browser games, instant-play arcade originals, and strategy build guides.</description>
+    <description>Hand-picked free browser games, instant-play arcade originals, and strategy guides.</description>
     <language>en-us</language>
     <atom:link href="${baseUrl}/rss.xml" rel="self" type="application/rss+xml" />
 ${items

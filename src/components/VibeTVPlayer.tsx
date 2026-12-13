@@ -22,6 +22,7 @@ export interface EpisodeItem {
   relatedGameId?: string;
   relatedGameTitle?: string;
   coverImage: string;
+  audioUrl?: string;
   sources: Array<{ label: string; url: string }>;
   scenes: EpisodeScene[];
 }
@@ -66,8 +67,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
   const [sceneIdx, setSceneIdx] = useState<number>(0);
   const [sceneProgress, setSceneProgress] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
-  const [captionsEnabled, setCaptionsEnabled] = useState<boolean>(true);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
@@ -84,6 +84,8 @@ export default function VibeTVPlayer({ episodes }: Props) {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const countedViewsRef = useRef<Set<string>>(new Set());
 
   const activeEpisode = useMemo(
@@ -97,11 +99,6 @@ export default function VibeTVPlayer({ episodes }: Props) {
   const channelMeta = getTvChannel(activeEpisode?.channel ?? activeChannel);
   const activeScene = activeEpisode?.scenes[sceneIdx] ?? activeEpisode?.scenes[0];
 
-  const channelEpisodes = useMemo(
-    () => episodes.filter((ep) => ep.channel === activeChannel),
-    [episodes, activeChannel]
-  );
-
   const channelTopics = useMemo(
     () =>
       topics
@@ -110,7 +107,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
     [topics, activeChannel]
   );
 
-  // Hydrate URL query (?ch=...&ep=...), localStorage maps, and live D1 metrics/topics
+  // Hydrate URL query (?ch=...&ep=...), localStorage maps, and live community metrics/topics
   useEffect(() => {
     setLikedMap(readBoolMap(LIKED_EPISODES_KEY));
     setVotedTopics(readBoolMap(VOTED_TOPICS_KEY));
@@ -149,14 +146,80 @@ export default function VibeTVPlayer({ episodes }: Props) {
       .catch(() => {});
   }, [episodes]);
 
-  // Cancel speech synthesis cleanly on unmount
+  // Clean up Web Audio on unmount
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      audioCtxRef.current?.close().catch(() => {});
     };
   }, []);
+
+  // Optional real studio MP3 track playback (when episode.audioUrl is provided)
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (!activeEpisode?.audioUrl || !isPlaying || !musicEnabled) {
+      el.pause();
+      return;
+    }
+    el.playbackRate = playbackSpeed;
+    el.play().catch(() => {});
+  }, [activeEpisode?.audioUrl, isPlaying, musicEnabled, playbackSpeed]);
+
+  // Warm Lo-Fi Ambient Pad & Gentle Scene Transition Chime (no robotic TTS!)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isPlaying || !musicEnabled || activeEpisode?.audioUrl) {
+      return;
+    }
+
+    let ctx = audioCtxRef.current;
+    if (!ctx) {
+      const AudioCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtor) return;
+      ctx = new AudioCtor();
+      audioCtxRef.current = ctx;
+    }
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const playWarmChord = (freqs: number[], durationSec = 3.2) => {
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(920, now);
+      filter.connect(ctx.destination);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(0.042, now + 0.45);
+      master.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+      master.connect(filter);
+
+      freqs.forEach((f, idx) => {
+        const osc = ctx!.createOscillator();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        osc.detune.setValueAtTime((idx - 1.5) * 4, now);
+        osc.connect(master);
+        osc.start(now);
+        osc.stop(now + durationSec + 0.05);
+      });
+    };
+
+    const chords = channelMeta.chords;
+    let step = sceneIdx % chords.length;
+    playWarmChord(chords[step], 3.4);
+
+    const interval = window.setInterval(() => {
+      step = (step + 1) % chords.length;
+      playWarmChord(chords[step], 3.4);
+    }, 3200);
+
+    return () => window.clearInterval(interval);
+  }, [isPlaying, musicEnabled, channelMeta, activeEpisode?.audioUrl, sceneIdx]);
 
   // Record view once per episode play
   useEffect(() => {
@@ -184,21 +247,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
       .catch(() => {});
   }, [isPlaying, activeEpisode]);
 
-  // Web Speech narration synced to current scene
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    if (!isPlaying || !voiceEnabled || !activeScene) return;
-
-    try {
-      const utter = new SpeechSynthesisUtterance(activeScene.narration);
-      utter.rate = playbackSpeed;
-      utter.pitch = 1.02;
-      window.speechSynthesis.speak(utter);
-    } catch {}
-  }, [isPlaying, voiceEnabled, sceneIdx, activeEpisode?.id, playbackSpeed]);
-
-  // Playback timer advancing scene progress smoothly
+  // Smooth scene timer
   useEffect(() => {
     if (!isPlaying || !activeEpisode || !activeScene) return;
     const durationMs = (activeScene.durationSec * 1000) / playbackSpeed;
@@ -233,7 +282,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying, sceneIdx, activeEpisode, activeScene, playbackSpeed, autoPlayNext, episodes]);
 
-  // Animated 60fps channel-themed HTML5 Canvas motion overlay
+  // 60fps channel-themed HTML5 Canvas visual atmosphere
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -241,12 +290,12 @@ export default function VibeTVPlayer({ episodes }: Props) {
     if (!ctx) return;
 
     let raf = 0;
-    const particles = Array.from({ length: 28 }, (_, i) => ({
+    const particles = Array.from({ length: 24 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.08,
-      vy: 0.04 + Math.random() * 0.08,
-      size: 2 + (i % 4) * 1.6,
+      vx: (Math.random() - 0.5) * 0.06,
+      vy: 0.03 + Math.random() * 0.06,
+      size: 2 + (i % 4) * 1.5,
       phase: Math.random() * Math.PI * 2,
     }));
 
@@ -265,7 +314,6 @@ export default function VibeTVPlayer({ episodes }: Props) {
       const t = ts / 1000;
       const speedMult = isPlaying ? 1 : 0.25;
 
-      // Animated motion particles per channel theme
       for (const p of particles) {
         p.x = (p.x + p.vx * 0.008 * speedMult + 1) % 1;
         p.y = (p.y + (theme === 'sakura' ? p.vy : -p.vy) * 0.007 * speedMult + 1) % 1;
@@ -274,7 +322,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
 
         ctx.save();
         ctx.fillStyle = accent;
-        ctx.globalAlpha = theme === 'sakura' ? 0.5 : 0.35;
+        ctx.globalAlpha = theme === 'sakura' ? 0.45 : 0.3;
         if (theme === 'sakura') {
           ctx.translate(px, py);
           ctx.rotate(t + p.phase);
@@ -289,39 +337,19 @@ export default function VibeTVPlayer({ episodes }: Props) {
         ctx.restore();
       }
 
-      // Neural connecting lines for AI & Tech Wire
-      if (theme === 'neural') {
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 1;
-        for (let i = 0; i < particles.length; i++) {
-          for (let j = i + 1; j < particles.length; j++) {
-            const dx = (particles[i].x - particles[j].x) * w;
-            const dy = (particles[i].y - particles[j].y) * h;
-            const d = Math.hypot(dx, dy);
-            if (d < 110) {
-              ctx.globalAlpha = (1 - d / 110) * 0.25;
-              ctx.beginPath();
-              ctx.moveTo(particles[i].x * w, particles[i].y * h);
-              ctx.lineTo(particles[j].x * w, particles[j].y * h);
-              ctx.stroke();
-            }
-          }
-        }
-        ctx.globalAlpha = 1;
-      }
-
-      // Live audio visualizer bars along bottom-right when playing
-      const bars = 14;
-      const barW = 4;
+      // Subtle equalizer bars in top-right when audio is playing
+      const bars = 12;
+      const barW = 3.5;
       const gap = 3;
-      const startX = w - (bars * (barW + gap)) - 22;
+      const startX = w - bars * (barW + gap) - 20;
       const baseY = 44;
       ctx.fillStyle = accent;
       for (let i = 0; i < bars; i++) {
-        const amp = isPlaying
-          ? 6 + Math.abs(Math.sin(t * 6 + i * 0.7)) * 18
-          : 4;
-        ctx.globalAlpha = 0.75;
+        const amp =
+          isPlaying && musicEnabled
+            ? 5 + Math.abs(Math.sin(t * 4.5 + i * 0.75)) * 15
+            : 3;
+        ctx.globalAlpha = 0.7;
         ctx.fillRect(startX + i * (barW + gap), baseY - amp, barW, amp);
       }
       ctx.globalAlpha = 1;
@@ -331,7 +359,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [channelMeta.motionTheme, channelMeta.accent, activeScene?.accentColor, isPlaying]);
+  }, [channelMeta.motionTheme, channelMeta.accent, activeScene?.accentColor, isPlaying, musicEnabled]);
 
   function selectChannel(slug: TvChannelSlug) {
     setActiveChannel(slug);
@@ -444,7 +472,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
     e.preventDefault();
     const cleaned = pitchInput.trim();
     if (cleaned.length < 6 || pitchBusy) {
-      setPitchFeedback('Please enter a topic of at least 6 characters.');
+      setPitchFeedback('Please enter a topic idea of at least 6 characters.');
       return;
     }
     setPitchBusy(true);
@@ -474,10 +502,10 @@ export default function VibeTVPlayer({ episodes }: Props) {
           : [data.topic!, ...prev];
       });
       setPitchInput('');
-      setPitchFeedback(`Added to ${channelMeta.name} queue!`);
+      setPitchFeedback(`Added to ${channelMeta.name}!`);
     } catch (err) {
       setPitchFeedback(
-        err instanceof Error ? err.message : 'Unable to pitch topic right now.'
+        err instanceof Error ? err.message : 'Unable to submit idea right now.'
       );
     } finally {
       setPitchBusy(false);
@@ -494,7 +522,11 @@ export default function VibeTVPlayer({ episodes }: Props) {
 
   return (
     <div className="space-y-8">
-      {/* Channel Guide Switcher */}
+      {activeEpisode.audioUrl && (
+        <audio ref={audioRef} src={activeEpisode.audioUrl} preload="metadata" />
+      )}
+
+      {/* Channel Switcher */}
       <div className="flex flex-wrap gap-2">
         {TV_CHANNELS.map((ch) => {
           const selected = ch.slug === activeChannel;
@@ -520,37 +552,36 @@ export default function VibeTVPlayer({ episodes }: Props) {
         })}
       </div>
 
-      {/* Main Broadcast Layout */}
+      {/* Main Cinema Layout */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Cinema Stage & Controls */}
+        {/* Left: Visual Story Stage & Controls */}
         <div className="lg:col-span-8">
           <div className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
-            {/* 16:9 Broadcast Viewport */}
             <div
               ref={stageRef}
               className="relative aspect-video w-full overflow-hidden bg-slate-950"
             >
-              {/* Ken Burns Animated Art Backdrop */}
+              {/* Smooth Ken Burns Art Backdrop */}
               <img
                 key={`${activeEpisode.id}-${sceneIdx}`}
                 src={activeEpisode.coverImage || channelMeta.backdropImage}
                 alt={activeEpisode.title}
-                className={`absolute inset-0 h-full w-full object-cover opacity-50 transition-transform duration-[8000ms] ease-linear ${
+                className={`absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-[8000ms] ease-linear ${
                   isPlaying ? 'scale-110' : 'scale-100'
                 }`}
               />
               <div
                 className={`absolute inset-0 bg-gradient-to-tr ${channelMeta.accentBg}`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/45" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/40" />
 
-              {/* 60fps Live Channel Motion Canvas */}
+              {/* Subtle 60fps Visual Motion Overlay */}
               <canvas
                 ref={canvasRef}
                 className="pointer-events-none absolute inset-0 h-full w-full"
               />
 
-              {/* Segmented Scene Progress Bar */}
+              {/* Tap-to-Step Story Progress Bars */}
               <div className="absolute left-4 right-4 top-3 z-20 flex gap-1.5">
                 {activeEpisode.scenes.map((sc, i) => {
                   const fillPct =
@@ -563,7 +594,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                         setSceneIdx(i);
                         setSceneProgress(0);
                       }}
-                      aria-label={`Jump to scene ${i + 1}: ${sc.heading}`}
+                      aria-label={`Jump to slide ${i + 1}: ${sc.heading}`}
                       className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20"
                     >
                       <div
@@ -578,11 +609,11 @@ export default function VibeTVPlayer({ episodes }: Props) {
                 })}
               </div>
 
-              {/* Top Broadcast Bug */}
+              {/* Channel Bug */}
               <div className="absolute left-4 top-7 z-20 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-600/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
                   <span className={`h-1.5 w-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
-                  {isPlaying ? 'ON AIR' : 'READY'}
+                  {isPlaying ? 'PLAYING' : 'PAUSED'}
                 </span>
                 <span className="rounded-md bg-slate-950/85 px-2.5 py-0.5 text-[11px] font-bold text-slate-200 backdrop-blur">
                   {channelMeta.number} • {channelMeta.name}
@@ -592,7 +623,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                 </span>
               </div>
 
-              {/* Center/Lower-Third Kinetic Content */}
+              {/* Story Beat Card */}
               <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col justify-end p-5 sm:p-8">
                 {activeScene.statBadge && (
                   <div className="mb-2.5">
@@ -609,26 +640,24 @@ export default function VibeTVPlayer({ episodes }: Props) {
                   {activeScene.heading}
                 </h2>
 
-                {captionsEnabled && (
-                  <p className="mt-2.5 max-w-2xl rounded-xl border border-white/10 bg-slate-950/80 px-4 py-2.5 text-sm font-medium leading-relaxed text-slate-100 backdrop-blur sm:text-base">
-                    {activeScene.caption}
-                  </p>
-                )}
+                <p className="mt-2.5 max-w-2xl rounded-xl border border-white/10 bg-slate-950/85 px-4 py-3 text-sm font-medium leading-relaxed text-slate-100 backdrop-blur sm:text-base">
+                  {activeScene.narration}
+                </p>
 
                 <div className="mt-3 flex items-center justify-between text-[11px] font-semibold text-slate-400">
                   <span>
-                    Scene {sceneIdx + 1} / {activeEpisode.scenes.length}
+                    Part {sceneIdx + 1} of {activeEpisode.scenes.length}
                   </span>
-                  <span>Source: {channelMeta.dataSourceLabel}</span>
+                  <span>{channelMeta.dataSourceLabel}</span>
                 </div>
               </div>
 
-              {/* Big Play Overlay when paused at start */}
+              {/* Clean Play Overlay when paused at start */}
               {!isPlaying && sceneIdx === 0 && sceneProgress === 0 && (
                 <button
                   type="button"
                   onClick={() => setIsPlaying(true)}
-                  aria-label={`Play episode ${activeEpisode.title}`}
+                  aria-label={`Play ${activeEpisode.title}`}
                   className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/35 transition hover:bg-slate-950/20"
                 >
                   <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-emerald-400 bg-emerald-500/90 text-3xl text-slate-950 shadow-2xl shadow-emerald-500/40 transition hover:scale-105">
@@ -638,7 +667,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
               )}
             </div>
 
-            {/* Player Controls Bar */}
+            {/* Player Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -646,7 +675,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                   onClick={() => setIsPlaying((p) => !p)}
                   className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-emerald-400"
                 >
-                  {isPlaying ? '⏸ Pause' : '▶ Play'}
+                  {isPlaying ? '⏸ Pause' : '▶ Watch'}
                 </button>
                 <button
                   type="button"
@@ -654,7 +683,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                   disabled={sceneIdx === 0}
                   className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-slate-200 transition hover:border-emerald-500/60 disabled:opacity-40"
                 >
-                  ⏮ Prev
+                  ⏮ Back
                 </button>
                 <button
                   type="button"
@@ -669,25 +698,18 @@ export default function VibeTVPlayer({ episodes }: Props) {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setVoiceEnabled((v) => !v)}
+                  onClick={() => setMusicEnabled((v) => !v)}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
-                    voiceEnabled
+                    musicEnabled
                       ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
                       : 'border-slate-700 bg-slate-950 text-slate-400'
                   }`}
                 >
-                  {voiceEnabled ? '🔊 Voice ON' : '🔇 Voice OFF'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCaptionsEnabled((c) => !c)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
-                    captionsEnabled
-                      ? 'border-slate-600 bg-slate-800 text-white'
-                      : 'border-slate-800 bg-slate-950 text-slate-400'
-                  }`}
-                >
-                  CC
+                  {musicEnabled
+                    ? activeEpisode.audioUrl
+                      ? '🔊 Audio ON'
+                      : '🎵 Lo-Fi Chill ON'
+                    : '🔇 Muted'}
                 </button>
                 <button
                   type="button"
@@ -719,7 +741,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
               </div>
             </div>
 
-            {/* Episode Details, Likes, Sources & Related Game CTA */}
+            {/* Episode Info, Likes, Sources & Related Game CTA */}
             <div className="border-t border-slate-800 bg-slate-950/70 p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-xl">
@@ -752,7 +774,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                     onClick={handleShareEpisode}
                     className="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-emerald-500/60 hover:text-emerald-300"
                   >
-                    {copiedShare ? 'Copied!' : 'Share ↗'}
+                    {copiedShare ? 'Link Copied!' : 'Share ↗'}
                   </button>
                 </div>
               </div>
@@ -760,7 +782,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-bold uppercase tracking-wider text-slate-500">
-                    Verified Sources:
+                    Read More:
                   </span>
                   {activeEpisode.sources.map((src) => (
                     <a
@@ -788,16 +810,15 @@ export default function VibeTVPlayer({ episodes }: Props) {
           </div>
         </div>
 
-        {/* Right: Channel Playlist + Live D1 Topic Voting */}
+        {/* Right: Channel Playlist + Community Topic Voting */}
         <aside className="space-y-6 lg:col-span-4">
-          {/* Up Next Queue */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold uppercase tracking-wider text-white">
-                {channelMeta.name} Queue
+                Up Next on VibeTV
               </h3>
               <span className="text-[11px] font-semibold text-emerald-400">
-                {channelEpisodes.length} {channelEpisodes.length === 1 ? 'episode' : 'episodes'}
+                {episodes.length} stories
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-400">{channelMeta.tagline}</p>
@@ -838,19 +859,19 @@ export default function VibeTVPlayer({ episodes }: Props) {
             </div>
           </div>
 
-          {/* Live Cloudflare D1 Topic Voting & Pitch Board */}
+          {/* Community Topic Voting */}
           <div className="rounded-2xl border border-emerald-500/30 bg-slate-900 p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                Live Viewer Steering
+                Community Poll
               </span>
-              <span className="text-[11px] text-slate-500">Powered by D1</span>
+              <span className="text-[11px] text-slate-500">Updated Live</span>
             </div>
             <h3 className="mt-2 text-base font-extrabold text-white">
-              Vote Tomorrow&apos;s {channelMeta.shortName} Episode
+              Vote on Tomorrow&apos;s {channelMeta.shortName} Story
             </h3>
             <p className="mt-1 text-xs text-slate-400">
-              Our daily AI producer reads the #1 voted topic below and generates a fresh episode automatically.
+              Upvote what you want to see next—or suggest your own story idea below.
             </p>
 
             <div className="mt-4 space-y-2">
@@ -882,7 +903,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                 })
               ) : (
                 <p className="text-xs text-slate-500">
-                  Be the first to pitch a topic for {channelMeta.name}!
+                  Be the first to suggest a story for {channelMeta.name}!
                 </p>
               )}
             </div>
@@ -892,7 +913,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                 type="text"
                 value={pitchInput}
                 onChange={(e) => setPitchInput(e.target.value)}
-                placeholder={`Pitch a ${channelMeta.shortName} topic...`}
+                placeholder={`Suggest a ${channelMeta.shortName} topic...`}
                 maxLength={110}
                 className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
               />
@@ -901,7 +922,7 @@ export default function VibeTVPlayer({ episodes }: Props) {
                 disabled={pitchBusy}
                 className="shrink-0 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
               >
-                Pitch
+                Suggest
               </button>
             </form>
             {pitchFeedback && (

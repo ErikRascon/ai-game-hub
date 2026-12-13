@@ -23,7 +23,7 @@ export const GENRE_META: readonly GenreMeta[] = [
     slug: 'bullet-heaven',
     shortTagline: 'Auto-firing horde survivors, screen-filling builds, and fast 10-minute runs.',
     seoDescription:
-      'Play the best free AI-made and indie Bullet Heaven survivor browser games with build guides, synergies, and zero downloads.',
+      'Play the best free indie Bullet Heaven survivor browser games with build guides, synergies, and zero downloads.',
   },
   {
     name: 'Incremental & Idle',

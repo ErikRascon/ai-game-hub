@@ -59,6 +59,7 @@ const episodes = defineCollection({
     summary: z.string(),
     relatedGameId: z.string().optional(),
     coverImage: z.string().optional(),
+    audioUrl: z.string().optional(),
     sources: z.array(
       z.object({
         label: z.string(),
