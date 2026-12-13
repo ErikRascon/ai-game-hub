@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+
+const SAVED_KEY = 'vibearcade_saved_games_v1';
+const RECENT_KEY = 'vibearcade_recent_games_v1';
+
+interface SavedEntry {
+  id: string;
+  title: string;
+  genre: string;
+  cover: string;
+  isPlayable: boolean;
+}
+
+interface Props {
+  gameId: string;
+  gameTitle: string;
+  genre: string;
+  cover: string;
+  isPlayable: boolean;
+}
+
+function readList(key: string): SavedEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeList(key: string, items: SavedEntry[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(items));
+  } catch {}
+}
+
+export default function SaveGameButton({
+  gameId,
+  gameTitle,
+  genre,
+  cover,
+  isPlayable,
+}: Props) {
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    const list = readList(SAVED_KEY);
+    setSaved(list.some((item) => item.id === gameId));
+
+    // Record visit in Recently Played / Viewed
+    const recent = readList(RECENT_KEY).filter((item) => item.id !== gameId);
+    recent.unshift({ id: gameId, title: gameTitle, genre, cover, isPlayable });
+    writeList(RECENT_KEY, recent.slice(0, 6));
+  }, [gameId, gameTitle, genre, cover, isPlayable]);
+
+  function toggleSave() {
+    const list = readList(SAVED_KEY);
+    if (list.some((item) => item.id === gameId)) {
+      const next = list.filter((item) => item.id !== gameId);
+      writeList(SAVED_KEY, next);
+      setSaved(false);
+    } else {
+      const next = [
+        { id: gameId, title: gameTitle, genre, cover, isPlayable },
+        ...list,
+      ].slice(0, 12);
+      writeList(SAVED_KEY, next);
+      setSaved(true);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggleSave}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-xs font-bold transition ${
+        saved
+          ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
+          : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-amber-400/50 hover:text-amber-300'
+      }`}
+    >
+      <span aria-hidden="true">{saved ? '★' : '☆'}</span>
+      <span>{saved ? 'Saved to My Arcade' : 'Save Game'}</span>
+    </button>
+  );
+}

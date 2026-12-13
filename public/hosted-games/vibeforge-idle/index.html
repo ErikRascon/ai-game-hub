@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VibeForge Idle | VibeArcade Original</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle at top left, #064e3b 0%, #020617 55%);
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        overflow: hidden;
+      }
+      .app {
+        height: 100%;
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 14px;
+        padding: 14px;
+      }
+      @media (max-width: 720px) {
+        .app {
+          grid-template-columns: 1fr;
+          overflow-y: auto;
+        }
+      }
+      .panel {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(51, 65, 85, 0.8);
+        border-radius: 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+      .brand span {
+        color: #34d399;
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(251, 191, 36, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.4);
+        color: #fcd34d;
+      }
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .stat {
+        background: rgba(2, 6, 23, 0.75);
+        border: 1px solid #1e293b;
+        border-radius: 12px;
+        padding: 10px;
+      }
+      .stat-label {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+      }
+      .stat-val {
+        margin-top: 4px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #34d399;
+      }
+      .reactor-zone {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        position: relative;
+      }
+      .ship-btn {
+        position: relative;
+        width: 158px;
+        height: 158px;
+        border-radius: 999px;
+        border: 3px solid #34d399;
+        background: radial-gradient(circle at 35% 30%, #10b981, #065f46 65%, #022c22 100%);
+        color: #f8fafc;
+        font-size: 15px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        box-shadow: 0 0 36px rgba(16, 185, 129, 0.45), inset 0 0 24px rgba(167, 243, 208, 0.25);
+        transition: transform 0.08s ease, box-shadow 0.15s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+      }
+      .ship-btn:hover {
+        box-shadow: 0 0 48px rgba(52, 211, 153, 0.65), inset 0 0 28px rgba(167, 243, 208, 0.35);
+      }
+      .ship-btn:active {
+        transform: scale(0.94);
+      }
+      .ship-sub {
+        font-size: 11px;
+        font-weight: 700;
+        color: #a7f3d0;
+      }
+      .milestone {
+        width: 100%;
+        background: rgba(2, 6, 23, 0.7);
+        border: 1px solid #1e293b;
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .bar-bg {
+        height: 8px;
+        border-radius: 999px;
+        background: #1e293b;
+        overflow: hidden;
+        margin-top: 6px;
+      }
+      .bar-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #10b981, #fbbf24);
+        transition: width 0.2s ease;
+      }
+      .prestige-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 12px;
+        color: #cbd5e1;
+      }
+      .prestige-btn {
+        cursor: pointer;
+        border: 1px solid rgba(251, 191, 36, 0.5);
+        background: rgba(251, 191, 36, 0.14);
+        color: #fde68a;
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .prestige-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .prestige-btn:not(:disabled):hover {
+        background: #fbbf24;
+        color: #020617;
+      }
+      .shop-title {
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #34d399;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .shop-list {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-right: 4px;
+      }
+      .upgrade {
+        cursor: pointer;
+        text-align: left;
+        width: 100%;
+        background: rgba(2, 6, 23, 0.8);
+        border: 1px solid #1e293b;
+        border-radius: 12px;
+        padding: 10px 12px;
+        color: #f8fafc;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        transition: border-color 0.14s ease, background 0.14s ease;
+      }
+      .upgrade:not(:disabled):hover {
+        border-color: #34d399;
+        background: rgba(16, 185, 129, 0.08);
+      }
+      .upgrade:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .up-name {
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .up-desc {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+      .up-right {
+        text-align: right;
+        shrink: 0;
+      }
+      .up-cost {
+        font-size: 12px;
+        font-weight: 800;
+        color: #34d399;
+      }
+      .up-owned {
+        font-size: 10px;
+        color: #64748b;
+        margin-top: 2px;
+      }
+      .float-txt {
+        position: absolute;
+        pointer-events: none;
+        font-size: 14px;
+        font-weight: 900;
+        color: #6ee7b7;
+        animation: rise 0.75s ease-out forwards;
+      }
+      @keyframes rise {
+        from {
+          opacity: 1;
+          transform: translateY(0);
+        }
+        to {
+          opacity: 0;
+          transform: translateY(-48px);
+        }
+      }
+      .toast {
+        font-size: 11px;
+        color: #fbbf24;
+        min-height: 16px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <!-- Left: Studio Reactor -->
+      <section class="panel">
+        <div class="header">
+          <div class="brand">VibeForge <span>Idle</span></div>
+          <div class="badge" id="shardBadge">⚡ 0 Vibe Shards (x1.00)</div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat">
+            <div class="stat-label">Hype / Bank</div>
+            <div class="stat-val" id="hypeEl">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Per Second</div>
+            <div class="stat-val" id="hpsEl">0/s</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Per Click</div>
+            <div class="stat-val" id="hpcEl">1</div>
+          </div>
+        </div>
+
+        <div class="reactor-zone" id="reactorZone">
+          <button id="shipBtn" class="ship-btn" type="button">
+            <span>SHIP BUILD</span>
+            <span class="ship-sub" id="clickHint">+1 Hype</span>
+          </button>
+          <div id="toastEl" class="toast"></div>
+        </div>
+
+        <div class="milestone">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;">
+            <span id="rankLabel">Studio Rank: Garage Prototyper</span>
+            <span id="nextPrestigeLabel" style="color:#fbbf24;">Next Shard: 2,500 Hype</span>
+          </div>
+          <div class="bar-bg"><div id="prestigeBar" class="bar-fill"></div></div>
+          <div class="prestige-row">
+            <span>Prestige resets units for permanent <strong>+25% speed per Shard</strong></span>
+            <button id="prestigeBtn" class="prestige-btn" type="button" disabled>Launch 2.0 (+0)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Studio Upgrades -->
+      <section class="panel">
+        <div class="shop-title">
+          <span>AI Studio Generators</span>
+          <span id="offlineInfo" style="color:#94a3b8;font-size:10px;text-transform:none;">Auto-saves locally</span>
+        </div>
+        <div id="shopList" class="shop-list"></div>
+      </section>
+    </div>
+
+    <script>
+      const SAVE_KEY = 'vibearcade_vibeforge_idle_v1';
+
+      const GENERATORS = [
+        { id: 'prompt', name: 'Prompt Amplifier', desc: '+1 Hype per click & +0.5/s', baseCost: 15, hps: 0.5, clickBonus: 1 },
+        { id: 'canvas', name: 'HTML5 Canvas Bot', desc: 'Ships tiny loops automatically (+3/s)', baseCost: 60, hps: 3, clickBonus: 0 },
+        { id: 'shader', name: 'Shader Wizard', desc: 'Adds neon bloom & juice (+14/s)', baseCost: 280, hps: 14, clickBonus: 2 },
+        { id: 'audio', name: 'Synth SFX Engine', desc: 'Procedural chiptune hooks (+55/s)', baseCost: 1200, hps: 55, clickBonus: 5 },
+        { id: 'webgpu', name: 'WebGPU Swarm Rig', desc: '10,000-enemy bullet storms (+240/s)', baseCost: 5600, hps: 240, clickBonus: 15 },
+        { id: 'cluster', name: 'Edge Cloud Arcade', desc: 'Global instant-play hits (+1,100/s)', baseCost: 26000, hps: 1100, clickBonus: 60 },
+        { id: 'jam', name: 'Viral Game Jam Engine', desc: 'Spawns daily community hits (+5,200/s)', baseCost: 130000, hps: 5200, clickBonus: 250 },
+      ];
+
+      const RANKS = [
+        [0, 'Garage Prototyper'],
+        [500, 'Itch.io Jammer'],
+        [4000, 'Indie Cult Hit'],
+        [25000, 'Browser Arcade Legend'],
+        [150000, 'WebGPU Tycoon'],
+        [1000000, 'Mythic Vibe Studio'],
+      ];
+
+      let state = {
+        hype: 0,
+        lifetimeRun: 0,
+        shards: 0,
+        owned: {},
+        lastSave: Date.now(),
+      };
+
+      function fmt(n) {
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+        return Math.floor(n).toLocaleString();
+      }
+
+      function getMultiplier() {
+        return 1 + state.shards * 0.25;
+      }
+
+      function getCost(gen) {
+        const count = state.owned[gen.id] || 0;
+        return Math.floor(gen.baseCost * Math.pow(1.16, count));
+      }
+
+      function getHps() {
+        let base = 0;
+        for (const g of GENERATORS) {
+          base += (state.owned[g.id] || 0) * g.hps;
+        }
+        return base * getMultiplier();
+      }
+
+      function getClickPower() {
+        let base = 1;
+        for (const g of GENERATORS) {
+          base += (state.owned[g.id] || 0) * g.clickBonus;
+        }
+        return base * getMultiplier();
+      }
+
+      function getPendingShards() {
+        return Math.floor(Math.sqrt(state.lifetimeRun / 2500));
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed, owned: parsed.owned || {} };
+          const elapsedSec = Math.min(28800, Math.max(0, (Date.now() - (state.lastSave || Date.now())) / 1000));
+          const offlineGain = elapsedSec * getHps();
+          if (offlineGain >= 5) {
+            state.hype += offlineGain;
+            state.lifetimeRun += offlineGain;
+            document.getElementById('toastEl').textContent = `Welcome back! Earned +${fmt(offlineGain)} offline Hype.`;
+          }
+        } catch {}
+      }
+
+      function save() {
+        state.lastSave = Date.now();
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        } catch {}
+      }
+
+      const hypeEl = document.getElementById('hypeEl');
+      const hpsEl = document.getElementById('hpsEl');
+      const hpcEl = document.getElementById('hpcEl');
+      const clickHint = document.getElementById('clickHint');
+      const shardBadge = document.getElementById('shardBadge');
+      const rankLabel = document.getElementById('rankLabel');
+      const nextPrestigeLabel = document.getElementById('nextPrestigeLabel');
+      const prestigeBar = document.getElementById('prestigeBar');
+      const prestigeBtn = document.getElementById('prestigeBtn');
+      const shopList = document.getElementById('shopList');
+      const reactorZone = document.getElementById('reactorZone');
+
+      function renderShop() {
+        shopList.innerHTML = '';
+        for (const gen of GENERATORS) {
+          const cost = getCost(gen);
+          const count = state.owned[gen.id] || 0;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'upgrade';
+          btn.disabled = state.hype < cost;
+          btn.innerHTML = `
+            <div>
+              <div class="up-name">${gen.name}</div>
+              <div class="up-desc">${gen.desc}</div>
+            </div>
+            <div class="up-right">
+              <div class="up-cost">${fmt(cost)}</div>
+              <div class="up-owned">Owned: ${count}</div>
+            </div>
+          `;
+          btn.addEventListener('click', () => {
+            const liveCost = getCost(gen);
+            if (state.hype < liveCost) return;
+            state.hype -= liveCost;
+            state.owned[gen.id] = (state.owned[gen.id] || 0) + 1;
+            save();
+            renderAll();
+          });
+          shopList.appendChild(btn);
+        }
+      }
+
+      function renderStats() {
+        const hps = getHps();
+        const click = getClickPower();
+        hypeEl.textContent = fmt(state.hype);
+        hpsEl.textContent = `${fmt(hps)}/s`;
+        hpcEl.textContent = fmt(click);
+        clickHint.textContent = `+${fmt(click)} Hype`;
+        shardBadge.textContent = `⚡ ${state.shards} Vibe Shards (x${getMultiplier().toFixed(2)})`;
+
+        let rank = RANKS[0][1];
+        for (const [threshold, label] of RANKS) {
+          if (state.lifetimeRun >= threshold) rank = label;
+        }
+        rankLabel.textContent = `Studio Rank: ${rank}`;
+
+        const pending = getPendingShards();
+        const nextShardTarget = Math.pow(pending + 1, 2) * 2500;
+        const prevShardTarget = Math.pow(pending, 2) * 2500;
+        const pct = Math.min(
+          100,
+          Math.max(0, ((state.lifetimeRun - prevShardTarget) / Math.max(1, nextShardTarget - prevShardTarget)) * 100)
+        );
+        prestigeBar.style.width = `${pct.toFixed(1)}%`;
+        nextPrestigeLabel.textContent = `Next Shard: ${fmt(nextShardTarget)} run Hype`;
+        prestigeBtn.disabled = pending <= 0;
+        prestigeBtn.textContent = `Launch 2.0 (+${pending})`;
+
+        const btns = shopList.querySelectorAll('.upgrade');
+        btns.forEach((btn, idx) => {
+          btn.disabled = state.hype < getCost(GENERATORS[idx]);
+        });
+      }
+
+      function renderAll() {
+        renderShop();
+        renderStats();
+      }
+
+      document.getElementById('shipBtn').addEventListener('click', (e) => {
+        const gain = getClickPower();
+        state.hype += gain;
+        state.lifetimeRun += gain;
+
+        const rect = reactorZone.getBoundingClientRect();
+        const tag = document.createElement('div');
+        tag.className = 'float-txt';
+        tag.textContent = `+${fmt(gain)}`;
+        tag.style.left = `${e.clientX - rect.left - 18}px`;
+        tag.style.top = `${e.clientY - rect.top - 14}px`;
+        reactorZone.appendChild(tag);
+        setTimeout(() => tag.remove(), 750);
+
+        renderStats();
+      });
+
+      prestigeBtn.addEventListener('click', () => {
+        const pending = getPendingShards();
+        if (pending <= 0) return;
+        state.shards += pending;
+        state.hype = 0;
+        state.lifetimeRun = 0;
+        state.owned = {};
+        document.getElementById('toastEl').textContent = `Studio 2.0 launched! +${pending} permanent Vibe Shards.`;
+        save();
+        renderAll();
+      });
+
+      load();
+      renderAll();
+
+      let last = performance.now();
+      let saveAcc = 0;
+      function tick(now) {
+        const dt = Math.min(0.25, (now - last) / 1000);
+        last = now;
+        const gain = getHps() * dt;
+        if (gain > 0) {
+          state.hype += gain;
+          state.lifetimeRun += gain;
+        }
+        saveAcc += dt;
+        if (saveAcc >= 4) {
+          saveAcc = 0;
+          save();
+        }
+        renderStats();
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

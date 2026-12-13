@@ -4,10 +4,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import WebGPUCheck from '../../components/WebGPUCheck';
 import TrackedPlayButton from '../../components/TrackedPlayButton';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
+import SaveGameButton from '../../components/SaveGameButton';
 import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
 import EmbedBadge from '../../components/EmbedBadge.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
+import { getGameCoverImage } from '../../lib/artwork';
 
 export async function getStaticPaths() {
   const [games, guides] = await Promise.all([
@@ -27,6 +29,7 @@ export async function getStaticPaths() {
 const { game, relatedGuides } = Astro.props;
 const { Content } = await render(game);
 const genreSlug = genreToSlug(game.data.genre);
+const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
 const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
 const gameJsonLd = {
   '@context': 'https://schema.org',
@@ -34,6 +37,7 @@ const gameJsonLd = {
   name: game.data.title,
   description: game.data.tagline,
   genre: game.data.genre,
+  image: `${siteOrigin}${cover}`,
   gamePlatform: 'Web Browser',
   applicationCategory: 'Game',
   operatingSystem: 'Any (Web Browser)',
@@ -58,8 +62,13 @@ const gameJsonLd = {
 };
 ---
 
-<BaseLayout title={game.data.title} description={game.data.tagline} jsonLd={gameJsonLd}>
-  <article class="mx-auto max-w-3xl">
+<BaseLayout
+  title={game.data.title}
+  description={game.data.tagline}
+  ogImage={cover}
+  jsonLd={gameJsonLd}
+>
+  <article class="mx-auto max-w-4xl">
     <nav class="mb-5 flex items-center gap-2 text-xs font-medium text-slate-400">
       <a href="/" class="hover:text-emerald-400">Games</a>
       <span>/</span>
@@ -70,86 +79,114 @@ const gameJsonLd = {
       <span class="text-slate-200">{game.data.title}</span>
     </nav>
 
-    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-          <a href={`/genres/${genreSlug}`} class="hover:underline">
+    <!-- Visual Hero Card -->
+    <div class="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
+      <div class="relative aspect-[21/9] w-full overflow-hidden bg-slate-950">
+        <img
+          src={cover}
+          alt={game.data.title}
+          class="h-full w-full object-cover"
+        />
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent"></div>
+        <div class="absolute left-5 top-5 flex flex-wrap items-center gap-2">
+          <a
+            href={`/genres/${genreSlug}`}
+            class="rounded-md bg-slate-950/85 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300 backdrop-blur hover:bg-emerald-500 hover:text-slate-950"
+          >
             {game.data.genre}
           </a>
-          <span>•</span>
-          <span>Engine: {game.data.engine}</span>
+          {game.data.hostingType === 'self-hosted' && (
+            <span class="rounded-md bg-emerald-500 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-950">
+              Instant On-Site Play ▶
+            </span>
+          )}
           {game.data.requiresWebGPU && (
-            <span class="rounded bg-amber-500/10 px-2 py-0.5 text-amber-300">
+            <span class="rounded-md bg-amber-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-200 backdrop-blur">
               Requires WebGPU
             </span>
           )}
+        </div>
+        <span class="absolute right-5 top-5 rounded-xl border border-emerald-400/40 bg-slate-950/85 px-3.5 py-1.5 text-sm font-black text-emerald-300 backdrop-blur">
+          {game.data.editorScore}/10
+        </span>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Engine: <span class="text-slate-200">{game.data.engine}</span>
           {game.data.featured && (
-            <span class="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
+            <span class="ml-2 rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
               {game.data.sponsorLabel || 'Featured'}
             </span>
           )}
         </div>
 
-        <span class="rounded-lg bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
-          Editor Score: {game.data.editorScore}/10
-        </span>
-      </div>
+        <h1 class="mt-2 text-3xl font-black text-white sm:text-4xl">{game.data.title}</h1>
+        <p class="mt-3 text-base leading-relaxed text-slate-300 sm:text-lg">{game.data.tagline}</p>
 
-      <h1 class="mt-3 text-4xl font-extrabold text-white">{game.data.title}</h1>
-      <p class="mt-3 text-lg text-slate-300">{game.data.tagline}</p>
+        {game.data.requiresWebGPU && <WebGPUCheck client:load />}
 
-      {game.data.requiresWebGPU && <WebGPUCheck client:load />}
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-6">
+          <div class="flex flex-wrap gap-2">
+            {game.data.aiStack.map((item) => (
+              <span class="rounded-md border border-slate-800 bg-slate-950 px-3 py-1 text-xs font-medium text-slate-200">
+                {item}
+              </span>
+            ))}
+          </div>
 
-      <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-6">
-        <div class="flex flex-wrap gap-2">
-          {game.data.aiStack.map((item) => (
-            <span class="rounded-md bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200">
-              {item}
-            </span>
-          ))}
+          <TrackedPlayButton
+            client:load
+            gameId={game.id}
+            playUrl={game.data.playUrl}
+            hostingType={game.data.hostingType}
+            source="game_detail"
+          />
         </div>
 
-        <TrackedPlayButton
-          client:load
-          gameId={game.id}
-          playUrl={game.data.playUrl}
-          hostingType={game.data.hostingType}
-          source="game_detail"
-        />
-      </div>
-
-      <div class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/80 pt-5">
-        <GameUpvoteButton
-          client:load
-          gameId={game.id}
-          gameTitle={game.data.title}
-        />
-        <span class="text-xs text-slate-500">
-          Are you the creator?{' '}
-          <a href="/sponsor" class="font-semibold text-emerald-400 hover:underline">
-            Boost this listing →
-          </a>
-        </span>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/80 pt-5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <GameUpvoteButton
+              client:load
+              gameId={game.id}
+              gameTitle={game.data.title}
+            />
+            <SaveGameButton
+              client:load
+              gameId={game.id}
+              gameTitle={game.data.title}
+              genre={game.data.genre}
+              cover={cover}
+              isPlayable={game.data.hostingType === 'self-hosted'}
+            />
+          </div>
+          <span class="text-xs text-slate-500">
+            Are you the creator?{' '}
+            <a href="/sponsor" class="font-semibold text-emerald-400 hover:underline">
+              Boost this listing →
+            </a>
+          </span>
+        </div>
       </div>
     </div>
 
     {relatedGuides.length > 0 && (
-      <section class="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+      <section class="mt-6 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900 p-5">
         <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">
-          Companion Strategy {relatedGuides.length === 1 ? 'Guide' : 'Guides'}
+          Deep Strategy {relatedGuides.length === 1 ? 'Guide' : 'Guides'} for {game.data.title}
         </div>
         <div class="mt-2.5 space-y-2.5">
           {relatedGuides.map((guide) => (
             <a
               href={`/guides/${guide.id}`}
-              class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-4 py-3 transition hover:border-emerald-500/60"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/90 px-4 py-3.5 transition hover:border-emerald-500/60"
             >
               <div>
                 <div class="text-sm font-bold text-white">{guide.data.title}</div>
-                <div class="text-xs text-slate-400">{guide.data.description}</div>
+                <div class="mt-0.5 text-xs text-slate-400">{guide.data.description}</div>
               </div>
-              <span class="shrink-0 text-xs font-bold text-emerald-400">
-                Read Guide →
+              <span class="shrink-0 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300">
+                Read Full Guide →
               </span>
             </a>
           ))}
@@ -157,7 +194,7 @@ const gameJsonLd = {
       </section>
     )}
 
-    <div class="mt-10 space-y-4 text-slate-300 [&_h2]:mt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-white [&_li]:ml-5 [&_li]:list-disc">
+    <div class="prose-guide mt-10 rounded-2xl border border-slate-800/80 bg-slate-900/65 p-6 sm:p-8">
       <Content />
     </div>
 

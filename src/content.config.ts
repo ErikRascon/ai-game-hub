@@ -26,6 +26,7 @@ const games = defineCollection({
     featured: z.boolean().default(false),
     sponsorLabel: z.string().optional(),
     embedUrl: z.string().optional(),
+    coverImage: z.string().optional(),
   }),
 });
 

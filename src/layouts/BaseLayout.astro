@@ -6,6 +6,7 @@ interface Props {
   title: string;
   description?: string;
   ogType?: 'website' | 'article';
+  ogImage?: string;
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
@@ -13,10 +14,13 @@ const {
   title,
   description = 'Curated directory, strategy guides, and playable AI-made browser games.',
   ogType = 'website',
+  ogImage = '/images/hero-arcade.jpg',
   jsonLd,
 } = Astro.props;
 
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://ai-game-hub.pages.dev').toString();
+const siteBase = Astro.site ?? new URL('https://ai-game-hub.pages.dev');
+const canonicalUrl = new URL(Astro.url.pathname, siteBase).toString();
+const resolvedOgImage = new URL(ogImage, siteBase).toString();
 const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim();
 ---
 
@@ -34,9 +38,11 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
     <meta property="og:title" content={`${title} | VibeArcade`} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={resolvedOgImage} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={`${title} | VibeArcade`} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={resolvedOgImage} />
     <title>{title} | VibeArcade</title>
     {jsonLd && (
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

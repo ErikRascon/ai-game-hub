@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { GENRE_META } from '../../lib/genres';
+import { getGenreCoverImage } from '../../lib/artwork';
 
 const [games, guides] = await Promise.all([
   getCollection('games'),
@@ -20,6 +21,7 @@ const genreCards = GENRE_META.map((meta) => {
   );
   return {
     ...meta,
+    cover: getGenreCoverImage(meta.name),
     gameCount: genreGames.length,
     guideCount: genreGuides.length,
     topGame: genreGames[0],
@@ -35,7 +37,7 @@ const genreCards = GENRE_META.map((meta) => {
     <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
       Curated Collections
     </div>
-    <h1 class="mt-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+    <h1 class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
       Browse Games by <span class="text-emerald-400">Genre</span>
     </h1>
     <p class="mt-3 max-w-2xl text-lg text-slate-400">
@@ -47,27 +49,38 @@ const genreCards = GENRE_META.map((meta) => {
     {genreCards.map((genre) => (
       <a
         href={`/genres/${genre.slug}`}
-        class="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-emerald-500/60"
+        class="arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
       >
         <div>
-          <div class="flex items-center justify-between text-xs font-semibold">
-            <span class="rounded bg-emerald-500/10 px-2.5 py-0.5 text-emerald-400">
-              {genre.gameCount} {genre.gameCount === 1 ? 'Game' : 'Games'}
-            </span>
-            <span class="text-slate-500">
-              {genre.guideCount} {genre.guideCount === 1 ? 'Guide' : 'Guides'}
-            </span>
+          <div class="relative aspect-video overflow-hidden bg-slate-950">
+            <img
+              src={genre.cover}
+              alt={genre.name}
+              class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              loading="lazy"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div>
+            <div class="absolute left-4 top-3 flex items-center gap-2 text-[11px] font-bold">
+              <span class="rounded bg-emerald-500 px-2.5 py-0.5 text-slate-950">
+                {genre.gameCount} {genre.gameCount === 1 ? 'Game' : 'Games'}
+              </span>
+              <span class="rounded bg-slate-950/85 px-2.5 py-0.5 text-slate-200 backdrop-blur">
+                {genre.guideCount} {genre.guideCount === 1 ? 'Guide' : 'Guides'}
+              </span>
+            </div>
           </div>
 
-          <h2 class="mt-4 text-2xl font-bold text-white transition group-hover:text-emerald-300">
-            {genre.name}
-          </h2>
-          <p class="mt-2 text-sm leading-relaxed text-slate-400">
-            {genre.shortTagline}
-          </p>
+          <div class="p-6 pb-3">
+            <h2 class="text-2xl font-extrabold text-white transition group-hover:text-emerald-300">
+              {genre.name}
+            </h2>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+              {genre.shortTagline}
+            </p>
+          </div>
         </div>
 
-        <div class="mt-6 flex items-center justify-between border-t border-slate-800 pt-4 text-xs">
+        <div class="mx-6 mb-6 mt-4 flex items-center justify-between border-t border-slate-800 pt-4 text-xs">
           {genre.topGame ? (
             <span class="truncate text-slate-300">
               Top Pick: <strong class="text-white">{genre.topGame.data.title}</strong> ({genre.topGame.data.editorScore}/10)
@@ -75,7 +88,7 @@ const genreCards = GENRE_META.map((meta) => {
           ) : (
             <span class="text-slate-500">Accepting new submissions</span>
           )}
-          <span class="shrink-0 font-semibold text-emerald-400">Explore →</span>
+          <span class="shrink-0 font-bold text-emerald-400">Explore →</span>
         </div>
       </a>
     ))}
