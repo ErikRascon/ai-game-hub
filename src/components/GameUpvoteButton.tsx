@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Check, ChevronUp, Share2 } from 'lucide-react';
 import {
   fetchGameVoteCount,
   hasUserVoted,
@@ -51,21 +52,21 @@ export default function GameUpvoteButton({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={handleUpvote}
         disabled={voted || busy}
         aria-label={`Upvote ${gameTitle}`}
-        className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-bold transition ${
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
           voted
-            ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
-            : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-emerald-500 hover:text-emerald-300'
+            ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
+            : 'border-white/[0.1] bg-[#0a0f1a] text-slate-200 hover:border-emerald-400/50 hover:text-emerald-300'
         }`}
       >
-        <span aria-hidden="true">{voted ? '▲' : '△'}</span>
+        <ChevronUp className={`h-4 w-4 ${voted ? 'text-emerald-300' : 'text-slate-400'}`} aria-hidden="true" />
         <span>{voted ? 'Upvoted' : 'Upvote'}</span>
-        <span className="rounded bg-slate-900/90 px-2 py-0.5 text-xs font-extrabold text-emerald-400">
+        <span className="ml-0.5 rounded bg-white/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums text-emerald-300">
           {votes}
         </span>
       </button>
@@ -74,9 +75,14 @@ export default function GameUpvoteButton({
         <button
           type="button"
           onClick={handleShare}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#0a0f1a] px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
         >
-          {copied ? 'Link Copied!' : 'Share for Votes'}
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          )}
+          <span>{copied ? 'Link Copied' : 'Share'}</span>
         </button>
       )}
     </div>

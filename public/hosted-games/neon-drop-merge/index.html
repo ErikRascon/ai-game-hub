@@ -229,8 +229,8 @@
           </div>
         </div>
         <div class="btn-row">
-          <button id="muteBtn" class="mini-btn" type="button">🔊 SFX</button>
-          <button id="restartBtn" class="mini-btn" type="button">↻ Reset</button>
+          <button id="muteBtn" class="mini-btn" type="button">SFX On</button>
+          <button id="restartBtn" class="mini-btn" type="button">Reset</button>
         </div>
       </aside>
 
@@ -238,13 +238,13 @@
       <div class="mobile-hud">
         <span>Score: <strong id="mScoreEl" style="color:#34d399;">0</strong></span>
         <span>Best: <strong id="mBestEl" style="color:#fbbf24;">0</strong></span>
-        <button id="mMuteBtn" class="mini-btn" style="flex:0 0 auto;" type="button">🔊</button>
+        <button id="mMuteBtn" class="mini-btn" style="flex:0 0 auto;" type="button">SFX</button>
       </div>
 
       <!-- Physics Tank -->
       <div class="tank-wrap">
         <canvas id="game" width="380" height="500"></canvas>
-        <div id="tokenPop" class="token-pop">+5 🪙 Vibe Tokens!</div>
+        <div id="tokenPop" class="token-pop">+5 Vibe Tokens</div>
 
         <div id="overlay" class="overlay hidden">
           <div style="font-size:11px;font-weight:800;color:#fbbf24;text-transform:uppercase;letter-spacing:0.08em;">
@@ -253,7 +253,7 @@
           <h2 style="margin:6px 0 4px;font-size:28px;font-weight:900;">Nice Run!</h2>
           <p id="finalLine" style="margin:0 0 8px;font-size:14px;color:#cbd5e1;"></p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-            <button id="playAgainBtn" class="cta" type="button">Play Again ▶</button>
+            <button id="playAgainBtn" class="cta" type="button">Play Again</button>
             <button id="shareBtn" class="cta alt" type="button">Share Score</button>
           </div>
           <div id="shareMsg" style="margin-top:8px;font-size:12px;color:#6ee7b7;min-height:16px;"></div>
@@ -269,7 +269,7 @@
         <div class="card" style="font-size:11px;line-height:1.45;color:#94a3b8;">
           <strong style="color:#e2e8f0;">Controls:</strong><br />
           Move &amp; Click (or Drag) to drop. <code>A/D</code> + <code>Space</code> also works.<br /><br />
-          <strong style="color:#fbbf24;">🪙 Vibe Tokens:</strong><br />
+          <strong style="color:#fbbf24;">Vibe Tokens:</strong><br />
           Merge Flare+ orbs or beat your Best!
         </div>
       </aside>
@@ -348,7 +348,7 @@
       }
 
       function rewardTokens(amount, reason) {
-        tokenPop.textContent = `+${amount} 🪙 ${reason}`;
+        tokenPop.textContent = `+${amount} Tokens · ${reason}`;
         tokenPop.classList.add('show');
         clearTimeout(rewardTokens._t);
         rewardTokens._t = setTimeout(() => tokenPop.classList.remove('show'), 2200);
@@ -475,8 +475,8 @@
 
       function toggleMute() {
         muted = !muted;
-        document.getElementById('muteBtn').textContent = muted ? '🔇 Off' : '🔊 SFX';
-        document.getElementById('mMuteBtn').textContent = muted ? '🔇' : '🔊';
+        document.getElementById('muteBtn').textContent = muted ? 'Muted' : 'SFX On';
+        document.getElementById('mMuteBtn').textContent = muted ? 'Muted' : 'SFX';
       }
       document.getElementById('muteBtn').addEventListener('click', toggleMute);
       document.getElementById('mMuteBtn').addEventListener('click', toggleMute);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Bookmark, Check, Share2 } from 'lucide-react';
 
 const SAVED_KEY = 'vibearcade_saved_games_v1';
 const RECENT_KEY = 'vibearcade_recent_games_v1';
@@ -86,27 +87,34 @@ export default function SaveGameButton({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={toggleSave}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-xs font-bold transition ${
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
           saved
-            ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
-            : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-amber-400/50 hover:text-amber-300'
+            ? 'border-amber-400/45 bg-amber-400/12 text-amber-200'
+            : 'border-white/[0.1] bg-[#0a0f1a] text-slate-300 hover:border-amber-400/40 hover:text-amber-200'
         }`}
       >
-        <span aria-hidden="true">{saved ? '★' : '☆'}</span>
-        <span>{saved ? 'Saved Game' : 'Save Game'}</span>
+        <Bookmark
+          className={`h-3.5 w-3.5 ${saved ? 'fill-amber-300 text-amber-300' : 'text-slate-400'}`}
+          aria-hidden="true"
+        />
+        <span>{saved ? 'Saved' : 'Save'}</span>
       </button>
 
       <button
         type="button"
         onClick={handleShareGame}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0a0f1a] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300 sm:text-sm"
       >
-        <span aria-hidden="true">↗</span>
-        <span>{shared ? 'Share Link Copied!' : 'Share Game'}</span>
+        {shared ? (
+          <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+        ) : (
+          <Share2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+        )}
+        <span>{shared ? 'Copied Link' : 'Share'}</span>
       </button>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Flame, Play, Star } from 'lucide-react';
 
 interface DockEntry {
   id: string;
@@ -39,20 +40,21 @@ export default function MyArcadeDock() {
   return (
     <section
       aria-label="My Arcade"
-      className="mb-7 rounded-2xl border border-slate-800 bg-slate-900/75 px-4 py-3.5"
+      className="mb-6 rounded-2xl border border-white/[0.08] bg-[#0e1422]/85 px-4 py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-            ★ My Arcade
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <Star className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <span>My Arcade</span>
           </span>
-          <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs font-semibold">
+          <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#080c14] p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => setTab('recent')}
               className={`rounded-md px-2.5 py-1 transition ${
                 tab === 'recent'
-                  ? 'bg-emerald-500 text-slate-950'
+                  ? 'bg-emerald-500 font-semibold text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -63,7 +65,7 @@ export default function MyArcadeDock() {
               onClick={() => setTab('saved')}
               className={`rounded-md px-2.5 py-1 transition ${
                 tab === 'saved'
-                  ? 'bg-emerald-500 text-slate-950'
+                  ? 'bg-emerald-500 font-semibold text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -74,9 +76,10 @@ export default function MyArcadeDock() {
 
         <a
           href="/play/gridpulse-daily"
-          className="text-xs font-bold text-emerald-300 hover:underline"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/35 hover:text-emerald-300"
         >
-          ⚡ Daily Streak: {dailyStreak}
+          <Flame className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+          <span>Daily Streak: {dailyStreak}</span>
         </a>
       </div>
 
@@ -86,7 +89,7 @@ export default function MyArcadeDock() {
             <a
               key={item.id}
               href={`/games/${item.id}`}
-              className="group flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/90 p-2 transition hover:border-emerald-500/60"
+              className="group flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-[#090d16]/90 p-2 transition hover:border-emerald-400/40"
             >
               <img
                 src={item.cover}
@@ -95,11 +98,18 @@ export default function MyArcadeDock() {
                 loading="lazy"
               />
               <div className="min-w-0">
-                <div className="truncate text-xs font-bold text-white group-hover:text-emerald-300">
+                <div className="truncate text-xs font-semibold text-white group-hover:text-emerald-300">
                   {item.title}
                 </div>
-                <div className="truncate text-[11px] text-slate-400">
-                  {item.isPlayable ? 'Play On-Site ▶' : item.genre}
+                <div className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-400">
+                  {item.isPlayable ? (
+                    <>
+                      <Play className="h-2.5 w-2.5 fill-emerald-400 text-emerald-400" aria-hidden="true" />
+                      <span className="text-emerald-300">Play On-Site</span>
+                    </>
+                  ) : (
+                    <span>{item.genre}</span>
+                  )}
                 </div>
               </div>
             </a>

@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="ndBg" cx="52%" cy="48%" r="72%">
+      <stop offset="0%" stop-color="#131f3a" />
+      <stop offset="55%" stop-color="#090f1e" />
+      <stop offset="100%" stop-color="#04070f" />
+    </radialGradient>
+    <radialGradient id="ndCoreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.48" />
+      <stop offset="60%" stop-color="#06b6d4" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="ndHazardGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="shipGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ecfdf5" />
+      <stop offset="45%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="trailGrad" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.7" />
+      <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0" />
+    </linearGradient>
+    <filter id="ndGlow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#ndBg)" />
+
+  <!-- Ambient energy glows -->
+  <ellipse cx="425" cy="225" rx="230" ry="180" fill="url(#ndCoreGlow)" />
+  <ellipse cx="215" cy="145" rx="180" ry="140" fill="url(#ndHazardGlow)" />
+  <ellipse cx="620" cy="315" rx="190" ry="150" fill="url(#ndHazardGlow)" />
+
+  <!-- Perspective cyber rings -->
+  <circle cx="420" cy="225" r="245" stroke="#22d3ee" stroke-opacity="0.11" stroke-width="1.5" />
+  <circle cx="420" cy="225" r="175" stroke="#34d399" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="10 10" />
+  <circle cx="420" cy="225" r="108" stroke="#fb7185" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Sweeping laser beams -->
+  <line x1="90" y1="60" x2="720" y2="390" stroke="#fb7185" stroke-opacity="0.28" stroke-width="2" />
+  <line x1="140" y1="410" x2="700" y2="80" stroke="#fbbf24" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="8 8" />
+
+  <!-- Curved dash boost ribbon behind ship -->
+  <path d="M180 330 Q290 285 408 232" stroke="url(#trailGrad)" stroke-width="22" stroke-linecap="round" fill="none" />
+  <path d="M196 322 Q302 278 412 229" stroke="#a7f3d0" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" fill="none" />
+
+  <!-- Plasma bullet rings (spiral hazard bullets) -->
+  <g filter="url(#ndGlow)">
+    <circle cx="255" cy="142" r="12" fill="#fb7185" />
+    <circle cx="255" cy="142" r="5" fill="#fff1f2" />
+
+    <circle cx="318" cy="108" r="10" fill="#fb7185" />
+    <circle cx="318" cy="108" r="4" fill="#fff1f2" />
+
+    <circle cx="518" cy="136" r="13" fill="#f43f5e" />
+    <circle cx="518" cy="136" r="5" fill="#ffe4e6" />
+
+    <circle cx="595" cy="212" r="11" fill="#fb923c" />
+    <circle cx="595" cy="212" r="4.5" fill="#ffedd5" />
+
+    <circle cx="556" cy="316" r="14" fill="#fb7185" />
+    <circle cx="556" cy="316" r="5.5" fill="#fff1f2" />
+
+    <circle cx="478" cy="356" r="10" fill="#fb923c" />
+    <circle cx="478" cy="356" r="4" fill="#ffedd5" />
+
+    <circle cx="272" cy="322" r="11" fill="#f43f5e" />
+    <circle cx="272" cy="322" r="4.5" fill="#ffe4e6" />
+
+    <circle cx="218" cy="236" r="9" fill="#fb7185" />
+    <circle cx="218" cy="236" r="3.5" fill="#fff1f2" />
+  </g>
+
+  <!-- Collectible Amber Energy Diamonds -->
+  <g filter="url(#ndGlow)">
+    <polygon points="562,102 574,116 562,130 550,116" fill="#fbbf24" />
+    <polygon points="366,348 376,360 366,372 356,360" fill="#34d399" />
+    <polygon points="658,154 668,166 658,178 648,166" fill="#22d3ee" />
+  </g>
+
+  <!-- Sleek Hero Interceptor Ship -->
+  <g transform="translate(422 222) rotate(-25)" filter="url(#ndGlow)">
+    <!-- Shield Halo -->
+    <circle cx="0" cy="0" r="52" stroke="#34d399" stroke-opacity="0.45" stroke-width="2" fill="#10b981" fill-opacity="0.08" />
+    <!-- Ship Silhouette -->
+    <polygon points="44,0 -26,-24 -12,0 -26,24" fill="url(#shipGrad)" />
+    <polygon points="32,0 -10,-9 -4,0 -10,9" fill="#ffffff" fill-opacity="0.88" />
+  </g>
+
+  <!-- Crisp starfield dots -->
+  <circle cx="122" cy="94" r="2" fill="#e2e8f0" opacity="0.6" />
+  <circle cx="672" cy="84" r="2.2" fill="#38bdf8" opacity="0.7" />
+  <circle cx="152" cy="378" r="2" fill="#34d399" opacity="0.6" />
+  <circle cx="718" cy="342" r="2.4" fill="#fbbf24" opacity="0.65" />
+  <circle cx="430" cy="56" r="1.8" fill="#ffffff" opacity="0.55" />
+</svg>

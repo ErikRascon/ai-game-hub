@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Coins } from 'lucide-react';
 import { getSpriteById } from '../lib/sprites';
 import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
 
@@ -22,7 +23,7 @@ export default function HeaderVibePill() {
     <a
       href="/prizes"
       title="Vibe Tokens & Sprite Prize Machine"
-      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-amber-400/20"
+      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-200 transition hover:border-amber-300/60 hover:bg-amber-400/15"
     >
       {sprite ? (
         <svg
@@ -32,7 +33,7 @@ export default function HeaderVibePill() {
           dangerouslySetInnerHTML={{ __html: sprite.svgInner }}
         />
       ) : (
-        <span aria-hidden="true">🪙</span>
+        <Coins className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
       )}
       <span>{wallet ? wallet.tokens.toLocaleString() : '60'}</span>
     </a>

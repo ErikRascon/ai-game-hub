@@ -1,6 +1,7 @@
 ﻿---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { ALLOWED_GENRES } from '../../lib/genres';
 import { getGameCoverImage } from '../../lib/artwork';
@@ -60,7 +61,8 @@ for (const entry of guides) {
   genreCounts.set(entry.genre, (genreCounts.get(entry.genre) ?? 0) + 1);
 }
 
-const filterGenres = ['All', ...ALLOWED_GENRES];
+// Only display active genres that have at least one published guide
+const filterGenres = ['All', ...ALLOWED_GENRES.filter((g) => (genreCounts.get(g) ?? 0) > 0)];
 ---
 
 <BaseLayout
@@ -68,15 +70,18 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
   description="Researched build guides, tier lists, boss timers, and beginner walkthroughs for the best free browser games on VibeArcade.gg."
 >
   <section class="mb-7">
-    <h1 class="text-3xl font-black tracking-tight text-white sm:text-4xl">
+    <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
       Strategy <span class="text-emerald-400">Guides</span> &amp; Tier Lists
     </h1>
     <p class="mt-2 text-sm text-slate-400">
       Build paths, boss timers, and quick tips for featured browser games.
     </p>
 
-    <div class="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      <div id="guideGenreFilters" class="flex flex-wrap gap-2">
+    <div class="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div
+        id="guideGenreFilters"
+        class="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap"
+      >
         {filterGenres.map((genre, idx) => {
           const count =
             genre === 'All' ? guides.length : (genreCounts.get(genre) ?? 0);
@@ -85,19 +90,19 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
               type="button"
               data-genre={genre}
               class:list={[
-                'guide-genre-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition',
+                'guide-genre-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
                 idx === 0
                   ? 'bg-emerald-500 text-slate-950'
-                  : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-emerald-500/50',
+                  : 'border border-white/[0.08] bg-[#0e1422] text-slate-300 hover:border-emerald-400/40 hover:text-white',
               ]}
             >
               <span>{genre}</span>
               <span
                 class:list={[
-                  'genre-count rounded px-1.5 py-0.5 text-[10px] font-bold',
+                  'genre-count rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
                   idx === 0
                     ? 'bg-slate-950/20 text-slate-950'
-                    : 'bg-slate-800 text-slate-400',
+                    : 'bg-white/[0.06] text-slate-400',
                 ]}
               >
                 {count}
@@ -107,22 +112,28 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
         })}
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="relative w-full sm:w-64 lg:w-72">
+        <Icon
+          name="search"
+          class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+        />
         <input
           id="guideSearchInput"
           type="search"
           placeholder="Search guides, games, builds..."
-          class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-72"
+          aria-label="Search strategy guides"
+          class="w-full rounded-lg border border-white/[0.08] bg-[#0e1422] py-1.5 pl-8 pr-3.5 text-sm text-white placeholder-slate-500 transition focus:border-emerald-400/60 focus:outline-none"
         />
       </div>
     </div>
 
-    <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
       <p id="guideCountLabel">
         Showing <span id="visibleGuideCount" class="font-semibold text-slate-300">{guides.length}</span> of {guides.length} {guides.length === 1 ? 'guide' : 'guides'}
       </p>
-      <a href="/submit" class="font-semibold text-emerald-400 hover:underline">
-        Request a guide or submit a game →
+      <a href="/submit" class="inline-flex items-center gap-1 font-semibold text-emerald-400 hover:text-emerald-300">
+        <span>Request a guide or submit a game</span>
+        <Icon name="arrow-right" class="h-3.5 w-3.5" />
       </a>
     </div>
   </section>
@@ -132,69 +143,67 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
       <article
         data-genre={genre}
         data-search={searchText}
-        class="guide-card arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 hover:border-emerald-500/60"
+        class="guide-card arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl"
       >
         <div>
-          <a href={`/guides/${guide.id}`} class="relative block aspect-[21/9] overflow-hidden bg-slate-950">
+          <a href={`/guides/${guide.id}`} class="relative block aspect-[21/9] overflow-hidden bg-[#070b13]">
             <img
               src={cover}
               alt={guide.data.title}
-              class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              class="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
               loading="lazy"
             />
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/35 to-transparent"></div>
-            <div class="absolute left-4 top-3 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider">
-              <span class="rounded bg-emerald-500 px-2.5 py-0.5 text-slate-950">
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e1422] via-transparent to-black/25"></div>
+            <div class="absolute left-3.5 top-3">
+              <span class="rounded-md bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-950 shadow-sm">
                 {guide.data.guideType}
               </span>
-              <span class="rounded bg-slate-950/85 px-2.5 py-0.5 text-slate-200 backdrop-blur">
-                {genre}
-              </span>
             </div>
-            <span class="absolute right-4 top-3 rounded bg-slate-950/85 px-2 py-0.5 text-[11px] font-semibold text-slate-300 backdrop-blur">
-              {readMinutes} min read
-            </span>
           </a>
 
-          <div class="p-6 pb-3">
-            <time
-              datetime={guide.data.updatedDate.toISOString().slice(0, 10)}
-              class="text-xs font-medium text-slate-500"
-            >
-              Updated {formattedDate}
-            </time>
+          <div class="px-5 pb-3 pt-4 sm:px-6">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <span class="font-semibold text-emerald-400">{genre}</span>
+              <span aria-hidden="true" class="text-slate-600">&middot;</span>
+              <span>{readMinutes} min read</span>
+              <span aria-hidden="true" class="text-slate-600">&middot;</span>
+              <time datetime={guide.data.updatedDate.toISOString().slice(0, 10)} class="text-slate-500">
+                {formattedDate}
+              </time>
+            </div>
 
-            <h2 class="mt-1.5 text-xl font-extrabold text-white transition group-hover:text-emerald-300">
-              <a href={`/guides/${guide.id}`} class="hover:underline">
+            <h2 class="mt-2 font-display text-lg font-bold leading-snug text-white transition group-hover:text-emerald-300 sm:text-xl">
+              <a href={`/guides/${guide.id}`}>
                 {guide.data.title}
               </a>
             </h2>
 
-            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+            <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-400">
               {guide.data.description}
             </p>
           </div>
         </div>
 
-        <div class="mx-6 mb-6 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+        <div class="mx-5 mb-5 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-3.5 sm:mx-6 sm:mb-6">
           <a
             href={`/games/${guide.data.gameId}`}
-            class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#080c14] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
           >
-            <span>Game: {gameTitle}</span>
+            <span>{gameTitle}</span>
             {matchedGame && (
-              <span class="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] text-emerald-400">
+              <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-300">
                 {matchedGame.data.editorScore}/10
               </span>
             )}
-            <span aria-hidden="true">↗</span>
+            <Icon name="arrow-up-right" class="h-3.5 w-3.5 text-slate-400" />
           </a>
 
           <a
             href={`/guides/${guide.id}`}
-            class="inline-flex items-center gap-1 text-sm font-bold text-emerald-400 transition hover:text-emerald-300"
+            class="inline-flex items-center gap-1 text-sm font-semibold text-emerald-400 transition hover:text-emerald-300"
           >
-            Read Guide <span aria-hidden="true">→</span>
+            <span>Read Guide</span>
+            <Icon name="arrow-right" class="h-3.5 w-3.5" />
           </a>
         </div>
       </article>
@@ -204,11 +213,11 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
   <section
     id="guidesEmptyState"
     class:list={[
-      'mt-6 rounded-2xl border border-dashed border-slate-800 bg-slate-900/60 p-10 text-center',
+      'mt-6 rounded-2xl border border-dashed border-white/[0.1] bg-[#0e1422]/60 p-10 text-center',
       guides.length > 0 ? 'hidden' : '',
     ]}
   >
-    <h2 class="text-lg font-bold text-white">No matching strategy guides found</h2>
+    <h2 class="font-display text-lg font-bold text-white">No matching strategy guides found</h2>
     <p class="mt-2 text-sm text-slate-400">
       Try clearing your search or switching genres—or submit a browser game with a companion guide request.
     </p>
@@ -216,7 +225,7 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
       <button
         type="button"
         id="resetGuideFiltersBtn"
-        class="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+        class="rounded-lg border border-white/[0.1] bg-[#080c14] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
       >
         Reset Filters
       </button>
@@ -229,8 +238,8 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
     </div>
   </section>
 
-  <div class="mt-12">
-    <NewsletterSignup client:visible source="guides_hub" />
+  <div class="mt-10">
+    <NewsletterSignup client:visible compact source="guides_hub" />
   </div>
 
   <script>
@@ -248,14 +257,14 @@ const filterGenres = ['All', ...ALLOWED_GENRES];
         const el = btn as HTMLElement;
         const isActive = (el.dataset.genre || 'All') === activeGenre;
         el.className = isActive
-          ? 'guide-genre-btn inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition'
-          : 'guide-genre-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50';
+          ? 'guide-genre-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition'
+          : 'guide-genre-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0e1422] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-white';
 
         const countBadge = el.querySelector('.genre-count');
         if (countBadge) {
           countBadge.className = isActive
-            ? 'genre-count rounded bg-slate-950/20 px-1.5 py-0.5 text-[10px] font-bold text-slate-950'
-            : 'genre-count rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-400';
+            ? 'genre-count rounded bg-slate-950/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-950'
+            : 'genre-count rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-400';
         }
       });
     }

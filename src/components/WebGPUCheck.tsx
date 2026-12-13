@@ -20,7 +20,7 @@ export default function WebGPUCheck() {
 
   if (status === 'checking') {
     return (
-      <div class="mt-4 rounded-lg border border-slate-700 bg-slate-800/70 px-4 py-3 text-xs text-slate-300">
+      <div className="mt-4 rounded-lg border border-white/[0.08] bg-[#080c14] px-4 py-3 text-xs text-slate-300">
         Checking browser WebGPU support...
       </div>
     );
@@ -28,14 +28,14 @@ export default function WebGPUCheck() {
 
   if (status === 'supported') {
     return (
-      <div class="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
+      <div className="mt-4 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
         WebGPU detected: Your browser is ready for high-FPS 3D web rendering.
       </div>
     );
   }
 
   return (
-    <div class="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+    <div className="mt-4 rounded-lg border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
       WebGPU not detected. Try Chrome or Edge with hardware acceleration enabled if the game stutters or fails to load.
     </div>
   );

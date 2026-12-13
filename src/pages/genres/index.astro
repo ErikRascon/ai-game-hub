@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { GENRE_META } from '../../lib/genres';
 import { getGenreCoverImage } from '../../lib/artwork';
@@ -34,11 +35,11 @@ const genreCards = GENRE_META.map((meta) => {
   description="Explore curated free indie browser games organized by genre: Bullet Heaven, Roguelike Deckbuilder, Puzzle & Daily, Strategy, Retro RPG, and more."
 >
   <section class="mb-7">
-    <h1 class="text-3xl font-black tracking-tight text-white sm:text-4xl">
+    <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
       Browse by <span class="text-emerald-400">Genre</span>
     </h1>
     <p class="mt-2 text-sm text-slate-400">
-      Pick a genre to explore games and guides.
+      Pick a genre to explore curated games and companion strategy guides.
     </p>
   </section>
 
@@ -46,52 +47,55 @@ const genreCards = GENRE_META.map((meta) => {
     {genreCards.map((genre) => (
       <a
         href={`/genres/${genre.slug}`}
-        class="arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
+        class="arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl"
       >
         <div>
-          <div class="relative aspect-video overflow-hidden bg-slate-950">
+          <div class="relative aspect-video overflow-hidden bg-[#070b13]">
             <img
               src={genre.cover}
               alt={genre.name}
-              class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              class="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
               loading="lazy"
             />
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div>
-            <div class="absolute left-4 top-3 flex items-center gap-2 text-[11px] font-bold">
-              <span class="rounded bg-emerald-500 px-2.5 py-0.5 text-slate-950">
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e1422] via-transparent to-black/25"></div>
+            <div class="absolute left-3.5 top-3 flex items-center gap-1.5 text-[11px] font-semibold">
+              <span class="rounded-md bg-emerald-500 px-2 py-0.5 font-bold text-slate-950">
                 {genre.gameCount} {genre.gameCount === 1 ? 'Game' : 'Games'}
               </span>
-              <span class="rounded bg-slate-950/85 px-2.5 py-0.5 text-slate-200 backdrop-blur">
+              <span class="rounded-md border border-white/12 bg-[#080c14]/82 px-2 py-0.5 text-slate-200 backdrop-blur-md">
                 {genre.guideCount} {genre.guideCount === 1 ? 'Guide' : 'Guides'}
               </span>
             </div>
           </div>
 
-          <div class="p-6 pb-3">
-            <h2 class="text-2xl font-extrabold text-white transition group-hover:text-emerald-300">
+          <div class="px-5 pb-3 pt-4">
+            <h2 class="font-display text-xl font-bold text-white transition group-hover:text-emerald-300">
               {genre.name}
             </h2>
-            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+            <p class="mt-1.5 text-sm leading-relaxed text-slate-400">
               {genre.shortTagline}
             </p>
           </div>
         </div>
 
-        <div class="mx-6 mb-6 mt-4 flex items-center justify-between border-t border-slate-800 pt-4 text-xs">
+        <div class="mx-5 mb-5 mt-3 flex items-center justify-between border-t border-white/[0.07] pt-3.5 text-xs">
           {genre.topGame ? (
             <span class="truncate text-slate-300">
-              Top Pick: <strong class="text-white">{genre.topGame.data.title}</strong> ({genre.topGame.data.editorScore}/10)
+              Top Pick: <strong class="font-semibold text-white">{genre.topGame.data.title}</strong> ({genre.topGame.data.editorScore}/10)
             </span>
           ) : (
             <span class="text-slate-500">Accepting new submissions</span>
           )}
-          <span class="shrink-0 font-bold text-emerald-400">Explore →</span>
+          <span class="ml-2 inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-400">
+            <span>Explore</span>
+            <Icon name="arrow-right" class="h-3.5 w-3.5" />
+          </span>
         </div>
       </a>
     ))}
   </section>
 
-  <div class="mt-12">
-    <NewsletterSignup client:visible source="genres_hub" />
+  <div class="mt-10">
+    <NewsletterSignup client:visible compact source="genres_hub" />
   </div>
 </BaseLayout>

@@ -1,6 +1,8 @@
 import { genreToSlug } from './genres';
 
 const GAME_COVERS: Record<string, string> = {
+  'neon-drop-merge': '/images/games/neon-drop-merge.svg',
+  'neon-dodge': '/images/games/neon-dodge.svg',
   'neon-pulse-dodger': '/images/games/neon-pulse-dodger.jpg',
   'gridpulse-daily': '/images/games/gridpulse-daily.jpg',
   'vibeforge-idle': '/images/games/vibeforge-idle.jpg',

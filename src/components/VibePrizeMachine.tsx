@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  Check,
+  Coins,
+  Play,
+  Share2,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import {
   ARCADE_SPRITES,
   RARITY_CONFIG,
   getSpriteById,
@@ -18,7 +29,50 @@ import {
   type VibeWallet,
 } from '../lib/vibeTokens';
 
-export default function VibePrizeMachine() {
+export interface EarnGameLink {
+  id: string;
+  title: string;
+}
+
+interface Props {
+  earnGames?: EarnGameLink[];
+}
+
+function CapsuleOrbArt({ spinning }: { spinning: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      className={`h-24 w-24 ${spinning ? 'animate-spin' : ''}`}
+      style={{ animationDuration: spinning ? '750ms' : undefined }}
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="capGlow" cx="50%" cy="40%" r="55%">
+          <stop offset="0%" stopColor="#34d399" stopOpacity="0.45" />
+          <stop offset="65%" stopColor="#0ea5e9" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#080c14" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="capTop" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#34d399" />
+          <stop offset="100%" stopColor="#06b6d4" />
+        </linearGradient>
+        <linearGradient id="capBottom" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#1e293b" />
+          <stop offset="100%" stopColor="#0f172a" />
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="56" fill="url(#capGlow)" />
+      <circle cx="60" cy="60" r="42" fill="url(#capBottom)" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
+      <path d="M18 60 A42 42 0 0 1 102 60 Z" fill="url(#capTop)" />
+      <rect x="18" y="56" width="84" height="8" rx="3" fill="#080c14" />
+      <circle cx="60" cy="60" r="11" fill="#0e1422" stroke="#34d399" strokeWidth="3" />
+      <circle cx="60" cy="60" r="4" fill="#fbbf24" />
+      <path d="M35 34 Q46 25 60 26" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+export default function VibePrizeMachine({ earnGames = [] }: Props) {
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -91,13 +145,12 @@ export default function VibePrizeMachine() {
   function handleSpin() {
     if (spinning || !wallet) return;
     if (wallet.tokens < CAPSULE_COST) {
-      setStatusMsg(`Need ${CAPSULE_COST - wallet.tokens} more Vibe Tokens — play any game to earn more!`);
+      setStatusMsg(`Need ${CAPSULE_COST - wallet.tokens} more Vibe Tokens — play any game to earn more.`);
       return;
     }
 
     setSpinning(true);
     setStatusMsg('');
-    // Tactile crank SFX
     playNotes([
       [260, 0, 0.08],
       [330, 0.12, 0.08],
@@ -137,14 +190,14 @@ export default function VibePrizeMachine() {
   function handleEquip(spriteId: string) {
     const updated = equipSprite(spriteId);
     setWallet(updated);
-    setStatusMsg('Equipped as your VibeArcade avatar!');
+    setStatusMsg('Equipped as your VibeArcade avatar.');
   }
 
   async function handleShareCollection() {
     if (!wallet || typeof window === 'undefined') return;
     const unlockedIds = Object.keys(wallet.unlocked);
     const equipped = getSpriteById(wallet.equippedSpriteId);
-    const text = `🪙 My VibeArcade Trophy Shelf: ${unlockedIds.length}/${ARCADE_SPRITES.length} Arcade Sprites collected!${
+    const text = `My VibeArcade Trophy Shelf: ${unlockedIds.length}/${ARCADE_SPRITES.length} Arcade Sprites collected!${
       equipped ? ` Avatar: ${equipped.name}` : ''
     }\nPlay free & spin capsules: ${window.location.origin}/prizes`;
     try {
@@ -166,37 +219,49 @@ export default function VibePrizeMachine() {
   });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Left: Interactive Capsule Machine */}
-      <section className="lg:col-span-5">
-        <div className="rounded-3xl border border-amber-400/35 bg-slate-900 p-6 shadow-2xl">
+    <div className="grid items-start gap-6 lg:grid-cols-12">
+      {/* Left: Sticky Capsule Machine + Quick-Play Token Earner (eliminates vertical void on desktop) */}
+      <section className="space-y-4 lg:sticky lg:top-20 lg:col-span-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0e1422]/95 p-5 shadow-2xl shadow-black/40 sm:p-6">
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 px-3.5 py-1 text-sm font-black text-amber-200">
-              <span>🪙</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold tabular-nums text-amber-200">
+              <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
               <span>{wallet ? wallet.tokens.toLocaleString() : '60'} Vibe Tokens</span>
             </div>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-bold text-slate-300 hover:border-emerald-500/50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-400/40 hover:text-white"
             >
-              {muted ? '🔇 Muted' : '🔊 SFX'}
+              {muted ? (
+                <VolumeX className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              )}
+              <span>{muted ? 'Muted' : 'SFX'}</span>
             </button>
           </div>
 
-          {/* Animated Arcade Capsule Dome */}
-          <div className="mt-5 flex flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-950/90 p-6 text-center">
+          {/* Arcade Capsule Display Chamber */}
+          <div
+            className="mt-5 flex flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-[#080c14] px-5 py-7 text-center"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.1), transparent 65%)',
+            }}
+          >
             {lastDrop && !spinning ? (
               <div className="flex flex-col items-center">
                 <span
-                  className={`rounded-full border px-3 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                     RARITY_CONFIG[lastDrop.sprite.rarity].badgeClass
                   }`}
                 >
-                  {RARITY_CONFIG[lastDrop.sprite.rarity].label} • {lastDrop.isNew ? 'NEW!' : `DUPE (+${lastDrop.refund} 🪙)`}
+                  {RARITY_CONFIG[lastDrop.sprite.rarity].label} &middot;{' '}
+                  {lastDrop.isNew ? 'NEW' : `DUPE (+${lastDrop.refund} Tokens)`}
                 </span>
                 <div
-                  className="mt-3 flex h-28 w-28 items-center justify-center rounded-full border border-slate-700 bg-slate-900"
+                  className="mt-3.5 flex h-28 w-28 items-center justify-center rounded-full border border-white/[0.1] bg-[#0e1422]"
                   style={{
                     boxShadow: `0 0 36px ${RARITY_CONFIG[lastDrop.sprite.rarity].glow}`,
                   }}
@@ -209,7 +274,7 @@ export default function VibePrizeMachine() {
                     dangerouslySetInnerHTML={{ __html: lastDrop.sprite.svgInner }}
                   />
                 </div>
-                <h2 className="mt-3 text-xl font-black text-white">
+                <h2 className="mt-3.5 font-display text-xl font-bold text-white">
                   {lastDrop.sprite.name}
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">{lastDrop.sprite.tagline}</p>
@@ -218,102 +283,146 @@ export default function VibePrizeMachine() {
                   type="button"
                   onClick={() => handleEquip(lastDrop.sprite.id)}
                   disabled={wallet?.equippedSpriteId === lastDrop.sprite.id}
-                  className="mt-3 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-60"
+                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/12 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-65"
                 >
-                  {wallet?.equippedSpriteId === lastDrop.sprite.id
-                    ? '✓ Equipped as Avatar'
-                    : 'Equip as Avatar'}
+                  {wallet?.equippedSpriteId === lastDrop.sprite.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Equipped as Avatar</span>
+                    </>
+                  ) : (
+                    <span>Equip as Avatar</span>
+                  )}
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col items-center py-3">
-                <div
-                  className={`relative flex h-32 w-32 items-center justify-center rounded-full border-2 border-emerald-400/50 bg-gradient-to-b from-slate-900 to-slate-950 shadow-inner ${
-                    spinning ? 'animate-bounce' : ''
-                  }`}
-                >
-                  <span className="text-5xl" aria-hidden="true">
-                    {spinning ? '✨' : '🎁'}
-                  </span>
+              <div className="flex flex-col items-center py-2">
+                <div className="flex h-28 w-28 items-center justify-center">
+                  <CapsuleOrbArt spinning={spinning} />
                 </div>
-                <h2 className="mt-4 text-lg font-extrabold text-white">
+                <h2 className="mt-3 font-display text-lg font-bold text-white">
                   {spinning ? 'Cranking Capsule...' : 'Vibe Capsule Machine'}
                 </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Free tokens earned by playing. Unlock all {ARCADE_SPRITES.length} arcade sprites.
+                <p className="mt-1 max-w-xs text-xs text-slate-400">
+                  Earn free tokens playing on-site games and collect all {ARCADE_SPRITES.length} sprites.
                 </p>
               </div>
             )}
           </div>
 
           {/* Primary Spin & Daily Check-in Actions */}
-          <div className="mt-5 flex flex-col gap-2.5">
+          <div className="mt-4 flex flex-col gap-2.5">
             <button
               type="button"
               onClick={handleSpin}
               disabled={spinning || !wallet || wallet.tokens < CAPSULE_COST}
-              className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-400 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              {spinning
-                ? 'Opening Capsule...'
-                : `Spin Capsule (${CAPSULE_COST} 🪙)`}
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {spinning ? 'Opening Capsule...' : `Spin Capsule (${CAPSULE_COST} Tokens)`}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={handleDailyClaim}
               disabled={!dailyAvailable}
-              className={`w-full rounded-xl border px-4 py-2.5 text-xs font-extrabold transition ${
+              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
                 dailyAvailable
-                  ? 'border-amber-400/60 bg-amber-400/15 text-amber-200 hover:bg-amber-400 hover:text-slate-950'
-                  : 'border-slate-800 bg-slate-950 text-slate-500'
+                  ? 'border-amber-400/45 bg-amber-400/12 text-amber-200 hover:bg-amber-400 hover:text-slate-950'
+                  : 'border-white/[0.06] bg-[#080c14] text-slate-500'
               }`}
             >
-              {dailyAvailable
-                ? `⚡ Claim Free Daily Check-In (+${DAILY_BONUS_AMOUNT} 🪙)`
-                : '✓ Daily Check-In Claimed Today'}
+              {dailyAvailable ? (
+                <>
+                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Claim Daily Check-In (+{DAILY_BONUS_AMOUNT} Tokens)</span>
+                </>
+              ) : (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Daily Check-In Claimed Today</span>
+                </>
+              )}
             </button>
           </div>
 
           {statusMsg && (
-            <p role="status" className="mt-3 text-center text-xs font-semibold text-emerald-300">
+            <p role="status" className="mt-3 text-center text-xs font-medium text-emerald-300">
               {statusMsg}
             </p>
           )}
 
           {/* Transparent Odds Disclosure */}
-          <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-[11px] text-slate-400">
-            <div className="font-bold text-slate-300">Transparent Drop Rates (Free Tokens Only)</div>
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+          <div className="mt-4 border-t border-white/[0.07] pt-4 text-[11px] text-slate-400">
+            <div className="font-semibold text-slate-300">Drop Rates (Free Tokens Only)</div>
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
               <span>Common 55%</span>
               <span className="text-cyan-300">Rare 28%</span>
               <span className="text-violet-300">Epic 13%</span>
               <span className="text-amber-300">Legendary 4%</span>
             </div>
             <div className="mt-1 text-slate-500">
-              Duplicates automatically refund +{DUPLICATE_REFUND} 🪙. No real money or crypto.
+              Duplicates refund +{DUPLICATE_REFUND} Tokens automatically. No real money or crypto.
             </div>
           </div>
         </div>
+
+        {/* Integrated Token Earner Card inside Left Column */}
+        {earnGames.length > 0 && (
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0e1422]/85 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Earn Tokens &mdash; Play Now
+              </h2>
+              <a
+                href="/play"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
+              >
+                <span>All Games</span>
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {earnGames.map((game) => (
+                <a
+                  key={game.id}
+                  href={`/games/${game.id}`}
+                  className="group flex items-center gap-2 rounded-lg border border-white/[0.07] bg-[#080c14] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
+                >
+                  <Play
+                    className="h-3 w-3 shrink-0 fill-emerald-400/80 text-emerald-400 transition group-hover:scale-110"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{game.title}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Right: Sprite Trophy Shelf */}
       <section className="lg:col-span-7">
-        <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-black text-white">
-                Sprite Trophy Shelf ({unlockedCount}/{ARCADE_SPRITES.length})
+              <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+                Sprite Trophy Shelf{' '}
+                <span className="font-normal tabular-nums text-slate-400">
+                  ({unlockedCount}/{ARCADE_SPRITES.length})
+                </span>
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-400">
                 {equippedSprite
                   ? `Active Avatar: ${equippedSprite.name}`
-                  : 'Click any unlocked sprite to wear it as your header avatar.'}
+                  : 'Click any unlocked sprite to equip it as your header avatar.'}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs font-semibold">
+              <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#080c14] p-0.5 text-xs font-medium">
                 {(['all', 'unlocked', 'locked'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -321,7 +430,7 @@ export default function VibePrizeMachine() {
                     onClick={() => setFilter(tab)}
                     className={`rounded-md px-2.5 py-1 capitalize transition ${
                       filter === tab
-                        ? 'bg-emerald-500 text-slate-950'
+                        ? 'bg-emerald-500 font-semibold text-slate-950'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
@@ -333,9 +442,14 @@ export default function VibePrizeMachine() {
               <button
                 type="button"
                 onClick={handleShareCollection}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-emerald-500/60 hover:text-emerald-300"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#080c14] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
               >
-                {copied ? 'Copied!' : 'Share Shelf ↗'}
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Share2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                )}
+                <span>{copied ? 'Copied' : 'Share'}</span>
               </button>
             </div>
           </div>
@@ -353,33 +467,40 @@ export default function VibePrizeMachine() {
                   type="button"
                   disabled={!owned}
                   onClick={() => owned && handleEquip(sprite.id)}
-                  className={`flex flex-col items-center rounded-2xl border p-3 text-center transition ${
+                  className={`flex flex-col items-center rounded-xl border p-3 text-center transition ${
                     isEquipped
-                      ? 'border-emerald-400 bg-emerald-500/15 shadow-lg shadow-emerald-950/30'
+                      ? 'border-emerald-400/60 bg-emerald-500/12 shadow-lg shadow-emerald-950/25'
                       : owned
-                        ? 'border-slate-800 bg-slate-950/90 hover:border-emerald-500/50'
-                        : 'border-slate-800/60 bg-slate-950/40 opacity-50'
+                        ? 'border-white/[0.08] bg-[#090d16] hover:border-emerald-400/45'
+                        : 'border-white/[0.05] bg-[#080c14]/60 opacity-50'
                   }`}
                 >
                   <div className="flex h-14 w-14 items-center justify-center">
                     <svg
                       viewBox="0 0 64 64"
-                      className={`h-12 w-12 ${owned ? '' : 'brightness-0 invert opacity-25'}`}
+                      className={`h-12 w-12 ${owned ? '' : 'brightness-0 invert opacity-20'}`}
                       aria-hidden="true"
                       dangerouslySetInnerHTML={{ __html: sprite.svgInner }}
                     />
                   </div>
-                  <div className="mt-2 truncate w-full text-xs font-extrabold text-white">
+                  <div className="mt-2 w-full truncate text-xs font-semibold text-white">
                     {owned ? sprite.name : '???'}
                   </div>
                   <span
-                    className={`mt-1 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase ${rarity.badgeClass}`}
+                    className={`mt-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${rarity.badgeClass}`}
                   >
                     {rarity.label}
                   </span>
                   {owned && (
-                    <span className="mt-1 text-[10px] font-semibold text-emerald-300">
-                      {isEquipped ? '★ Equipped' : `x${count} • Equip`}
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                      {isEquipped ? (
+                        <>
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          <span>Equipped</span>
+                        </>
+                      ) : (
+                        <span>x{count} &middot; Equip</span>
+                      )}
                     </span>
                   )}
                 </button>

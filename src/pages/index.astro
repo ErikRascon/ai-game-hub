@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SponsorSlot from '../components/SponsorSlot.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
+import Icon from '../components/Icon.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
 import NewsletterSignup from '../components/NewsletterSignup';
 import { GENRE_META, genreToSlug } from '../lib/genres';
@@ -27,43 +28,47 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
 ---
 
 <BaseLayout title="Free Browser Games — Play Instantly">
-  <!-- Compact Visual Hero -->
-  <section class="relative mb-7 overflow-hidden rounded-3xl border border-slate-800 bg-slate-900">
+  <!-- Studio Hero Banner -->
+  <section class="relative mb-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1422]">
     <img
       src="/images/hero-arcade.jpg"
       alt="VibeArcade browser games showcase"
-      class="absolute inset-0 h-full w-full object-cover object-center opacity-40"
+      class="absolute inset-0 h-full w-full object-cover object-center opacity-35"
     />
-    <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-slate-950/45"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#080c14] via-[#080c14]/90 to-[#080c14]/40"></div>
 
-    <div class="relative z-10 grid gap-6 p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
+    <div class="relative z-10 grid gap-6 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
       <div class="lg:col-span-7">
-        <h1 class="text-4xl font-black tracking-tight text-white sm:text-5xl">
-          Free Browser Games. <span class="text-emerald-400">Instant Play.</span>
+        <h1 class="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
+          Free Browser Games.{' '}
+          <span class="text-emerald-400">Instant Play.</span>
         </h1>
-        <p class="mt-2.5 text-base text-slate-300">
-          No downloads. No logins. Pick a game and play right in your tab.
+        <p class="mt-3 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">
+          No downloads, no logins. Pick a game and jump straight in from your browser tab.
         </p>
 
         <div class="mt-5 flex flex-wrap items-center gap-2.5">
           <a
             href="/games/neon-drop-merge"
-            class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-emerald-400"
+            class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400"
           >
-            Play Neon Drop Merge ▶
+            <Icon name="play-filled" class="h-3.5 w-3.5" />
+            <span>Play Neon Drop Merge</span>
           </a>
           <a
             href="/prizes"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-sm font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-400/18"
           >
-            🎁 Spin Prizes
+            <Icon name="gift" class="h-4 w-4 text-amber-300" />
+            <span>Spin Prizes</span>
           </a>
           <button
             type="button"
             id="surpriseMeBtn"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/80 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:border-emerald-400 hover:text-emerald-300"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#090d16]/85 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
           >
-            🎲 Random
+            <Icon name="shuffle" class="h-4 w-4 text-slate-400" />
+            <span>Random</span>
           </button>
         </div>
       </div>
@@ -72,7 +77,7 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
         <div class="lg:col-span-5">
           <a
             href={`/games/${heroFeatured.id}`}
-            class="arcade-card group block overflow-hidden rounded-2xl border border-emerald-500/45 bg-slate-950/95 shadow-xl"
+            class="arcade-card group block overflow-hidden rounded-2xl border border-white/[0.1] bg-[#090d16]/95 shadow-2xl shadow-black/50"
           >
             <GameThumbnail
               id={heroFeatured.id}
@@ -83,16 +88,17 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
               coverImage={heroFeatured.data.coverImage}
             />
             <div class="flex items-center justify-between gap-3 px-4 py-3">
-              <div>
-                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <div class="min-w-0">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                   {heroFeatured.data.sponsorLabel || 'Featured Original'}
                 </div>
-                <div class="text-sm font-extrabold text-white group-hover:text-emerald-300">
+                <div class="truncate font-display text-sm font-bold text-white transition group-hover:text-emerald-300">
                   {heroFeatured.data.title}
                 </div>
               </div>
-              <span class="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-black text-slate-950">
-                Play ▶
+              <span class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition group-hover:bg-emerald-400">
+                <Icon name="play-filled" class="h-2.5 w-2.5" />
+                <span>Play</span>
               </span>
             </div>
           </a>
@@ -104,28 +110,63 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
   <!-- Compact Player Retention Bar -->
   <MyArcadeDock client:load />
 
-  <!-- Filter, Creation Mode, Sort & Search Bar -->
+  <!-- Streamlined Discovery Controls -->
   <section class="mb-6 space-y-3">
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div id="genreFilters" class="flex flex-wrap gap-1.5">
-        {genres.map((genre, idx) => (
-          <button
-            type="button"
-            data-genre={genre}
-            class:list={[
-              'genre-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition',
-              idx === 0
-                ? 'bg-emerald-500 text-slate-950'
-                : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-emerald-500/50',
-            ]}
-          >
-            {genre}
-          </button>
-        ))}
+    <!-- Row 1: Single-line Genre Strip (scrollable on mobile, fits cleanly on desktop) -->
+    <div
+      id="genreFilters"
+      class="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap"
+    >
+      {genres.map((genre, idx) => (
+        <button
+          type="button"
+          data-genre={genre}
+          class:list={[
+            'genre-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
+            idx === 0
+              ? 'bg-emerald-500 text-slate-950'
+              : 'border border-white/[0.08] bg-[#0e1422] text-slate-300 hover:border-emerald-400/40 hover:text-white',
+          ]}
+        >
+          {genre}
+        </button>
+      ))}
+    </div>
+
+    <!-- Row 2: Creation Mode Attribution + Sort + Search -->
+    <div class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+      <div
+        id="modeFilters"
+        class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto text-xs"
+      >
+        <span class="mr-0.5 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Made by
+        </span>
+        <button
+          type="button"
+          data-mode="all"
+          class="mode-btn inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-950 transition"
+        >
+          All
+        </button>
+        {CREATION_MODES.map((mode) => {
+          const meta = CREATION_MODE_META[mode];
+          return (
+            <button
+              type="button"
+              data-mode={mode}
+              title={meta.description}
+              class="mode-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-[#0e1422] px-3 py-1 font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
+            >
+              <Icon name={meta.icon} class={`h-3 w-3 ${meta.dotClass}`} />
+              <span>{meta.filterLabel}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs font-semibold">
+      <div class="flex items-center gap-2">
+        <div class="inline-flex shrink-0 rounded-lg border border-white/[0.08] bg-[#0e1422] p-0.5 text-xs font-semibold">
           <button
             type="button"
             id="sortScoreBtn"
@@ -138,46 +179,27 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
             type="button"
             id="sortVotesBtn"
             data-sort="votes"
-            class="sort-btn rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white"
+            class="sort-btn inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white"
           >
-            ▲ Trending
+            <Icon name="chevron-up" class="h-3.5 w-3.5" />
+            <span>Trending</span>
           </button>
         </div>
 
-        <input
-          id="searchInput"
-          type="search"
-          placeholder="Search games..."
-          aria-label="Search games"
-          class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-48"
-        />
+        <div class="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+          <Icon
+            name="search"
+            class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+          />
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Search games..."
+            aria-label="Search games"
+            class="w-full rounded-lg border border-white/[0.08] bg-[#0e1422] py-1.5 pl-8 pr-3 text-sm text-white placeholder-slate-500 transition focus:border-emerald-400/60 focus:outline-none"
+          />
+        </div>
       </div>
-    </div>
-
-    <div id="modeFilters" class="flex flex-wrap items-center gap-1.5 text-xs">
-      <span class="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-        Made by:
-      </span>
-      <button
-        type="button"
-        data-mode="all"
-        class="mode-btn rounded-full bg-slate-100 px-3 py-1 font-bold text-slate-950 transition"
-      >
-        All
-      </button>
-      {CREATION_MODES.map((mode) => {
-        const meta = CREATION_MODE_META[mode];
-        return (
-          <button
-            type="button"
-            data-mode={mode}
-            title={meta.description}
-            class="mode-btn rounded-full border border-slate-800 bg-slate-900 px-3 py-1 font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white"
-          >
-            {meta.filterLabel}
-          </button>
-        );
-      })}
     </div>
   </section>
 
@@ -194,7 +216,7 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
           data-featured={game.id === 'neon-dodge' ? '2' : game.data.featured ? '1' : '0'}
           data-votes="0"
           data-search={`${game.data.title} ${game.data.tagline} ${game.data.genre} ${modeMeta.fullLabel}`.toLowerCase()}
-          class="game-card arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 hover:border-emerald-500/60"
+          class="game-card arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl"
         >
           <div>
             <a href={`/games/${game.id}`} class="block">
@@ -209,38 +231,40 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
             </a>
 
             <div class="p-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="flex min-w-0 items-center gap-2">
                   <a
                     href={`/genres/${genreToSlug(game.data.genre)}`}
-                    class="font-bold text-emerald-400 hover:underline"
+                    class="truncate font-semibold text-emerald-400 hover:underline"
                   >
                     {game.data.genre}
                   </a>
                   <span
                     title={modeMeta.description}
                     class:list={[
-                      'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                      'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
                       modeMeta.badgeClass,
                     ]}
                   >
-                    {modeMeta.shortLabel}
+                    <Icon name={modeMeta.icon} class="h-2.5 w-2.5" />
+                    <span>{modeMeta.shortLabel}</span>
                   </span>
                 </div>
                 <span
-                  class="vote-pill text-[11px] font-bold text-slate-400"
+                  class="vote-pill inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tabular-nums text-slate-400"
                   title="Community Upvotes"
                 >
-                  ▲ <span class="vote-count">0</span>
+                  <Icon name="chevron-up" class="h-3.5 w-3.5 text-slate-500" />
+                  <span class="vote-count">0</span>
                 </span>
               </div>
 
-              <h2 class="mt-1.5 text-lg font-extrabold text-white">
+              <h2 class="mt-2 font-display text-base font-bold text-white sm:text-lg">
                 <a href={`/games/${game.id}`} class="transition group-hover:text-emerald-300">
                   {game.data.title}
                 </a>
               </h2>
-              <p class="mt-1 line-clamp-1 text-xs text-slate-400">
+              <p class="mt-1 line-clamp-1 text-xs leading-relaxed text-slate-400">
                 {game.data.tagline}
               </p>
             </div>
@@ -251,12 +275,12 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
   </section>
 
   <!-- Compact Genre Hub Links -->
-  <section class="mt-10 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-6 text-xs">
-    <span class="font-bold uppercase tracking-wider text-slate-500">Genres:</span>
+  <section class="mt-10 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-6 text-xs">
+    <span class="font-semibold uppercase tracking-wider text-slate-500">Genres</span>
     {GENRE_META.map((meta) => (
       <a
         href={`/genres/${meta.slug}`}
-        class="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+        class="rounded-lg border border-white/[0.08] bg-[#0e1422] px-2.5 py-1 font-medium text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
       >
         {meta.name}
       </a>
@@ -321,10 +345,10 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
         activeMode = (btn as HTMLElement).dataset.mode || 'all';
         modeButtons.forEach((b) => {
           b.className =
-            'mode-btn rounded-full border border-slate-800 bg-slate-900 px-3 py-1 font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white';
+            'mode-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-[#0e1422] px-3 py-1 font-medium text-slate-300 transition hover:border-white/20 hover:text-white';
         });
         btn.className =
-          'mode-btn rounded-full bg-slate-100 px-3 py-1 font-bold text-slate-950 transition';
+          'mode-btn inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-950 transition';
         filterCards();
       });
     });
@@ -334,10 +358,10 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
         activeGenre = (btn as HTMLElement).dataset.genre || 'All';
         buttons.forEach((b) => {
           b.className =
-            'genre-btn rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50';
+            'genre-btn shrink-0 rounded-lg border border-white/[0.08] bg-[#0e1422] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-white';
         });
         btn.className =
-          'genre-btn rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition';
+          'genre-btn shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition';
         filterCards();
       });
     });
@@ -346,9 +370,9 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
       btn.addEventListener('click', () => {
         activeSort = ((btn as HTMLElement).dataset.sort as 'score' | 'votes') || 'score';
         sortButtons.forEach((b) => {
-          b.className = 'sort-btn rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white';
+          b.className = 'sort-btn inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white';
         });
-        btn.className = 'sort-btn rounded-md bg-emerald-500 px-2.5 py-1 text-slate-950 transition';
+        btn.className = 'sort-btn inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1 text-slate-950 transition';
         sortCards();
       });
     });

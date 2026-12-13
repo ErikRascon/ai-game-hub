@@ -4,6 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import SponsorSlot from '../../components/SponsorSlot.astro';
+import Icon from '../../components/Icon.astro';
 import { genreToSlug } from '../../lib/genres';
 import {
   getIframeSandboxPolicy,
@@ -43,37 +44,38 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
   <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
     <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-medium text-slate-400">
       <a href="/play" class="hover:text-emerald-400">Arcade</a>
-      <span>/</span>
+      <span class="text-slate-600">/</span>
       <a href={`/genres/${genreToSlug(game.data.genre)}`} class="hover:text-emerald-400">
         {game.data.genre}
       </a>
-      <span>/</span>
+      <span class="text-slate-600">/</span>
       <span class="text-slate-200">{game.data.title}</span>
     </nav>
 
     <div class="flex items-center gap-2">
       <a
         href={`/games/${game.id}`}
-        class="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300"
+        class="rounded-lg border border-white/[0.08] bg-[#0e1422] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-emerald-400/45 hover:text-emerald-300"
       >
         Game Details
       </a>
       {relatedGuides[0] && (
         <a
           href={`/guides/${relatedGuides[0].id}`}
-          class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950"
+          class="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
         >
-          Guide →
+          <span>Guide</span>
+          <Icon name="arrow-right" class="h-3.5 w-3.5" />
         </a>
       )}
     </div>
   </div>
 
-  <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-    <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-slate-950">
+  <section class="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0e1422] shadow-2xl shadow-black/50">
+    <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-[#050811]">
       <div
         id="arcadeLoadingState"
-        class="absolute inset-0 z-10 flex items-center justify-center bg-slate-950 text-xs font-semibold text-slate-400"
+        class="absolute inset-0 z-10 flex items-center justify-center bg-[#050811] text-xs font-medium text-slate-400"
       >
         Loading {game.data.title}...
       </div>
@@ -88,10 +90,10 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
       ></iframe>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-5 py-3.5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[#0e1422] px-5 py-3.5">
       <div>
-        <h1 class="text-lg font-extrabold text-white">{game.data.title}</h1>
-        <p class="text-xs text-slate-400">Saves locally in your browser.</p>
+        <h1 class="font-display text-lg font-bold text-white">{game.data.title}</h1>
+        <p class="text-xs text-slate-400">Progress saves locally in your browser.</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -104,16 +106,18 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
         <button
           type="button"
           id="restartGameBtn"
-          class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#080c14] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
         >
-          Restart ↻
+          <Icon name="rotate-ccw" class="h-3.5 w-3.5 text-slate-400" />
+          <span>Restart</span>
         </button>
         <button
           type="button"
           id="fullscreenBtn"
-          class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
         >
-          Fullscreen ⛶
+          <Icon name="maximize" class="h-3.5 w-3.5" />
+          <span>Fullscreen</span>
         </button>
       </div>
     </div>
@@ -126,16 +130,21 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
   {otherPlayables.length > 0 && (
     <section class="mt-8">
       <div class="mb-3 flex items-center justify-between">
-        <h2 class="text-lg font-extrabold text-white">More Instant-Play Games</h2>
-        <a href="/prizes" class="text-xs font-bold text-amber-300 hover:underline">
-          🎁 Spin Vibe Prizes →
+        <h2 class="font-display text-lg font-bold text-white">More Instant-Play Games</h2>
+        <a
+          href="/prizes"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 transition hover:text-amber-200"
+        >
+          <Icon name="gift" class="h-3.5 w-3.5" />
+          <span>Spin Vibe Prizes</span>
+          <Icon name="arrow-right" class="h-3.5 w-3.5" />
         </a>
       </div>
       <div class="grid gap-4 sm:grid-cols-3">
         {otherPlayables.map((nextGame) => (
           <a
             href={`/play/${nextGame.id}`}
-            class="arcade-card group overflow-hidden rounded-xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
+            class="arcade-card studio-card group overflow-hidden rounded-xl"
           >
             <GameThumbnail
               id={nextGame.id}
@@ -145,11 +154,11 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
               editorScore={nextGame.data.editorScore}
               coverImage={nextGame.data.coverImage}
             />
-            <div class="p-3">
-              <div class="truncate text-sm font-extrabold text-white group-hover:text-emerald-300">
+            <div class="p-3.5">
+              <div class="truncate font-display text-sm font-bold text-white transition group-hover:text-emerald-300">
                 {nextGame.data.title}
               </div>
-              <div class="text-[11px] text-emerald-400 font-semibold">{nextGame.data.genre}</div>
+              <div class="mt-0.5 text-[11px] font-medium text-emerald-400">{nextGame.data.genre}</div>
             </div>
           </a>
         ))}

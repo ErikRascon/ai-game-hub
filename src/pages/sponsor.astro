@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
 
 const [games, guides] = await Promise.all([
   getCollection('games'),
@@ -22,32 +23,32 @@ const gameJamMailto =
   title="Sponsor & Promote on VibeArcade"
   description="Put your playable browser game, indie studio, or gaming brand in front of everyday players and creators on VibeArcade.gg."
 >
-  <section class="mb-12">
-    <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+  <section class="mb-10">
+    <div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
       Partnerships &amp; Promotions
     </div>
-    <h1 class="mt-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+    <h1 class="mt-4 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
       Reach <span class="text-emerald-400">Browser Gamers</span> &amp; Indie Creators
     </h1>
-    <p class="mt-3 max-w-2xl text-lg text-slate-400">
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-400">
       VibeArcade.gg connects players looking for their next favorite free browser game with indie studios, game tools, and entertainment brands.
     </p>
 
-    <div class="mt-8 grid gap-4 sm:grid-cols-3">
-      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <div class="text-3xl font-extrabold text-emerald-400">{games.length}</div>
+    <div class="mt-7 grid gap-4 sm:grid-cols-3">
+      <div class="rounded-xl border border-white/[0.08] bg-[#0e1422]/90 p-5">
+        <div class="font-display text-3xl font-extrabold tabular-nums text-emerald-400">{games.length}</div>
         <div class="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
           Curated Playable Games
         </div>
       </div>
-      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <div class="text-3xl font-extrabold text-emerald-400">{guides.length}</div>
+      <div class="rounded-xl border border-white/[0.08] bg-[#0e1422]/90 p-5">
+        <div class="font-display text-3xl font-extrabold tabular-nums text-emerald-400">{guides.length}</div>
         <div class="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
           SEO Strategy &amp; Build Guides
         </div>
       </div>
-      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <div class="text-3xl font-extrabold text-emerald-400">100%</div>
+      <div class="rounded-xl border border-white/[0.08] bg-[#0e1422]/90 p-5">
+        <div class="font-display text-3xl font-extrabold tabular-nums text-emerald-400">100%</div>
         <div class="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
           Zero-Clutter Editorial Slots
         </div>
@@ -58,14 +59,14 @@ const gameJamMailto =
   <!-- Monetization Packages -->
   <section class="grid gap-6 lg:grid-cols-3">
     <!-- Package 1: Boosted Game Launch -->
-    <article class="flex flex-col justify-between rounded-2xl border border-emerald-500/50 bg-slate-900 p-7 shadow-lg shadow-emerald-950/20">
+    <article class="flex flex-col justify-between rounded-2xl border border-emerald-400/40 bg-[#0e1422]/95 p-6 shadow-xl shadow-emerald-950/20 sm:p-7">
       <div>
-        <span class="inline-flex rounded bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+        <span class="inline-flex rounded bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
           For Indie Devs
         </span>
-        <h2 class="mt-3 text-2xl font-extrabold text-white">Boosted Game Launch</h2>
-        <div class="mt-3 flex items-baseline gap-1">
-          <span class="text-4xl font-extrabold text-white">$29</span>
+        <h2 class="mt-3 font-display text-2xl font-bold text-white">Boosted Game Launch</h2>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span class="font-display text-4xl font-extrabold tabular-nums text-white">$29</span>
           <span class="text-sm text-slate-400">one-time</span>
         </div>
         <p class="mt-3 text-sm text-slate-400">
@@ -73,21 +74,21 @@ const gameJamMailto =
         </p>
 
         <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Pinned <strong>Featured Launch</strong> spotlight on homepage &amp; genre hub for 7 days</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Guaranteed 24-hour review &amp; permanent SEO game page</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Custom companion Strategy / Build Guide published on <code class="text-emerald-300">/guides</code></span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
-            <span>Featured shoutout in Monday's weekly digest</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <span>Featured shoutout in Monday&apos;s weekly digest</span>
           </li>
         </ul>
       </div>
@@ -97,13 +98,14 @@ const gameJamMailto =
           href={boostedLaunchUrl}
           target={boostedLaunchUrl.startsWith('http') ? '_blank' : '_self'}
           rel={boostedLaunchUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-          class="block w-full rounded-lg bg-emerald-500 px-5 py-3 text-center text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
+          class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
         >
-          Book Boosted Launch →
+          <span>Book Boosted Launch</span>
+          <Icon name="arrow-right" class="h-4 w-4" />
         </a>
         <a
           href="/submit"
-          class="block w-full text-center text-xs font-semibold text-slate-400 hover:text-emerald-300"
+          class="block w-full text-center text-xs font-medium text-slate-400 transition hover:text-emerald-300"
         >
           Or submit via the free community queue
         </a>
@@ -111,14 +113,14 @@ const gameJamMailto =
     </article>
 
     <!-- Package 2: Weekly Sponsor Slot -->
-    <article class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-7">
+    <article class="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-6 sm:p-7">
       <div>
-        <span class="inline-flex rounded bg-slate-800 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-slate-300">
+        <span class="inline-flex rounded bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
           For Dev Tools &amp; Engines
         </span>
-        <h2 class="mt-3 text-2xl font-extrabold text-white">Sitewide Weekly Sponsor</h2>
-        <div class="mt-3 flex items-baseline gap-1">
-          <span class="text-4xl font-extrabold text-white">$149</span>
+        <h2 class="mt-3 font-display text-2xl font-bold text-white">Sitewide Weekly Sponsor</h2>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span class="font-display text-4xl font-extrabold tabular-nums text-white">$149</span>
           <span class="text-sm text-slate-400">/ week</span>
         </div>
         <p class="mt-3 text-sm text-slate-400">
@@ -126,20 +128,20 @@ const gameJamMailto =
         </p>
 
         <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Only <strong>1 active sponsor</strong> per week — zero competing banners</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Appears on <code class="text-slate-200">/</code>, <code class="text-slate-200">/genres/*</code>, and <code class="text-slate-200">/play/*</code> arcade frames</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
-            <span>Top sponsor mention in Monday's browser-game newsletter</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <span>Top sponsor mention in Monday&apos;s browser-game newsletter</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Tracked outbound click report at the end of the week</span>
           </li>
         </ul>
@@ -148,38 +150,39 @@ const gameJamMailto =
       <div class="mt-8">
         <a
           href={weeklySponsorMailto}
-          class="block w-full rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-5 py-3 text-center text-sm font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+          class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-5 py-3 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
         >
-          Reserve a Week ↗
+          <span>Reserve a Week</span>
+          <Icon name="arrow-up-right" class="h-4 w-4" />
         </a>
       </div>
     </article>
 
     <!-- Package 3: Game Jam & Arcade Rev-Share -->
-    <article class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-7">
+    <article class="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-6 sm:p-7">
       <div>
-        <span class="inline-flex rounded bg-slate-800 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-slate-300">
+        <span class="inline-flex rounded bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
           Custom Partnership
         </span>
-        <h2 class="mt-3 text-2xl font-extrabold text-white">Game Jam &amp; Arcade Hosting</h2>
-        <div class="mt-3 flex items-baseline gap-1">
-          <span class="text-4xl font-extrabold text-white">Custom</span>
+        <h2 class="mt-3 font-display text-2xl font-bold text-white">Game Jam &amp; Arcade Hosting</h2>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span class="font-display text-4xl font-extrabold text-white">Custom</span>
         </div>
         <p class="mt-3 text-sm text-slate-400">
           Co-host a monthly Indie Browser Game Jam or host your HTML5 game directly on VibeArcade with revenue sharing.
         </p>
 
         <ul class="mt-6 space-y-2.5 text-sm text-slate-300">
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Co-branded monthly jam featuring your studio, engine, or gaming brand</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Dedicated <code class="text-slate-200">/play/&lt;slug&gt;</code> on-site hosting for HTML5 / WebGPU builds</span>
           </li>
-          <li class="flex items-start gap-2">
-            <span class="text-emerald-400">✓</span>
+          <li class="flex items-start gap-2.5">
+            <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>Creator credit, outbound store links, and optional ad rev-share</span>
           </li>
         </ul>
@@ -188,9 +191,10 @@ const gameJamMailto =
       <div class="mt-8">
         <a
           href={gameJamMailto}
-          class="block w-full rounded-lg border border-slate-700 bg-slate-950 px-5 py-3 text-center text-sm font-bold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+          class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#080c14] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
         >
-          Start a Conversation ↗
+          <span>Start a Conversation</span>
+          <Icon name="arrow-up-right" class="h-4 w-4" />
         </a>
       </div>
     </article>

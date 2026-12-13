@@ -34,13 +34,13 @@ export default function NewsletterSignup({
 
   return (
     <section
-      className={`rounded-2xl border border-slate-800 bg-slate-900/85 ${
+      className={`rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 ${
         compact ? 'p-5' : 'p-6'
       }`}
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-lg font-extrabold text-white">
+          <h2 className="font-display text-lg font-bold text-white">
             Weekly Game Drop
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
@@ -60,12 +60,12 @@ export default function NewsletterSignup({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@domain.com"
             aria-label="Email address"
-            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-lg border border-white/[0.1] bg-[#080c14] px-3.5 py-2 text-sm text-white placeholder-slate-500 transition focus:border-emerald-400/60 focus:outline-none"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="shrink-0 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
+            className="shrink-0 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
           >
             {submitting ? 'Joining...' : 'Join Free'}
           </button>
