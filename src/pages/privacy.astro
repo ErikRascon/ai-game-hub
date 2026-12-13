@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Privacy & Site Policy"
+  description="How VibeArcade.gg handles browser saves, privacy-first analytics, external game links, and sponsorships."
+>
+  <article class="mx-auto max-w-3xl">
+    <h1 class="text-3xl font-black text-white sm:text-4xl">Privacy &amp; Site Policy</h1>
+    <p class="mt-2 text-sm text-slate-400">Last updated: December 2026</p>
+
+    <div class="prose-guide mt-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-6 sm:p-8">
+      <h2>Local Browser Saves</h2>
+      <p>
+        Your saved games, recently played list, daily puzzle streaks, and arcade high scores are stored locally in your browser&apos;s <code>localStorage</code>. Clearing browser data resets them. We do not require accounts or passwords to play.
+      </p>
+
+      <h2>Analytics &amp; Community Actions</h2>
+      <ul>
+        <li><strong>Page Traffic:</strong> We use privacy-first Cloudflare Web Analytics (no cross-site ad tracking cookies).</li>
+        <li><strong>Upvotes &amp; Clicks:</strong> Upvotes and outbound play clicks record anonymous aggregate counts so we can sort trending games and report sponsor traffic.</li>
+        <li><strong>Newsletter &amp; Submissions:</strong> Emails submitted to our Monday drop or game submission form are used only to send updates or review your game. Email <code>submissions@vibearcade.gg</code> anytime to request deletion.</li>
+      </ul>
+
+      <h2>External Games &amp; Monetization Disclosure</h2>
+      <p>
+        Games labeled <strong>ON-SITE</strong> run directly inside VibeArcade.gg. Games labeled <strong>EXTERNAL</strong> link out to their creators&apos; official websites, which have their own privacy policies.
+      </p>
+      <p>
+        Some creator tool links and featured sponsor placements are affiliate links or paid promotions. They are clearly labeled and help keep VibeArcade free to play.
+      </p>
+    </div>
+  </article>
+</BaseLayout>

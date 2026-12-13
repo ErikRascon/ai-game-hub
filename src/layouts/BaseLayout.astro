@@ -12,7 +12,7 @@ interface Props {
 
 const {
   title,
-  description = 'Free instant-play browser games, daily puzzles, strategy guides, and bite-sized entertainment on VibeArcade.gg.',
+  description = 'Free instant-play browser games, daily puzzles, and concise strategy guides on VibeArcade.gg.',
   ogType = 'website',
   ogImage = '/images/hero-arcade.jpg',
   jsonLd,
@@ -49,44 +49,46 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
     )}
   </head>
   <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
-    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-emerald-500 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950"
+    >
+      Skip to main content
+    </a>
+
+    <header class="sticky top-0 z-50 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <a href="/" class="text-xl font-extrabold tracking-tight text-emerald-400">
-          VibeArcade<span class="text-slate-400 font-normal">.gg</span>
+          VibeArcade<span class="font-normal text-slate-400">.gg</span>
         </a>
-        <nav class="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-300 sm:gap-5">
-          <a href="/" class="hover:text-emerald-400 transition">Games</a>
-          <a href="/play" class="hover:text-emerald-400 transition">Arcade</a>
-          <a href="/tv" class="inline-flex items-center gap-1.5 text-rose-300 hover:text-rose-200 transition font-semibold">
-            <span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>
-            VibeTV
-          </a>
-          <a href="/genres" class="hover:text-emerald-400 transition">Genres</a>
-          <a href="/guides" class="hover:text-emerald-400 transition">Guides</a>
-          <a href="/sponsor" class="hover:text-emerald-400 transition">Sponsor</a>
+        <nav aria-label="Primary" class="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-300 sm:gap-6">
+          <a href="/" class="transition hover:text-emerald-400">Games</a>
+          <a href="/play" class="transition hover:text-emerald-400">Arcade</a>
+          <a href="/genres" class="transition hover:text-emerald-400">Genres</a>
+          <a href="/guides" class="transition hover:text-emerald-400">Guides</a>
           <a
             href="/submit"
             class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
           >
-            Submit Game
+            Submit
           </a>
         </nav>
       </div>
     </header>
 
-    <main class="mx-auto max-w-6xl px-4 py-10">
+    <main id="main-content" class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
       <slot />
     </main>
 
-    <footer class="border-t border-slate-800 bg-slate-950/80 py-10 text-sm text-slate-400">
+    <footer class="border-t border-slate-800/80 bg-slate-950 py-10 text-sm text-slate-400">
       <div class="mx-auto max-w-6xl px-4">
         <div class="grid gap-8 sm:grid-cols-3">
           <div>
             <a href="/" class="text-lg font-extrabold tracking-tight text-emerald-400">
               VibeArcade<span class="font-normal text-slate-400">.gg</span>
             </a>
-            <p class="mt-2 text-xs leading-relaxed text-slate-500">
-              Hand-picked free browser games, instant-play originals, strategy guides, and VibeTV channels — ready right in your tab.
+            <p class="mt-2 text-xs text-slate-500">
+              Free browser games, daily puzzles, and quick strategy guides.
             </p>
           </div>
 
@@ -107,20 +109,20 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
 
           <div>
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">
-              Explore &amp; Partner
+              Site
             </h2>
             <ul class="mt-2.5 space-y-1.5 text-xs">
               <li><a href="/play" class="text-slate-400 transition hover:text-emerald-400">Instant-Play Arcade</a></li>
-              <li><a href="/tv" class="text-slate-400 transition hover:text-emerald-400">VibeTV Curated Channels</a></li>
-              <li><a href="/guides" class="text-slate-400 transition hover:text-emerald-400">Strategy Guides &amp; Tier Lists</a></li>
-              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-400">Submit a Browser Game</a></li>
-              <li><a href="/sponsor" class="text-slate-400 transition hover:text-emerald-400">Sponsor &amp; Boosted Launches</a></li>
+              <li><a href="/guides" class="text-slate-400 transition hover:text-emerald-400">Strategy Guides</a></li>
+              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-400">Submit a Game</a></li>
+              <li><a href="/sponsor" class="text-slate-400 transition hover:text-emerald-400">Sponsor</a></li>
+              <li><a href="/about" class="text-slate-400 transition hover:text-emerald-400">About</a> &middot; <a href="/privacy" class="text-slate-400 transition hover:text-emerald-400">Privacy</a></li>
             </ul>
           </div>
         </div>
 
-        <div class="mt-8 border-t border-slate-900 pt-6 text-center text-xs text-slate-600">
-          VibeArcade.gg — Free Browser Games, Daily Puzzles &amp; Strategy Guides
+        <div class="mt-8 border-t border-slate-900 pt-5 text-center text-xs text-slate-600">
+          VibeArcade.gg &middot; Free Browser Games
         </div>
       </div>
     </footer>

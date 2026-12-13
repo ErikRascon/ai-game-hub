@@ -34,26 +34,23 @@ export default function NewsletterSignup({
 
   return (
     <section
-      className={`rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/30 ${
-        compact ? 'p-6' : 'p-6 sm:p-8'
+      className={`rounded-2xl border border-slate-800 bg-slate-900/85 ${
+        compact ? 'p-5' : 'p-6'
       }`}
     >
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-xl">
-          <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-            Free Weekly Drop
-          </span>
-          <h2 className="mt-2.5 text-2xl font-extrabold text-white">
-            3 Fun Browser Games + 1 Strategy Guide Every Monday
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="text-lg font-extrabold text-white">
+            Weekly Game Drop
           </h2>
-          <p className="mt-1.5 text-sm text-slate-400">
-            Zero spam. Hand-tested free web games, daily puzzle picks, and quick tips to kick off your week.
+          <p className="mt-0.5 text-xs text-slate-400">
+            3 free browser games every Monday. No spam.
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="flex w-full max-w-md flex-col gap-2.5 sm:flex-row"
+          className="flex w-full max-w-md flex-col gap-2 sm:flex-row"
           noValidate
         >
           <input
@@ -63,12 +60,12 @@ export default function NewsletterSignup({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@domain.com"
             aria-label="Email address"
-            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="shrink-0 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
+            className="shrink-0 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
           >
             {submitting ? 'Joining...' : 'Join Free'}
           </button>
@@ -78,7 +75,7 @@ export default function NewsletterSignup({
       {feedback && (
         <p
           role="status"
-          className={`mt-3 text-xs font-medium ${
+          className={`mt-2.5 text-xs font-medium ${
             feedback.ok ? 'text-emerald-300' : 'text-rose-300'
           }`}
         >

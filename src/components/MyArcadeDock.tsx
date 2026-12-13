@@ -38,64 +38,64 @@ export default function MyArcadeDock() {
 
   return (
     <section
-      aria-label="Player Retention Bar"
-      className="mb-8 rounded-2xl border border-slate-800/90 bg-slate-900/80 p-5 backdrop-blur"
+      aria-label="My Arcade"
+      className="mb-7 rounded-2xl border border-slate-800 bg-slate-900/75 px-4 py-3.5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="rounded-md bg-amber-500/15 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
             ★ My Arcade
           </span>
           <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setTab('recent')}
-              className={`rounded-md px-3 py-1 transition ${
+              className={`rounded-md px-2.5 py-1 transition ${
                 tab === 'recent'
                   ? 'bg-emerald-500 text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Continue Playing ({recent.length}/4)
+              Continue ({recent.length})
             </button>
             <button
               type="button"
               onClick={() => setTab('saved')}
-              className={`rounded-md px-3 py-1 transition ${
+              className={`rounded-md px-2.5 py-1 transition ${
                 tab === 'saved'
                   ? 'bg-emerald-500 text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Saved Games ({saved.length})
+              Saved ({saved.length})
             </button>
           </div>
         </div>
 
         <a
           href="/play/gridpulse-daily"
-          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+          className="text-xs font-bold text-emerald-300 hover:underline"
         >
-          ⚡ Daily Streak: {dailyStreak} {dailyStreak === 1 ? 'day' : 'days'}
+          ⚡ Daily Streak: {dailyStreak}
         </a>
       </div>
 
-      {activeItems.length > 0 ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {activeItems.length > 0 && (
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {activeItems.slice(0, 4).map((item) => (
             <a
               key={item.id}
               href={`/games/${item.id}`}
-              className="group flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/90 p-2.5 transition hover:border-emerald-500/60"
+              className="group flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/90 p-2 transition hover:border-emerald-500/60"
             >
               <img
                 src={item.cover}
                 alt={item.title}
-                className="h-12 w-16 shrink-0 rounded-lg object-cover"
+                className="h-10 w-14 shrink-0 rounded-md object-cover"
                 loading="lazy"
               />
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-white group-hover:text-emerald-300">
+                <div className="truncate text-xs font-bold text-white group-hover:text-emerald-300">
                   {item.title}
                 </div>
                 <div className="truncate text-[11px] text-slate-400">
@@ -104,20 +104,6 @@ export default function MyArcadeDock() {
               </div>
             </a>
           ))}
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-800 bg-slate-950/60 px-4 py-3 text-xs text-slate-400">
-          <span>
-            {tab === 'saved'
-              ? 'No saved games yet — click "Save Game" on any game page to bookmark it here.'
-              : 'Launch any game below and your last 4 played titles will appear here for instant 1-click return.'}
-          </span>
-          <a
-            href="/games/neon-dodge"
-            className="shrink-0 font-bold text-emerald-400 hover:underline"
-          >
-            Try Neon Dodge Now ▶
-          </a>
         </div>
       )}
     </section>

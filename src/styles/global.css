@@ -8,56 +8,83 @@
 
   body {
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.14), transparent 65%),
-      radial-gradient(ellipse 60% 40% at 90% 10%, rgba(6, 182, 212, 0.08), transparent 60%),
-      linear-gradient(rgba(30, 41, 59, 0.22) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
-    background-position: center top, center top, center top, center top;
+      radial-gradient(ellipse 75% 45% at 50% -15%, rgba(16, 185, 129, 0.11), transparent 65%),
+      linear-gradient(rgba(30, 41, 59, 0.16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30, 41, 59, 0.16) 1px, transparent 1px);
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
   }
 }
 
 .arcade-card {
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 200ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .arcade-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 18px 40px -16px rgba(16, 185, 129, 0.28);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -16px rgba(16, 185, 129, 0.24);
 }
 
-/* Flagship Strategy Guide Typography */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .arcade-card,
+  .arcade-card:hover,
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}
+
+/* Strategy Guide Typography */
 .prose-guide h2 {
-  margin-top: 2.25rem;
-  margin-bottom: 0.75rem;
-  font-size: 1.5rem;
+  margin-top: 2rem;
+  margin-bottom: 0.7rem;
+  font-size: 1.4rem;
   line-height: 1.3;
   font-weight: 800;
   color: #ffffff;
   border-bottom: 1px solid rgba(30, 41, 59, 0.9);
-  padding-bottom: 0.45rem;
+  padding-bottom: 0.4rem;
+}
+
+.prose-guide h2:first-child {
+  margin-top: 0;
 }
 
 .prose-guide h3 {
-  margin-top: 1.5rem;
-  margin-bottom: 0.5rem;
-  font-size: 1.125rem;
+  margin-top: 1.4rem;
+  margin-bottom: 0.45rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: #6ee7b7;
 }
 
 .prose-guide p {
-  margin-top: 0.75rem;
-  line-height: 1.75;
+  margin-top: 0.7rem;
+  line-height: 1.7;
   color: #cbd5e1;
 }
 
 .prose-guide ul,
 .prose-guide ol {
-  margin-top: 0.75rem;
+  margin-top: 0.7rem;
   margin-bottom: 1rem;
-  padding-left: 1.35rem;
-  space-y: 0.45rem;
+  padding-left: 1.3rem;
 }
 
 .prose-guide ul {
@@ -69,8 +96,8 @@
 }
 
 .prose-guide li {
-  margin-top: 0.4rem;
-  line-height: 1.65;
+  margin-top: 0.35rem;
+  line-height: 1.6;
   color: #cbd5e1;
 }
 
@@ -83,26 +110,26 @@
   border-radius: 0.375rem;
   background-color: rgba(15, 23, 42, 0.95);
   border: 1px solid rgba(51, 65, 85, 0.8);
-  padding: 0.12rem 0.4rem;
+  padding: 0.1rem 0.38rem;
   font-size: 0.82rem;
   color: #6ee7b7;
 }
 
 .prose-guide blockquote {
-  margin-top: 1.25rem;
-  margin-bottom: 1.25rem;
+  margin-top: 1rem;
+  margin-bottom: 1.15rem;
   border-left: 3px solid #10b981;
   background: rgba(16, 185, 129, 0.08);
   border-radius: 0 0.75rem 0.75rem 0;
-  padding: 0.9rem 1.15rem;
+  padding: 0.85rem 1.1rem;
   color: #e2e8f0;
-  font-size: 0.95rem;
+  font-size: 0.93rem;
 }
 
 .prose-guide table {
   width: 100%;
-  margin-top: 1.25rem;
-  margin-bottom: 1.5rem;
+  margin-top: 1.1rem;
+  margin-bottom: 1.35rem;
   border-collapse: collapse;
   overflow: hidden;
   border-radius: 0.75rem;
@@ -120,7 +147,7 @@
 
 .prose-guide th,
 .prose-guide td {
-  padding: 0.7rem 0.9rem;
+  padding: 0.65rem 0.85rem;
   text-align: left;
   border-bottom: 1px solid #1e293b;
 }

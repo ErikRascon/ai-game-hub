@@ -1,0 +1,23 @@
+{
+  "id": "example-game-id",
+  "slug": "example-game",
+  "title": "Example Game",
+  "description": "A short, accurate description of the game.",
+  "status": "draft",
+  "launch": {
+    "mode": "approved_embed",
+    "url": "https://games.example.org/play/example",
+    "allowedOrigin": "https://games.example.org"
+  },
+  "categories": ["arcade"],
+  "artwork": {
+    "cover": "/media/example-game-cover.webp",
+    "alt": "Artwork for Example Game"
+  },
+  "controls": ["Keyboard: arrow keys to move"],
+  "supportedDevices": ["desktop"],
+  "contentGuidance": {
+    "rating": "unrated",
+    "notes": "Replace with verified guidance before publication."
+  }
+}

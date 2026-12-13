@@ -3,8 +3,11 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import SponsorSlot from '../../components/SponsorSlot.astro';
-import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
 import { genreToSlug } from '../../lib/genres';
+import {
+  getIframeSandboxPolicy,
+  sanitizeLaunchUrl,
+} from '../../lib/urlSafety';
 
 export async function getStaticPaths() {
   const [games, guides] = await Promise.all([
@@ -26,15 +29,17 @@ export async function getStaticPaths() {
 }
 
 const { game, relatedGuides } = Astro.props;
-const iframeSrc = game.data.embedUrl || game.data.playUrl;
+const safeIframeSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
+const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
 ---
 
 <BaseLayout
-  title={`Play ${game.data.title} Online Free`}
+  title={`Play ${game.data.title} Free`}
   description={game.data.tagline}
+  ogImage={`/og/${game.id}.svg`}
 >
-  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-medium text-slate-400">
       <a href="/play" class="hover:text-emerald-400">Arcade</a>
       <span>/</span>
       <a href={`/genres/${genreToSlug(game.data.genre)}`} class="hover:text-emerald-400">
@@ -42,50 +47,52 @@ const iframeSrc = game.data.embedUrl || game.data.playUrl;
       </a>
       <span>/</span>
       <span class="text-slate-200">{game.data.title}</span>
-    </div>
+    </nav>
 
     <div class="flex items-center gap-2">
       <a
         href={`/games/${game.id}`}
-        class="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+        class="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300"
       >
-        Full Review &amp; Tips
+        Game Details
       </a>
       {relatedGuides[0] && (
         <a
           href={`/guides/${relatedGuides[0].id}`}
-          class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+          class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950"
         >
-          Strategy Guide →
+          Guide →
         </a>
       )}
     </div>
   </div>
 
-  <!-- Arcade Frame -->
   <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-    <div
-      id="arcadeFrameContainer"
-      class="relative aspect-video w-full bg-slate-950"
-    >
+    <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-slate-950">
+      <div
+        id="arcadeLoadingState"
+        class="absolute inset-0 z-10 flex items-center justify-center bg-slate-950 text-xs font-semibold text-slate-400"
+      >
+        Loading {game.data.title}...
+      </div>
       <iframe
         id="arcadeIframe"
-        src={iframeSrc}
+        src={safeIframeSrc}
         title={`Play ${game.data.title}`}
         allow="fullscreen; gamepad; autoplay"
-        sandbox="allow-scripts allow-same-origin allow-pointer-lock"
-        class="h-full w-full border-0"
+        sandbox={sandboxAttr}
+        referrerpolicy="strict-origin-when-cross-origin"
+        class="relative z-20 h-full w-full border-0"
       ></iframe>
     </div>
 
-    <!-- Player Action Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 bg-slate-900 px-5 py-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-5 py-3.5">
       <div>
-        <h1 class="text-xl font-extrabold text-white">{game.data.title}</h1>
-        <p class="text-xs text-slate-400">{game.data.tagline}</p>
+        <h1 class="text-lg font-extrabold text-white">{game.data.title}</h1>
+        <p class="text-xs text-slate-400">Saves locally in your browser.</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
         <GameUpvoteButton
           client:load
           gameId={game.id}
@@ -95,14 +102,14 @@ const iframeSrc = game.data.embedUrl || game.data.playUrl;
         <button
           type="button"
           id="restartGameBtn"
-          class="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+          class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300"
         >
           Restart ↻
         </button>
         <button
           type="button"
           id="fullscreenBtn"
-          class="rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+          class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
         >
           Fullscreen ⛶
         </button>
@@ -110,23 +117,20 @@ const iframeSrc = game.data.embedUrl || game.data.playUrl;
     </div>
   </section>
 
-  <!-- Monetization Slot Directly Under Arcade Frame -->
   <div class="mt-6">
     <SponsorSlot placement={`play_${game.id}`} />
   </div>
 
-  <BuildStackAffiliates
-    gameTitle={game.data.title}
-    aiStack={game.data.aiStack}
-    engine={game.data.engine}
-    requiresWebGPU={game.data.requiresWebGPU}
-  />
-
   <script>
     const container = document.getElementById('arcadeFrameContainer');
     const iframe = document.getElementById('arcadeIframe') as HTMLIFrameElement | null;
+    const loadingEl = document.getElementById('arcadeLoadingState');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
     const restartBtn = document.getElementById('restartGameBtn');
+
+    iframe?.addEventListener('load', () => {
+      loadingEl?.classList.add('hidden');
+    });
 
     fullscreenBtn?.addEventListener('click', async () => {
       if (!container) return;
@@ -136,15 +140,14 @@ const iframeSrc = game.data.embedUrl || game.data.playUrl;
         } else {
           await container.requestFullscreen();
         }
-      } catch {
-        // Ignore if browser blocks fullscreen
-      }
+      } catch {}
     });
 
     restartBtn?.addEventListener('click', () => {
       if (!iframe) return;
       const src = iframe.getAttribute('src');
       if (src) {
+        loadingEl?.classList.remove('hidden');
         iframe.setAttribute('src', src);
       }
     });
