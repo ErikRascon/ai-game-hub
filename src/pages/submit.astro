@@ -112,21 +112,35 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
             </select>
           </div>
 
-          <div class="flex flex-col justify-end gap-3">
-            <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 transition hover:border-amber-500/40">
-              <input
-                id="requiresWebGPU"
-                name="requires_webgpu"
-                type="checkbox"
-                class="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-emerald-500"
-              />
-              <div>
-                <span class="block text-sm font-semibold text-white">Requires WebGPU</span>
-                <span class="block text-xs text-slate-400">Flags browser compatibility check</span>
-              </div>
+          <div>
+            <label for="creationMode" class="block text-sm font-semibold text-white">
+              How Was It Made? <span class="text-emerald-400">*</span>
             </label>
+            <select
+              id="creationMode"
+              name="creation_mode"
+              required
+              class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="ai-assisted">⚡ Human + AI Assisted</option>
+              <option value="fully-ai">✦ Fully AI-Created</option>
+              <option value="indie-human">◆ Indie Handcrafted (No AI)</option>
+            </select>
           </div>
         </div>
+
+        <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 transition hover:border-amber-500/40">
+          <input
+            id="requiresWebGPU"
+            name="requires_webgpu"
+            type="checkbox"
+            class="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-emerald-500"
+          />
+          <div>
+            <span class="block text-sm font-semibold text-white">Requires WebGPU</span>
+            <span class="block text-xs text-slate-400">Shows browser WebGPU check on the game page</span>
+          </div>
+        </label>
 
         <div>
           <label for="aiStack" class="block text-sm font-semibold text-white">
@@ -339,6 +353,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
     const titleInput = document.getElementById('gameTitle');
     const playUrlInput = document.getElementById('playUrl');
     const genreSelect = document.getElementById('genre');
+    const creationModeSelect = document.getElementById('creationMode');
     const webgpuCheckbox = document.getElementById('requiresWebGPU');
     const aiStackInput = document.getElementById('aiStack');
     const notesInput = document.getElementById('notes');
@@ -369,15 +384,17 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
       const title = titleInput?.value.trim() || '';
       const playUrl = playUrlInput?.value.trim() || '';
       const genre = genreSelect?.value || 'Bullet Heaven';
+      const creationMode = creationModeSelect?.value || 'ai-assisted';
       const requiresWebGPU = Boolean(webgpuCheckbox?.checked);
       const aiStack = aiStackInput?.value.trim() || '';
       const rawNotes = notesInput?.value.trim() || '';
       const withGuide = Boolean(withGuideCheckbox?.checked);
 
       const noteSegments = [];
+      noteSegments.push(`Creation Mode: ${creationMode}.`);
       noteSegments.push(`Requires WebGPU: ${requiresWebGPU ? 'Yes' : 'No'}.`);
       if (aiStack) {
-        noteSegments.push(`AI Stack: ${aiStack}.`);
+        noteSegments.push(`Tech: ${aiStack}.`);
       }
       if (rawNotes) {
         noteSegments.push(rawNotes);
@@ -387,6 +404,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
         title,
         playUrl,
         genre,
+        creationMode,
         requiresWebGPU,
         aiStack,
         rawNotes,
@@ -557,7 +575,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
             genre: values.genre,
             requiresWebGPU: values.requiresWebGPU,
             aiStack: values.aiStack,
-            notes: values.rawNotes,
+            notes: values.combinedNotes,
             withGuide: values.withGuide,
           }),
         });

@@ -10,6 +10,7 @@ import EmbedBadge from '../../components/EmbedBadge.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
 import { getGameCoverImage } from '../../lib/artwork';
+import { getCreationModeMeta } from '../../lib/creationModes';
 import {
   getIframeSandboxPolicy,
   sanitizeLaunchUrl,
@@ -34,6 +35,7 @@ const { game, relatedGuides } = Astro.props;
 const { Content } = await render(game);
 const genreSlug = genreToSlug(game.data.genre);
 const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
+const modeMeta = getCreationModeMeta(game.data.creationMode);
 const isSelfHosted = game.data.hostingType === 'self-hosted';
 const safePlayUrl = sanitizeLaunchUrl(game.data.playUrl);
 const safeEmbedSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
@@ -172,12 +174,23 @@ const gameJsonLd = {
 
       <div class="p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <a
-            href={`/genres/${genreSlug}`}
-            class="rounded bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950"
-          >
-            {game.data.genre}
-          </a>
+          <div class="flex flex-wrap items-center gap-2">
+            <a
+              href={`/genres/${genreSlug}`}
+              class="rounded bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950"
+            >
+              {game.data.genre}
+            </a>
+            <span
+              title={modeMeta.description}
+              class:list={[
+                'rounded-full border px-2.5 py-0.5 text-[11px] font-bold',
+                modeMeta.badgeClass,
+              ]}
+            >
+              {modeMeta.fullLabel}
+            </span>
+          </div>
           <span class="text-slate-400">Score: <strong class="text-emerald-300">{game.data.editorScore}/10</strong></span>
         </div>
 
@@ -186,8 +199,12 @@ const gameJsonLd = {
 
         {game.data.requiresWebGPU && <WebGPUCheck client:load />}
 
-        <!-- Player Quick-Facts Strip (Controls, Saves, Launch, Browser) -->
+        <!-- Player Quick-Facts Strip (Made By, Play Mode, Controls, Saves) -->
         <dl class="mt-5 grid grid-cols-2 gap-2.5 rounded-xl border border-slate-800 bg-slate-950/75 p-3.5 text-xs sm:grid-cols-4">
+          <div>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Made By</dt>
+            <dd class="mt-0.5 font-semibold text-slate-200">{modeMeta.fullLabel}</dd>
+          </div>
           <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Play Mode</dt>
             <dd class="mt-0.5 font-semibold text-slate-200">{isSelfHosted ? 'On-Site Browser' : 'External Official Link'}</dd>
@@ -199,10 +216,6 @@ const gameJsonLd = {
           <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Progress</dt>
             <dd class="mt-0.5 font-semibold text-slate-200">{saveSummary}</dd>
-          </div>
-          <div>
-            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tech</dt>
-            <dd class="mt-0.5 font-semibold text-slate-200">{game.data.requiresWebGPU ? 'WebGPU Required' : game.data.engine}</dd>
           </div>
         </dl>
 

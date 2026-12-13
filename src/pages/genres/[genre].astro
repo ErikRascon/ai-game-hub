@@ -6,6 +6,7 @@ import GameThumbnail from '../../components/GameThumbnail.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { GENRE_META, type GenreMeta } from '../../lib/genres';
 import { getGenreCoverImage } from '../../lib/artwork';
+import { getCreationModeMeta } from '../../lib/creationModes';
 
 export async function getStaticPaths() {
   const [games, guides] = await Promise.all([
@@ -133,43 +134,41 @@ const collectionJsonLd = {
 
   {genreGames.length > 0 ? (
     <section class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {genreGames.map((game) => (
-        <a
-          href={`/games/${game.id}`}
-          class="arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
-        >
-          <div>
-            <GameThumbnail
-              id={game.id}
-              title={game.data.title}
-              genre={game.data.genre}
-              hostingType={game.data.hostingType}
-              editorScore={game.data.editorScore}
-              coverImage={game.data.coverImage}
-            />
+      {genreGames.map((game) => {
+        const modeMeta = getCreationModeMeta(game.data.creationMode);
+        return (
+          <a
+            href={`/games/${game.id}`}
+            class="arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
+          >
+            <div>
+              <GameThumbnail
+                id={game.id}
+                title={game.data.title}
+                genre={game.data.genre}
+                hostingType={game.data.hostingType}
+                editorScore={game.data.editorScore}
+                coverImage={game.data.coverImage}
+              />
 
-            <div class="p-5 pb-3">
-              <h2 class="text-xl font-extrabold text-white group-hover:text-emerald-300">
-                {game.data.title}
-              </h2>
-              <p class="mt-1.5 text-sm text-slate-400">{game.data.tagline}</p>
+              <div class="p-4">
+                <span
+                  class:list={[
+                    'inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                    modeMeta.badgeClass,
+                  ]}
+                >
+                  {modeMeta.shortLabel}
+                </span>
+                <h2 class="mt-1.5 text-lg font-extrabold text-white group-hover:text-emerald-300">
+                  {game.data.title}
+                </h2>
+                <p class="mt-1 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
+              </div>
             </div>
-          </div>
-
-          <div class="flex flex-wrap gap-1.5 px-5 pb-5 pt-2">
-            <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
-              Free to Play
-            </span>
-            <span class="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300">
-              {game.data.requiresWebGPU
-                ? '3D WebGPU'
-                : game.data.hostingType === 'self-hosted'
-                  ? 'Instant Tab Play'
-                  : 'No Download'}
-            </span>
-          </div>
-        </a>
-      ))}
+          </a>
+        );
+      })}
     </section>
   ) : (
     <section class="rounded-2xl border border-dashed border-slate-800 bg-slate-900/60 p-10 text-center">

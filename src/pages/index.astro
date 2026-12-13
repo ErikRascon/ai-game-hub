@@ -6,6 +6,7 @@ import GameThumbnail from '../components/GameThumbnail.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
 import NewsletterSignup from '../components/NewsletterSignup';
 import { GENRE_META, genreToSlug } from '../lib/genres';
+import { CREATION_MODES, CREATION_MODE_META, getCreationModeMeta } from '../lib/creationModes';
 
 const rawGames = await getCollection('games');
 
@@ -101,107 +102,150 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
   <!-- Compact Player Retention Bar -->
   <MyArcadeDock client:load />
 
-  <!-- Single Clean Filter, Sort & Search Bar -->
-  <section class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-    <div id="genreFilters" class="flex flex-wrap gap-1.5">
-      {genres.map((genre, idx) => (
-        <button
-          type="button"
-          data-genre={genre}
-          class:list={[
-            'genre-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition',
-            idx === 0
-              ? 'bg-emerald-500 text-slate-950'
-              : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-emerald-500/50',
-          ]}
-        >
-          {genre}
-        </button>
-      ))}
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs font-semibold">
-        <button
-          type="button"
-          id="sortScoreBtn"
-          data-sort="score"
-          class="sort-btn rounded-md bg-emerald-500 px-2.5 py-1 text-slate-950 transition"
-        >
-          Top
-        </button>
-        <button
-          type="button"
-          id="sortVotesBtn"
-          data-sort="votes"
-          class="sort-btn rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white"
-        >
-          ▲ Trending
-        </button>
+  <!-- Filter, Creation Mode, Sort & Search Bar -->
+  <section class="mb-6 space-y-3">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div id="genreFilters" class="flex flex-wrap gap-1.5">
+        {genres.map((genre, idx) => (
+          <button
+            type="button"
+            data-genre={genre}
+            class:list={[
+              'genre-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition',
+              idx === 0
+                ? 'bg-emerald-500 text-slate-950'
+                : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-emerald-500/50',
+            ]}
+          >
+            {genre}
+          </button>
+        ))}
       </div>
 
-      <input
-        id="searchInput"
-        type="search"
-        placeholder="Search games..."
-        aria-label="Search games"
-        class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-48"
-      />
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs font-semibold">
+          <button
+            type="button"
+            id="sortScoreBtn"
+            data-sort="score"
+            class="sort-btn rounded-md bg-emerald-500 px-2.5 py-1 text-slate-950 transition"
+          >
+            Top
+          </button>
+          <button
+            type="button"
+            id="sortVotesBtn"
+            data-sort="votes"
+            class="sort-btn rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white"
+          >
+            ▲ Trending
+          </button>
+        </div>
+
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search games..."
+          aria-label="Search games"
+          class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none sm:w-48"
+        />
+      </div>
+    </div>
+
+    <div id="modeFilters" class="flex flex-wrap items-center gap-1.5 text-xs">
+      <span class="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        Made by:
+      </span>
+      <button
+        type="button"
+        data-mode="all"
+        class="mode-btn rounded-full bg-slate-100 px-3 py-1 font-bold text-slate-950 transition"
+      >
+        All
+      </button>
+      {CREATION_MODES.map((mode) => {
+        const meta = CREATION_MODE_META[mode];
+        return (
+          <button
+            type="button"
+            data-mode={mode}
+            title={meta.description}
+            class="mode-btn rounded-full border border-slate-800 bg-slate-900 px-3 py-1 font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white"
+          >
+            {meta.filterLabel}
+          </button>
+        );
+      })}
     </div>
   </section>
 
   <!-- Clean Visual Game Cards -->
   <section id="gamesGrid" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-    {games.map((game) => (
-      <article
-        data-game-id={game.id}
-        data-genre={game.data.genre}
-        data-score={game.data.editorScore}
-        data-featured={game.id === 'neon-dodge' ? '2' : game.data.featured ? '1' : '0'}
-        data-votes="0"
-        data-search={`${game.data.title} ${game.data.tagline} ${game.data.genre}`.toLowerCase()}
-        class="game-card arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 hover:border-emerald-500/60"
-      >
-        <div>
-          <a href={`/games/${game.id}`} class="block">
-            <GameThumbnail
-              id={game.id}
-              title={game.data.title}
-              genre={game.data.genre}
-              hostingType={game.data.hostingType}
-              editorScore={game.data.editorScore}
-              coverImage={game.data.coverImage}
-            />
-          </a>
+    {games.map((game) => {
+      const modeMeta = getCreationModeMeta(game.data.creationMode);
+      return (
+        <article
+          data-game-id={game.id}
+          data-genre={game.data.genre}
+          data-mode={modeMeta.id}
+          data-score={game.data.editorScore}
+          data-featured={game.id === 'neon-dodge' ? '2' : game.data.featured ? '1' : '0'}
+          data-votes="0"
+          data-search={`${game.data.title} ${game.data.tagline} ${game.data.genre} ${modeMeta.fullLabel}`.toLowerCase()}
+          class="game-card arcade-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/95 hover:border-emerald-500/60"
+        >
+          <div>
+            <a href={`/games/${game.id}`} class="block">
+              <GameThumbnail
+                id={game.id}
+                title={game.data.title}
+                genre={game.data.genre}
+                hostingType={game.data.hostingType}
+                editorScore={game.data.editorScore}
+                coverImage={game.data.coverImage}
+              />
+            </a>
 
-          <div class="p-4">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <a
-                href={`/genres/${genreToSlug(game.data.genre)}`}
-                class="font-bold text-emerald-400 hover:underline"
-              >
-                {game.data.genre}
-              </a>
-              <span
-                class="vote-pill text-[11px] font-bold text-slate-400"
-                title="Community Upvotes"
-              >
-                ▲ <span class="vote-count">0</span>
-              </span>
+            <div class="p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <a
+                    href={`/genres/${genreToSlug(game.data.genre)}`}
+                    class="font-bold text-emerald-400 hover:underline"
+                  >
+                    {game.data.genre}
+                  </a>
+                  <span
+                    title={modeMeta.description}
+                    class:list={[
+                      'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                      modeMeta.badgeClass,
+                    ]}
+                  >
+                    {modeMeta.shortLabel}
+                  </span>
+                </div>
+                <span
+                  class="vote-pill text-[11px] font-bold text-slate-400"
+                  title="Community Upvotes"
+                >
+                  ▲ <span class="vote-count">0</span>
+                </span>
+              </div>
+
+              <h2 class="mt-1.5 text-lg font-extrabold text-white">
+                <a href={`/games/${game.id}`} class="transition group-hover:text-emerald-300">
+                  {game.data.title}
+                </a>
+              </h2>
+              <p class="mt-1 line-clamp-1 text-xs text-slate-400">
+                {game.data.tagline}
+              </p>
             </div>
-
-            <h2 class="mt-1 text-lg font-extrabold text-white">
-              <a href={`/games/${game.id}`} class="transition group-hover:text-emerald-300">
-                {game.data.title}
-              </a>
-            </h2>
-            <p class="mt-1 line-clamp-1 text-xs text-slate-400">
-              {game.data.tagline}
-            </p>
           </div>
-        </div>
-      </article>
-    ))}
+        </article>
+      );
+    })}
   </section>
 
   <!-- Compact Genre Hub Links -->
@@ -236,11 +280,13 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
 
     const grid = document.getElementById('gamesGrid');
     const buttons = document.querySelectorAll('.genre-btn');
+    const modeButtons = document.querySelectorAll('.mode-btn');
     const sortButtons = document.querySelectorAll('.sort-btn');
     const cards = Array.from(document.querySelectorAll('.game-card')) as HTMLElement[];
     const searchInput = document.getElementById('searchInput') as HTMLInputElement | null;
 
     let activeGenre = 'All';
+    let activeMode = 'all';
     let activeSort: 'score' | 'votes' = 'score';
 
     function sortCards() {
@@ -262,10 +308,24 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
       const term = (searchInput?.value || '').trim().toLowerCase();
       cards.forEach((el) => {
         const matchesGenre = activeGenre === 'All' || el.dataset.genre === activeGenre;
+        const matchesMode = activeMode === 'all' || el.dataset.mode === activeMode;
         const matchesSearch = !term || (el.dataset.search || '').includes(term);
-        el.style.display = matchesGenre && matchesSearch ? 'flex' : 'none';
+        el.style.display = matchesGenre && matchesMode && matchesSearch ? 'flex' : 'none';
       });
     }
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeMode = (btn as HTMLElement).dataset.mode || 'all';
+        modeButtons.forEach((b) => {
+          b.className =
+            'mode-btn rounded-full border border-slate-800 bg-slate-900 px-3 py-1 font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white';
+        });
+        btn.className =
+          'mode-btn rounded-full bg-slate-100 px-3 py-1 font-bold text-slate-950 transition';
+        filterCards();
+      });
+    });
 
     buttons.forEach((btn) => {
       btn.addEventListener('click', () => {

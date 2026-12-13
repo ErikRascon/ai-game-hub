@@ -56,6 +56,7 @@ engine: (string)
 requiresWebGPU: (boolean)
 editorScore: (number between 7.5 and 9.5)
 releaseDate: ${today}
+creationMode: ("fully-ai" | "ai-assisted" | "indie-human")
 
 Body: Write two concise Markdown sections "## Why It’s Worth Playing" and "## Gameplay Tips" based on: ${notes}`;
 

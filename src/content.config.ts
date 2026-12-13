@@ -27,6 +27,9 @@ const games = defineCollection({
     sponsorLabel: z.string().optional(),
     embedUrl: z.string().optional(),
     coverImage: z.string().optional(),
+    creationMode: z
+      .enum(['fully-ai', 'ai-assisted', 'indie-human'])
+      .default('ai-assisted'),
   }),
 });
 
