@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Generate MDX via Gemini API
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -32,47 +35,7 @@ jobs:
           PLAY_URL: ${{ github.event.inputs.play_url }}
           GENRE: ${{ github.event.inputs.genre }}
           NOTES: ${{ github.event.inputs.notes }}
-        run: |
-          node -e '
-            const fs = require("fs");
-            const key = (process.env.GEMINI_API_KEY || "").trim();
-            if (!key) {
-              console.error("ERROR: GEMINI_API_KEY secret is empty or missing in Settings -> Secrets and variables -> Actions.");
-              process.exit(1);
-            }
-            const slug = process.env.GAME_TITLE.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-            const today = new Date().toISOString().slice(0, 10);
-            const prompt = `Output ONLY valid MDX content (no markdown fences) for Astro content collection.
-Frontmatter fields required:
-title: "${process.env.GAME_TITLE}"
-tagline: (1 sentence under 115 chars)
-genre: "${process.env.GENRE}"
-hostingType: "external"
-playUrl: "${process.env.PLAY_URL}"
-aiStack: (JSON string array of 3 tags)
-engine: (string)
-requiresWebGPU: (boolean)
-editorScore: (number 7.5-9.5)
-releaseDate: ${today}
-Body: two concise sections "## Why It’s Worth Playing" and "## Gameplay Tips" based on: ${process.env.NOTES}`;
-
-            (async () => {
-              const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-              });
-              const data = await res.json();
-              if (!res.ok || !data.candidates || !data.candidates[0]) {
-                console.error("Gemini API error:", res.status, JSON.stringify(data, null, 2));
-                process.exit(1);
-              }
-              const text = data.candidates[0].content.parts[0].text.replace(/^```[a-z]*\n|\n```$/g, "").trim();
-              fs.mkdirSync("src/content/games", { recursive: true });
-              fs.writeFileSync(`src/content/games/${slug}.mdx`, text + "\n");
-              console.log("Wrote src/content/games/" + slug + ".mdx");
-            })();
-          '
+        run: node scripts/draft-game.mjs
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v7
         with:
