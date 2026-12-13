@@ -50,7 +50,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
       >
         <div>
           <div class="text-sm font-semibold text-white">Boosted Launch</div>
-          <div class="text-xs text-emerald-200">24h review + 7-day feature + guide</div>
+          <div class="text-xs text-emerald-200">24h review + 7-day homepage feature</div>
         </div>
         <span class="inline-flex items-center gap-1 rounded bg-emerald-500 px-2.5 py-0.5 text-xs font-bold text-slate-950">
           <span>$29</span>
@@ -183,19 +183,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
             class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
           ></textarea>
         </div>
-
-        <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-3">
-          <input
-            id="withGuide"
-            name="with_guide"
-            type="checkbox"
-            checked
-            class="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-emerald-500"
-          />
-          <span class="text-sm text-slate-300">
-            Include a companion beginner strategy guide for players
-          </span>
-        </label>
 
         <div
           id="formError"
@@ -363,7 +350,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
     const webgpuCheckbox = document.getElementById('requiresWebGPU');
     const aiStackInput = document.getElementById('aiStack');
     const notesInput = document.getElementById('notes');
-    const withGuideCheckbox = document.getElementById('withGuide');
 
     const payloadPreview = document.getElementById('payloadPreview');
     const cliPreview = document.getElementById('cliPreview');
@@ -394,7 +380,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
       const requiresWebGPU = Boolean(webgpuCheckbox?.checked);
       const aiStack = aiStackInput?.value.trim() || '';
       const rawNotes = notesInput?.value.trim() || '';
-      const withGuide = Boolean(withGuideCheckbox?.checked);
 
       const noteSegments = [];
       noteSegments.push(`Creation Mode: ${creationMode}.`);
@@ -415,7 +400,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
         aiStack,
         rawNotes,
         combinedNotes: noteSegments.join(' '),
-        withGuide,
       };
     }
 
@@ -428,8 +412,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
           genre: values.genre,
           notes:
             values.combinedNotes ||
-            'Requires WebGPU: No. Describe AI stack, gameplay loop, and why it is fun.',
-          with_guide: values.withGuide ? 'true' : 'false',
+            'Requires WebGPU: No. Short gameplay pitch and tips.',
         },
       };
     }
@@ -442,7 +425,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
         `  -f play_url=${shellQuote(inputs.play_url)}`,
         `  -f genre=${shellQuote(inputs.genre)}`,
         `  -f notes=${shellQuote(inputs.notes)}`,
-        `  -f with_guide=${shellQuote(inputs.with_guide)}`,
       ].join(' \\\n');
     }
 
@@ -457,8 +439,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
         `Play URL: ${values.playUrl || '(please fill in)'}`,
         `Genre: ${values.genre}`,
         `Requires WebGPU: ${values.requiresWebGPU ? 'Yes' : 'No'}`,
-        `AI Stack: ${values.aiStack || 'N/A'}`,
-        `Generate Companion Guide: ${values.withGuide ? 'Yes' : 'No'}`,
+        `Tech: ${values.aiStack || 'N/A'}`,
         '',
         'Notes:',
         values.rawNotes || '(add gameplay notes)',
@@ -582,7 +563,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
             requiresWebGPU: values.requiresWebGPU,
             aiStack: values.aiStack,
             notes: values.combinedNotes,
-            withGuide: values.withGuide,
+            withGuide: false,
           }),
         });
         const data = await res.json().catch(() => ({}));

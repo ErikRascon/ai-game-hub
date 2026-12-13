@@ -33,15 +33,4 @@ const games = defineCollection({
   }),
 });
 
-const guides = defineCollection({
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/guides' }),
-  schema: z.object({
-    title: z.string(),
-    gameId: z.string(),
-    guideType: z.enum(['Tier List', 'Build Guide', 'Beginner Walkthrough', 'Roundup']),
-    updatedDate: z.coerce.date(),
-    description: z.string(),
-  }),
-});
-
-export const collections = { games, guides };
+export const collections = { games };

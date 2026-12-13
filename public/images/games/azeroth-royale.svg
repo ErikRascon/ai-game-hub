@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="arBg" cx="50%" cy="45%" r="72%">
+      <stop offset="0%" stop-color="#1b2a4a" />
+      <stop offset="52%" stop-color="#0d1426" />
+      <stop offset="100%" stop-color="#050811" />
+    </radialGradient>
+    <radialGradient id="stormRing" cx="50%" cy="50%" r="50%">
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0" />
+      <stop offset="82%" stop-color="#38bdf8" stop-opacity="0.34" />
+      <stop offset="95%" stop-color="#a855f7" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="beaconGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.65" />
+      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bladeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="45%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="skyBeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+    </linearGradient>
+    <filter id="arGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#arBg)" />
+
+  <!-- Arcane Shrinking Storm Wall -->
+  <circle cx="400" cy="240" r="265" fill="url(#stormRing)" />
+  <circle cx="400" cy="240" r="210" stroke="#38bdf8" stroke-opacity="0.48" stroke-width="2.5" stroke-dasharray="12 8" />
+  <circle cx="400" cy="240" r="165" stroke="#a855f7" stroke-opacity="0.3" stroke-width="1.5" />
+
+  <!-- Loot Drop Sky Beams -->
+  <rect x="242" y="95" width="3" height="220" fill="url(#skyBeam)" />
+  <rect x="556" y="120" width="3" height="200" fill="url(#skyBeam)" />
+
+  <!-- Distant Forest & Keep Horizon Silhouette -->
+  <path d="M0 370 L95 318 L155 342 L235 285 L310 330 L368 292 L400 264 L432 292 L495 330 L585 290 L665 340 L735 310 L800 355 L800 450 L0 450 Z" fill="#070b15" />
+  <!-- Central Keep Spires -->
+  <path d="M362 325 L362 248 L376 232 L390 248 L390 264 L410 264 L410 248 L424 232 L438 248 L438 325 Z" fill="#0d1526" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="1.5" />
+
+  <!-- Flying Zeppelin Silhouette + Glider Trails -->
+  <g transform="translate(215 112) rotate(-7)">
+    <ellipse cx="0" cy="0" rx="46" ry="18" fill="#1e293b" stroke="#fbbf24" stroke-opacity="0.65" stroke-width="1.5" />
+    <path d="M-32 0 H32" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="2" />
+    <rect x="-12" y="18" width="24" height="9" rx="3" fill="#0f172a" stroke="#fbbf24" stroke-opacity="0.55" />
+    <path d="M-46 -8 L-58 -15 L-52 0 L-58 15 L-46 8 Z" fill="#334155" />
+  </g>
+  <path d="M256 126 Q320 156 364 218" stroke="#34d399" stroke-opacity="0.48" stroke-width="2" stroke-dasharray="6 6" fill="none" />
+  <path d="M248 130 Q302 182 328 246" stroke="#38bdf8" stroke-opacity="0.42" stroke-width="2" stroke-dasharray="5 6" fill="none" />
+
+  <!-- Central Golden Crown & Crossed Blades Emblem -->
+  <ellipse cx="400" cy="230" rx="145" ry="115" fill="url(#beaconGlow)" />
+  <g transform="translate(400 226)" filter="url(#arGlow)">
+    <!-- Crossed Arcane Blades -->
+    <g transform="rotate(38)">
+      <rect x="-4" y="-66" width="8" height="106" rx="3" fill="url(#bladeGrad)" />
+      <rect x="-18" y="24" width="36" height="6" rx="2" fill="#f59e0b" />
+      <rect x="-3" y="30" width="6" height="22" rx="2" fill="#78350f" />
+    </g>
+    <g transform="rotate(-38)">
+      <rect x="-4" y="-66" width="8" height="106" rx="3" fill="url(#bladeGrad)" />
+      <rect x="-18" y="24" width="36" height="6" rx="2" fill="#f59e0b" />
+      <rect x="-3" y="30" width="6" height="22" rx="2" fill="#78350f" />
+    </g>
+    <!-- Glowing Rune Shield Core -->
+    <path d="M0 -42 L34 -24 L28 24 L0 44 L-28 24 L-34 -24 Z" fill="#0a1224" stroke="#fbbf24" stroke-width="3" />
+    <path d="M0 -24 L17 -14 L14 14 L0 25 L-14 14 L-17 -14 Z" fill="#10b981" fill-opacity="0.22" stroke="#34d399" stroke-width="2" />
+    <circle cx="0" cy="0" r="6" fill="#fde047" />
+  </g>
+
+  <!-- Arcane Embers -->
+  <circle cx="315" cy="186" r="3" fill="#34d399" />
+  <circle cx="492" cy="178" r="3.2" fill="#fbbf24" />
+  <circle cx="524" cy="264" r="2.8" fill="#a855f7" />
+  <circle cx="282" cy="276" r="2.5" fill="#38bdf8" />
+  <circle cx="458" cy="138" r="2.2" fill="#fef3c7" />
+</svg>

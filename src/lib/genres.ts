@@ -21,51 +21,51 @@ export const GENRE_META: readonly GenreMeta[] = [
   {
     name: 'Bullet Heaven',
     slug: 'bullet-heaven',
-    shortTagline: 'Auto-firing horde survivors, screen-filling builds, and fast 10-minute runs.',
+    shortTagline: 'Auto-firing horde survivors and fast 10-minute runs.',
     seoDescription:
-      'Play the best free indie Bullet Heaven survivor browser games with build guides, synergies, and zero downloads.',
+      'Play free indie Bullet Heaven survivor games right in your browser with zero downloads.',
   },
   {
     name: 'Incremental & Idle',
     slug: 'incremental-idle',
-    shortTagline: 'Numbers-go-up automation loops, prestige resets, and satisfying background progression.',
+    shortTagline: 'Numbers-go-up automation, upgrades, and prestige loops.',
     seoDescription:
-      'Curated free Incremental and Idle browser games with optimal progression guides and prestige shortcuts.',
+      'Play curated free Incremental and Idle browser games with instant local saves.',
   },
   {
     name: 'Roguelike Deckbuilder',
     slug: 'roguelike-deckbuilder',
-    shortTagline: 'Tactical card combos, drafting decisions, and high-stakes browser runs.',
+    shortTagline: 'Card combos, quick drafts, and tactical browser runs.',
     seoDescription:
-      'Discover the best free Roguelike Deckbuilder browser games and strategy guides curated on VibeArcade.gg.',
+      'Play free Roguelike Deckbuilder games directly in your browser—no downloads or logins.',
   },
   {
     name: 'Browser MMO & .io',
     slug: 'browser-mmo-io',
-    shortTagline: 'Instant-join multiplayer arenas, co-op raids, and persistent web worlds.',
+    shortTagline: 'Instant-join battle royales, multiplayer arenas, and web worlds.',
     seoDescription:
-      'Jump straight into the top free Browser MMO and .io games playable right in your tab with zero install.',
+      'Jump into free Browser MMO and .io multiplayer games right in your tab with zero install.',
   },
   {
     name: 'Retro & RPG',
     slug: 'retro-rpg',
-    shortTagline: 'Pixel-art dungeon crawlers, turn-based tactics, and nostalgic browser quests.',
+    shortTagline: 'Pixel dungeons, roguelite battlers, and classic web quests.',
     seoDescription:
-      'Explore hand-picked Retro and RPG browser games with beginner walkthroughs and relic guides.',
+      'Play free Retro and RPG browser games instantly with zero downloads.',
   },
   {
     name: 'Strategy & Simulation',
     slug: 'strategy-simulation',
-    shortTagline: 'Fleet commanders, city builders, and cozy hex-grid planners in your browser.',
+    shortTagline: 'Fleet tactics, cozy hex builders, and sandbox sims.',
     seoDescription:
-      'Play the best free Strategy and Simulation browser games with fleet tips and progression guides.',
+      'Play free Strategy and Simulation browser games right in your tab.',
   },
   {
     name: 'Puzzle & Daily',
     slug: 'puzzle-daily',
-    shortTagline: '2-minute coffee-break brain teasers, daily challenges, and tactile physics puzzles.',
+    shortTagline: 'Quick daily brain teasers and physics merge games.',
     seoDescription:
-      'Play the best free Puzzle and Daily browser games—no accounts, instant sessions, and clever mechanics.',
+      'Play free Puzzle and Daily browser games—instant sessions, no accounts needed.',
   },
 ] as const;
 

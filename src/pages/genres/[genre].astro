@@ -10,10 +10,7 @@ import { getGenreCoverImage } from '../../lib/artwork';
 import { getCreationModeMeta } from '../../lib/creationModes';
 
 export async function getStaticPaths() {
-  const [games, guides] = await Promise.all([
-    getCollection('games'),
-    getCollection('guides'),
-  ]);
+  const games = await getCollection('games');
 
   return GENRE_META.map((meta) => {
     const genreGames = games
@@ -25,17 +22,9 @@ export async function getStaticPaths() {
         return b.data.editorScore - a.data.editorScore;
       });
 
-    const genreGameIds = new Set(genreGames.map((g) => g.id));
-    const genreGuides = guides
-      .filter((guide) => genreGameIds.has(guide.data.gameId))
-      .sort(
-        (a, b) =>
-          b.data.updatedDate.getTime() - a.data.updatedDate.getTime()
-      );
-
     return {
       params: { genre: meta.slug },
-      props: { meta, genreGames, genreGuides },
+      props: { meta, genreGames },
     };
   });
 }
@@ -43,10 +32,9 @@ export async function getStaticPaths() {
 interface Props {
   meta: GenreMeta;
   genreGames: Awaited<ReturnType<typeof getCollection<'games'>>>;
-  genreGuides: Awaited<ReturnType<typeof getCollection<'guides'>>>;
 }
 
-const { meta, genreGames, genreGuides } = Astro.props;
+const { meta, genreGames } = Astro.props;
 const otherGenres = GENRE_META.filter((g) => g.slug !== meta.slug);
 const genreCover = getGenreCoverImage(meta.name);
 const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
@@ -109,7 +97,7 @@ const collectionJsonLd = {
     <span class="text-slate-200">{meta.name}</span>
   </nav>
 
-  <section class="relative mb-7 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1422] p-6 sm:p-9">
+  <section class="relative mb-7 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1422] p-6 sm:p-8">
     <img
       src={genreCover}
       alt={meta.name}
@@ -117,14 +105,14 @@ const collectionJsonLd = {
     />
     <div class="absolute inset-0 bg-gradient-to-r from-[#080c14] via-[#080c14]/88 to-[#080c14]/35"></div>
     <div class="relative z-10">
-      <div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/12 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-        {genreGames.length} Curated {genreGames.length === 1 ? 'Game' : 'Games'} &middot; {genreGuides.length} Strategy {genreGuides.length === 1 ? 'Guide' : 'Guides'}
+      <div class="inline-flex items-center rounded-full border border-emerald-400/25 bg-emerald-500/12 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+        {genreGames.length} Free {genreGames.length === 1 ? 'Game' : 'Games'}
       </div>
-      <h1 class="mt-4 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-        Best <span class="text-emerald-400">{meta.name}</span> Browser Games
+      <h1 class="mt-3 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <span class="text-emerald-400">{meta.name}</span> Games
       </h1>
-      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-        {meta.seoDescription}
+      <p class="mt-2 max-w-xl text-sm text-slate-300 sm:text-base">
+        {meta.shortTagline}
       </p>
     </div>
   </section>
@@ -175,60 +163,26 @@ const collectionJsonLd = {
   ) : (
     <section class="rounded-2xl border border-dashed border-white/[0.1] bg-[#0e1422]/60 p-10 text-center">
       <h2 class="font-display text-xl font-bold text-white">
-        Be the first {meta.name} game featured here
+        Be the first {meta.name} game here
       </h2>
       <p class="mt-2 text-sm text-slate-400">
-        Built a playable {meta.name.toLowerCase()} game for the browser? Submit it now to claim the top spot in this genre hub.
+        Built a playable browser game? Submit it in 15 seconds.
       </p>
       <div class="mt-5 flex flex-wrap justify-center gap-3">
         <a
           href="/submit"
           class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
         >
-          <span>Submit Your Game</span>
+          <span>Submit Game</span>
           <Icon name="arrow-right" class="h-4 w-4" />
         </a>
-        <a
-          href="/sponsor"
-          class="rounded-lg border border-white/[0.1] bg-[#080c14] px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/50"
-        >
-          Book a Boosted Launch
-        </a>
-      </div>
-    </section>
-  )}
-
-  {genreGuides.length > 0 && (
-    <section class="mt-10">
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="font-display text-xl font-bold text-white">
-          {meta.name} Strategy Guides
-        </h2>
-        <a href="/guides" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300">
-          <span>All Guides</span>
-          <Icon name="arrow-right" class="h-3.5 w-3.5" />
-        </a>
-      </div>
-      <div class="grid gap-4 md:grid-cols-2">
-        {genreGuides.map((guide) => (
-          <a
-            href={`/guides/${guide.id}`}
-            class="arcade-card studio-card rounded-xl p-5"
-          >
-            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              {guide.data.guideType}
-            </span>
-            <h3 class="mt-1.5 font-display text-lg font-bold text-white">{guide.data.title}</h3>
-            <p class="mt-1.5 text-sm text-slate-400">{guide.data.description}</p>
-          </a>
-        ))}
       </div>
     </section>
   )}
 
   <section class="mt-10 border-t border-white/[0.07] pt-7">
     <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-      Explore Other Genres
+      Other Genres
     </h2>
     <div class="mt-3 flex flex-wrap gap-2">
       {otherGenres.map((genre) => (

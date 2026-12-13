@@ -1,11 +1,11 @@
 ﻿import fs from 'node:fs';
 
 const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
 const title = (process.env.GAME_TITLE || '').trim();
 const playUrl = (process.env.PLAY_URL || '').trim();
 const genre = (process.env.GENRE || 'Bullet Heaven').trim();
 const notes = (process.env.NOTES || '').trim();
-const withGuide = (process.env.WITH_GUIDE || 'true').trim().toLowerCase() !== 'false';
 
 if (!apiKey) {
   console.error('ERROR: GEMINI_API_KEY is missing.');
@@ -24,7 +24,7 @@ const today = new Date().toISOString().slice(0, 10);
 
 async function callGemini(promptText) {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -44,40 +44,24 @@ async function callGemini(promptText) {
     .trim();
 }
 
-const gamePrompt = `Output ONLY valid MDX content (no markdown code fences) for an Astro content collection.
+const gamePrompt = `Output ONLY valid MDX content (no markdown code fences) for an Astro games content collection.
 Frontmatter fields required:
 title: "${title}"
-tagline: (1 sentence under 115 chars)
+tagline: (1 punchy sentence under 115 chars)
 genre: "${genre}"
 hostingType: "external"
 playUrl: "${playUrl}"
 aiStack: (JSON array of 3 string tags)
 engine: (string)
 requiresWebGPU: (boolean)
-editorScore: (number between 7.5 and 9.5)
+editorScore: (number between 7.8 and 9.4)
 releaseDate: ${today}
 creationMode: ("fully-ai" | "ai-assisted" | "indie-human")
 
-Body: Write two concise Markdown sections "## Why It’s Worth Playing" and "## Gameplay Tips" based on: ${notes}`;
+Body (ultra-concise, zero essays):
+Write 1 short sentence describing the gameplay hook, followed by "## Quick Tips" with exactly 3 short one-line bullets based on: ${notes}`;
 
 const gameMdx = await callGemini(gamePrompt);
 fs.mkdirSync('src/content/games', { recursive: true });
 fs.writeFileSync(`src/content/games/${slug}.mdx`, `${gameMdx}\n`, 'utf8');
 console.log(`Wrote src/content/games/${slug}.mdx`);
-
-if (withGuide) {
-  const guidePrompt = `Output ONLY valid MDX content (no markdown code fences) for an Astro guides collection.
-Frontmatter fields required:
-title: "${title}: Best Builds & Beginner Tips"
-gameId: "${slug}"
-guideType: "Build Guide"
-updatedDate: ${today}
-description: (SEO summary under 150 chars)
-
-Body: Write two concise Markdown sections "## Early Priorities" and "## Synergy & Progression Tips" based on: ${notes}`;
-
-  const guideMdx = await callGemini(guidePrompt);
-  fs.mkdirSync('src/content/guides', { recursive: true });
-  fs.writeFileSync(`src/content/guides/${slug}-guide.mdx`, `${guideMdx}\n`, 'utf8');
-  console.log(`Wrote src/content/guides/${slug}-guide.mdx`);
-}
