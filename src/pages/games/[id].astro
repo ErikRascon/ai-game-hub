@@ -7,6 +7,7 @@ import GameUpvoteButton from '../../components/GameUpvoteButton';
 import SaveGameButton from '../../components/SaveGameButton';
 import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
 import EmbedBadge from '../../components/EmbedBadge.astro';
+import GameThumbnail from '../../components/GameThumbnail.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
 import { getGameCoverImage } from '../../lib/artwork';
@@ -27,11 +28,23 @@ export async function getStaticPaths() {
     props: {
       game,
       relatedGuides: guides.filter((guide) => guide.data.gameId === game.id),
+      playNextGames: games
+        .filter((g) => g.id !== game.id)
+        .sort((a, b) => {
+          const sameGenreA = a.data.genre === game.data.genre ? 1 : 0;
+          const sameGenreB = b.data.genre === game.data.genre ? 1 : 0;
+          if (sameGenreA !== sameGenreB) return sameGenreB - sameGenreA;
+          const onSiteA = a.data.hostingType === 'self-hosted' ? 1 : 0;
+          const onSiteB = b.data.hostingType === 'self-hosted' ? 1 : 0;
+          if (onSiteA !== onSiteB) return onSiteB - onSiteA;
+          return b.data.editorScore - a.data.editorScore;
+        })
+        .slice(0, 3),
     },
   }));
 }
 
-const { game, relatedGuides } = Astro.props;
+const { game, relatedGuides, playNextGames } = Astro.props;
 const { Content } = await render(game);
 const genreSlug = genreToSlug(game.data.genre);
 const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
@@ -272,6 +285,43 @@ const gameJsonLd = {
     <div class="prose-guide mt-6 rounded-2xl border border-slate-800/80 bg-slate-900/65 p-6">
       <Content />
     </div>
+
+    <!-- Poki-style Play Next Recommendations -->
+    {playNextGames.length > 0 && (
+      <section class="mt-8">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-lg font-extrabold text-white">Play Next</h2>
+          <a href="/prizes" class="text-xs font-bold text-amber-300 hover:underline">
+            🎁 Spend Vibe Tokens →
+          </a>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-3">
+          {playNextGames.map((nextGame) => (
+            <a
+              href={`/games/${nextGame.id}`}
+              class="arcade-card group overflow-hidden rounded-xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
+            >
+              <GameThumbnail
+                id={nextGame.id}
+                title={nextGame.data.title}
+                genre={nextGame.data.genre}
+                hostingType={nextGame.data.hostingType}
+                editorScore={nextGame.data.editorScore}
+                coverImage={nextGame.data.coverImage}
+              />
+              <div class="p-3">
+                <div class="truncate text-sm font-extrabold text-white group-hover:text-emerald-300">
+                  {nextGame.data.title}
+                </div>
+                <div class="text-[11px] font-semibold text-emerald-400">
+                  {nextGame.data.genre}
+                </div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
 
     <BuildStackAffiliates
       gameTitle={game.data.title}

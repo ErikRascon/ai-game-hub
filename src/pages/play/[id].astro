@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
+import GameThumbnail from '../../components/GameThumbnail.astro';
 import SponsorSlot from '../../components/SponsorSlot.astro';
 import { genreToSlug } from '../../lib/genres';
 import {
@@ -24,11 +25,12 @@ export async function getStaticPaths() {
     props: {
       game,
       relatedGuides: guides.filter((guide) => guide.data.gameId === game.id),
+      otherPlayables: playable.filter((g) => g.id !== game.id).slice(0, 3),
     },
   }));
 }
 
-const { game, relatedGuides } = Astro.props;
+const { game, relatedGuides, otherPlayables } = Astro.props;
 const safeIframeSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
 const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
 ---
@@ -120,6 +122,40 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
   <div class="mt-6">
     <SponsorSlot placement={`play_${game.id}`} />
   </div>
+
+  {otherPlayables.length > 0 && (
+    <section class="mt-8">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-white">More Instant-Play Games</h2>
+        <a href="/prizes" class="text-xs font-bold text-amber-300 hover:underline">
+          🎁 Spin Vibe Prizes →
+        </a>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-3">
+        {otherPlayables.map((nextGame) => (
+          <a
+            href={`/play/${nextGame.id}`}
+            class="arcade-card group overflow-hidden rounded-xl border border-slate-800 bg-slate-900 hover:border-emerald-500/60"
+          >
+            <GameThumbnail
+              id={nextGame.id}
+              title={nextGame.data.title}
+              genre={nextGame.data.genre}
+              hostingType={nextGame.data.hostingType}
+              editorScore={nextGame.data.editorScore}
+              coverImage={nextGame.data.coverImage}
+            />
+            <div class="p-3">
+              <div class="truncate text-sm font-extrabold text-white group-hover:text-emerald-300">
+                {nextGame.data.title}
+              </div>
+              <div class="text-[11px] text-emerald-400 font-semibold">{nextGame.data.genre}</div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
 
   <script>
     const container = document.getElementById('arcadeFrameContainer');

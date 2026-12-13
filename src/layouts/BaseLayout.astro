@@ -1,6 +1,8 @@
 ﻿---
 import '../styles/global.css';
 import { GENRE_META } from '../lib/genres';
+import HeaderVibePill from '../components/HeaderVibePill';
+import VibeRewardListener from '../components/VibeRewardListener';
 
 interface Props {
   title: string;
@@ -61,11 +63,12 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
         <a href="/" class="text-xl font-extrabold tracking-tight text-emerald-400">
           VibeArcade<span class="font-normal text-slate-400">.gg</span>
         </a>
-        <nav aria-label="Primary" class="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-300 sm:gap-6">
+        <nav aria-label="Primary" class="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-300 sm:gap-5">
           <a href="/" class="transition hover:text-emerald-400">Games</a>
           <a href="/play" class="transition hover:text-emerald-400">Arcade</a>
-          <a href="/genres" class="transition hover:text-emerald-400">Genres</a>
+          <a href="/prizes" class="transition hover:text-amber-300">Prizes</a>
           <a href="/guides" class="transition hover:text-emerald-400">Guides</a>
+          <HeaderVibePill client:load />
           <a
             href="/submit"
             class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
@@ -113,9 +116,10 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
             </h2>
             <ul class="mt-2.5 space-y-1.5 text-xs">
               <li><a href="/play" class="text-slate-400 transition hover:text-emerald-400">Instant-Play Arcade</a></li>
+              <li><a href="/prizes" class="text-slate-400 transition hover:text-amber-300">Vibe Prize Machine</a></li>
+              <li><a href="/genres" class="text-slate-400 transition hover:text-emerald-400">Browse Genres</a></li>
               <li><a href="/guides" class="text-slate-400 transition hover:text-emerald-400">Strategy Guides</a></li>
-              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-400">Submit a Game</a></li>
-              <li><a href="/sponsor" class="text-slate-400 transition hover:text-emerald-400">Sponsor</a></li>
+              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-400">Submit</a> &middot; <a href="/sponsor" class="text-slate-400 transition hover:text-emerald-400">Sponsor</a></li>
               <li><a href="/about" class="text-slate-400 transition hover:text-emerald-400">About</a> &middot; <a href="/privacy" class="text-slate-400 transition hover:text-emerald-400">Privacy</a></li>
             </ul>
           </div>
@@ -126,6 +130,8 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
         </div>
       </div>
     </footer>
+
+    <VibeRewardListener client:load />
 
     {cfAnalyticsToken && (
       <script

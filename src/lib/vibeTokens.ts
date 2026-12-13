@@ -1,0 +1,136 @@
+import { rollCapsuleSprite, type ArcadeSprite } from './sprites';
+
+export const CAPSULE_COST = 50;
+export const DUPLICATE_REFUND = 15;
+export const DAILY_BONUS_AMOUNT = 40;
+export const WELCOME_TOKENS = 60;
+
+const WALLET_KEY = 'vibearcade_wallet_v1';
+export const WALLET_EVENT = 'vibearcade:wallet-updated';
+
+export interface VibeWallet {
+  version: 1;
+  tokens: number;
+  lifetimeTokens: number;
+  lastDailyClaim: string | null;
+  unlocked: Record<string, number>;
+  equippedSpriteId: string | null;
+  totalSpins: number;
+}
+
+function defaultWallet(): VibeWallet {
+  return {
+    version: 1,
+    tokens: WELCOME_TOKENS,
+    lifetimeTokens: WELCOME_TOKENS,
+    lastDailyClaim: null,
+    unlocked: {},
+    equippedSpriteId: null,
+    totalSpins: 0,
+  };
+}
+
+export function readWallet(): VibeWallet {
+  if (typeof window === 'undefined') return defaultWallet();
+  try {
+    const raw = window.localStorage.getItem(WALLET_KEY);
+    if (!raw) {
+      const fresh = defaultWallet();
+      window.localStorage.setItem(WALLET_KEY, JSON.stringify(fresh));
+      return fresh;
+    }
+    const parsed = JSON.parse(raw) as Partial<VibeWallet>;
+    return {
+      version: 1,
+      tokens: typeof parsed.tokens === 'number' && parsed.tokens >= 0 ? Math.floor(parsed.tokens) : WELCOME_TOKENS,
+      lifetimeTokens: typeof parsed.lifetimeTokens === 'number' ? Math.floor(parsed.lifetimeTokens) : WELCOME_TOKENS,
+      lastDailyClaim: typeof parsed.lastDailyClaim === 'string' ? parsed.lastDailyClaim : null,
+      unlocked: parsed.unlocked && typeof parsed.unlocked === 'object' ? parsed.unlocked : {},
+      equippedSpriteId: typeof parsed.equippedSpriteId === 'string' ? parsed.equippedSpriteId : null,
+      totalSpins: typeof parsed.totalSpins === 'number' ? Math.floor(parsed.totalSpins) : 0,
+    };
+  } catch {
+    return defaultWallet();
+  }
+}
+
+function saveWallet(wallet: VibeWallet): VibeWallet {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(WALLET_KEY, JSON.stringify(wallet));
+      window.dispatchEvent(new CustomEvent(WALLET_EVENT, { detail: wallet }));
+    } catch {}
+  }
+  return wallet;
+}
+
+export function awardVibeTokens(amount: number): VibeWallet {
+  const safeAmount = Math.max(1, Math.min(50, Math.floor(amount)));
+  const wallet = readWallet();
+  wallet.tokens += safeAmount;
+  wallet.lifetimeTokens += safeAmount;
+  return saveWallet(wallet);
+}
+
+export function canClaimDailyBonus(wallet: VibeWallet): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  return wallet.lastDailyClaim !== today;
+}
+
+export function claimDailyBonus(): { claimed: boolean; wallet: VibeWallet } {
+  const wallet = readWallet();
+  const today = new Date().toISOString().slice(0, 10);
+  if (wallet.lastDailyClaim === today) {
+    return { claimed: false, wallet };
+  }
+  wallet.lastDailyClaim = today;
+  wallet.tokens += DAILY_BONUS_AMOUNT;
+  wallet.lifetimeTokens += DAILY_BONUS_AMOUNT;
+  return { claimed: true, wallet: saveWallet(wallet) };
+}
+
+export function spinCapsule(): {
+  ok: boolean;
+  sprite?: ArcadeSprite;
+  isNew?: boolean;
+  refund?: number;
+  wallet: VibeWallet;
+} {
+  const wallet = readWallet();
+  if (wallet.tokens < CAPSULE_COST) {
+    return { ok: false, wallet };
+  }
+
+  wallet.tokens -= CAPSULE_COST;
+  wallet.totalSpins += 1;
+
+  const sprite = rollCapsuleSprite();
+  const prevCount = wallet.unlocked[sprite.id] || 0;
+  const isNew = prevCount === 0;
+  wallet.unlocked[sprite.id] = prevCount + 1;
+
+  let refund = 0;
+  if (!isNew) {
+    refund = DUPLICATE_REFUND;
+    wallet.tokens += refund;
+  } else if (!wallet.equippedSpriteId) {
+    wallet.equippedSpriteId = sprite.id;
+  }
+
+  return {
+    ok: true,
+    sprite,
+    isNew,
+    refund,
+    wallet: saveWallet(wallet),
+  };
+}
+
+export function equipSprite(spriteId: string): VibeWallet {
+  const wallet = readWallet();
+  if (wallet.unlocked[spriteId]) {
+    wallet.equippedSpriteId = spriteId;
+    return saveWallet(wallet);
+  }
+  return wallet;
+}

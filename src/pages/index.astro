@@ -11,6 +11,8 @@ import { CREATION_MODES, CREATION_MODE_META, getCreationModeMeta } from '../lib/
 const rawGames = await getCollection('games');
 
 const games = rawGames.sort((a, b) => {
+  if (a.id === 'neon-drop-merge') return -1;
+  if (b.id === 'neon-drop-merge') return 1;
   if (a.id === 'neon-dodge') return -1;
   if (b.id === 'neon-dodge') return 1;
   if (a.data.featured !== b.data.featured) {
@@ -19,7 +21,7 @@ const games = rawGames.sort((a, b) => {
   return b.data.editorScore - a.data.editorScore;
 });
 
-const neonDodge = games.find((g) => g.id === 'neon-dodge');
+const heroFeatured = games.find((g) => g.id === 'neon-drop-merge') ?? games[0];
 const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
 const allGamePaths = games.map((g) => `/games/${g.id}`);
 ---
@@ -45,16 +47,16 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
 
         <div class="mt-5 flex flex-wrap items-center gap-2.5">
           <a
-            href="/games/neon-dodge"
+            href="/games/neon-drop-merge"
             class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-emerald-400"
           >
-            Play Neon Dodge ▶
+            Play Neon Drop Merge ▶
           </a>
           <a
-            href="/play/gridpulse-daily"
-            class="inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950"
+            href="/prizes"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950"
           >
-            ⚡ Daily Puzzle
+            🎁 Spin Prizes
           </a>
           <button
             type="button"
@@ -66,27 +68,27 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
         </div>
       </div>
 
-      {neonDodge && (
+      {heroFeatured && (
         <div class="lg:col-span-5">
           <a
-            href="/games/neon-dodge"
+            href={`/games/${heroFeatured.id}`}
             class="arcade-card group block overflow-hidden rounded-2xl border border-emerald-500/45 bg-slate-950/95 shadow-xl"
           >
             <GameThumbnail
-              id={neonDodge.id}
-              title={neonDodge.data.title}
-              genre={neonDodge.data.genre}
-              hostingType={neonDodge.data.hostingType}
-              editorScore={neonDodge.data.editorScore}
-              coverImage={neonDodge.data.coverImage}
+              id={heroFeatured.id}
+              title={heroFeatured.data.title}
+              genre={heroFeatured.data.genre}
+              hostingType={heroFeatured.data.hostingType}
+              editorScore={heroFeatured.data.editorScore}
+              coverImage={heroFeatured.data.coverImage}
             />
             <div class="flex items-center justify-between gap-3 px-4 py-3">
               <div>
                 <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                  Featured Original
+                  {heroFeatured.data.sponsorLabel || 'Featured Original'}
                 </div>
                 <div class="text-sm font-extrabold text-white group-hover:text-emerald-300">
-                  Neon Dodge
+                  {heroFeatured.data.title}
                 </div>
               </div>
               <span class="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-black text-slate-950">

@@ -488,6 +488,16 @@
           bestEl.textContent = String(highScore);
         }
 
+        const earned = Math.min(35, Math.max(5, Math.floor(finalScore / 80) + (isNewBest ? 10 : 0)));
+        if (finalScore >= 50) {
+          try {
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_REWARD', amount: earned, reason: isNewBest ? 'Neon Dodge High Score!' : `Neon Dodge Wave ${game.wave}` },
+              window.location.origin
+            );
+          } catch {}
+        }
+
         overlayTitle.innerHTML = isNewBest ? 'New High <span>Score!</span>' : 'Run <span>Ended</span>';
         overlayDesc.textContent = isNewBest
           ? 'You set a fresh Neon Dodge personal record! Copy your score summary to challenge friends.'

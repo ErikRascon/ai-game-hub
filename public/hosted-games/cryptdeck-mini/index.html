@@ -448,9 +448,21 @@
           wins += 1;
           localStorage.setItem(WINS_KEY, String(wins));
           document.getElementById('winsEl').textContent = String(wins);
+          try {
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_REWARD', amount: 40, reason: 'Lich Sovereign Defeated!' },
+              window.location.origin
+            );
+          } catch {}
           showGameOver(true);
           return;
         }
+        try {
+          window.parent?.postMessage(
+            { type: 'VIBEARCADE_REWARD', amount: 8, reason: `CryptDeck Floor ${run.floor} Cleared` },
+            window.location.origin
+          );
+        } catch {}
 
         // Heal 8 HP & show card draft
         run.heroHp = Math.min(run.heroMaxHp, run.heroHp + 8);

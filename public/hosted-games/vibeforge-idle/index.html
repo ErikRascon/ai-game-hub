@@ -517,6 +517,12 @@
         state.lifetimeRun = 0;
         state.owned = {};
         document.getElementById('toastEl').textContent = `Studio 2.0 launched! +${pending} permanent Vibe Shards.`;
+        try {
+          window.parent?.postMessage(
+            { type: 'VIBEARCADE_REWARD', amount: Math.min(40, 15 + pending * 5), reason: 'VibeForge Launch 2.0!' },
+            window.location.origin
+          );
+        } catch {}
         save();
         renderAll();
       });

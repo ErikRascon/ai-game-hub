@@ -301,7 +301,20 @@
             localStorage.setItem(STREAK_KEY, String(nextStreak));
             localStorage.setItem(SOLVED_DATE_KEY, today);
             updateStreakDisplay();
+            try {
+              window.parent?.postMessage(
+                { type: 'VIBEARCADE_REWARD', amount: 25, reason: 'GridPulse Daily Cleared!' },
+                window.location.origin
+              );
+            } catch {}
           }
+        } else {
+          try {
+            window.parent?.postMessage(
+              { type: 'VIBEARCADE_REWARD', amount: 8, reason: 'GridPulse Circuit Clear' },
+              window.location.origin
+            );
+          } catch {}
         }
       }
 
