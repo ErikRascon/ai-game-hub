@@ -41,4 +41,43 @@ const guides = defineCollection({
   }),
 });
 
-export const collections = { games, guides };
+const episodes = defineCollection({
+  loader: glob({ pattern: '**/*.json', base: './src/content/episodes' }),
+  schema: z.object({
+    title: z.string(),
+    channel: z.enum([
+      'anime-pulse',
+      'arcade-news',
+      'ai-tech-wire',
+      'internet-culture',
+      'science-future',
+    ]),
+    publishedDate: z.coerce.date(),
+    durationSeconds: z.number().min(15).max(300),
+    formatStyle: z.string(),
+    hook: z.string(),
+    summary: z.string(),
+    relatedGameId: z.string().optional(),
+    coverImage: z.string().optional(),
+    sources: z.array(
+      z.object({
+        label: z.string(),
+        url: z.string(),
+      })
+    ),
+    scenes: z
+      .array(
+        z.object({
+          heading: z.string(),
+          caption: z.string(),
+          narration: z.string(),
+          statBadge: z.string().optional(),
+          durationSec: z.number().min(3).max(30),
+          accentColor: z.string().optional(),
+        })
+      )
+      .min(3),
+  }),
+});
+
+export const collections = { games, guides, episodes };

@@ -1,0 +1,57 @@
+{
+  "title": "How Solo Builders Are Shipping Full Games with Agentic AI Workflows",
+  "channel": "ai-tech-wire",
+  "publishedDate": "2026-12-13",
+  "durationSeconds": 41,
+  "formatStyle": "Tech Stack Teardown",
+  "hook": "Autocomplete is old news—solo devs are pairing coding agents with MCP servers to build entire worlds in a weekend.",
+  "summary": "Inside the shift from simple AI chat snippets to full multi-file coding agents, MCP tool integrations, and why human architecture still separates hits from slop.",
+  "relatedGameId": "vibeforge-idle",
+  "coverImage": "/images/genres/incremental-idle.jpg",
+  "sources": [
+    { "label": "Hacker News Front Page", "url": "https://news.ycombinator.com/" },
+    { "label": "Model Context Protocol Spec", "url": "https://modelcontextprotocol.io/" }
+  ],
+  "scenes": [
+    {
+      "heading": "FROM AUTOCOMPLETE TO AGENTS",
+      "caption": "AI coding tools now scaffold state machines, shaders, and live APIs end to end.",
+      "narration": "Two years ago, AI coding meant pasting single functions from a chat window. Today, agentic workflows edit entire repositories, run builds, and verify live deployments automatically.",
+      "statBadge": "5X PROTOTYPE VELOCITY",
+      "durationSec": 8,
+      "accentColor": "#38bdf8"
+    },
+    {
+      "heading": "MCP CONNECTS EVERYTHING",
+      "caption": "Model Context Protocol lets AI agents wire databases, cloud deploys, and game editors live.",
+      "narration": "The game changer is MCP—giving coding agents direct, sanctioned bridges into cloud databases, analytics, and game engines instead of making developers copy config values by hand.",
+      "statBadge": "ZERO-CONFIG INFRA",
+      "durationSec": 9,
+      "accentColor": "#34d399"
+    },
+    {
+      "heading": "WHY HUMAN TASTE WINS",
+      "caption": "AI handles boilerplate fast, but game feel, balance, and visual direction still need a director.",
+      "narration": "Here is the catch every top builder agrees on: raw AI output feels hollow without a human lead architect tuning hitboxes, difficulty curves, and crisp art direction.",
+      "statBadge": "DIRECTOR > PROMPTING",
+      "durationSec": 9,
+      "accentColor": "#fbbf24"
+    },
+    {
+      "heading": "PLAY THE SOLO STUDIO LOOP",
+      "caption": "Try VibeForge Idle to run your own AI browser-game factory right in your tab.",
+      "narration": "Curious what running an automated vibe-coding game studio feels like? Check out VibeForge Idle below and vote on tomorrow's AI Tech Wire breakdown.",
+      "statBadge": "PLAY VIBEFORGE IDLE ▶",
+      "durationSec": 8,
+      "accentColor": "#38bdf8"
+    },
+    {
+      "heading": "PITCH NEXT TECH TEARDOWN",
+      "caption": "Want a benchmark on local models, WebGPU shaders, or Cloudflare Workers? Vote below.",
+      "narration": "Tell us which tool or AI breakthrough you want broken down next on the topic board right underneath this player.",
+      "statBadge": "COMMUNITY DRIVEN ↓",
+      "durationSec": 7,
+      "accentColor": "#34d399"
+    }
+  ]
+}

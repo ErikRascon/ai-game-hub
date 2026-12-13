@@ -1,0 +1,57 @@
+{
+  "title": "Why 2026's Anime Lineup Broke Every Seasonal Chart",
+  "channel": "anime-pulse",
+  "publishedDate": "2026-12-13",
+  "durationSeconds": 42,
+  "formatStyle": "Fast-Cut Top 4 Breakdown",
+  "hook": "Five powerhouse sequels and one hand-drawn fantasy adaptation just hijacked every AniList chart at once.",
+  "summary": "A 42-second rundown of the biggest seasonal anime juggernauts dominating community scores—from Frieren Season 2 and Steel Ball Run to Witch Hat Atelier.",
+  "relatedGameId": "one-more-crypt",
+  "coverImage": "/images/genres/retro-rpg.jpg",
+  "sources": [
+    { "label": "AniList Trending Charts", "url": "https://anilist.co/search/anime/trending" },
+    { "label": "AniChart Seasonal Lineup", "url": "https://anichart.net/" }
+  ],
+  "scenes": [
+    {
+      "heading": "THE 2026 ANIME EXPLOSION",
+      "caption": "Community polls haven't been this stacked in a decade — here's what actually owns the charts.",
+      "narration": "If your watchlist feels impossible right now, you are not imagining it. Seasonal charts just got hit by an unprecedented wave of top-rated sequels and breakout hits.",
+      "statBadge": "CH 01 • TRENDING NOW",
+      "durationSec": 8,
+      "accentColor": "#f472b6"
+    },
+    {
+      "heading": "FRIEREN S2 & STEEL BALL RUN",
+      "caption": "Frieren Season 2 holds the critical crown while JoJo's Steel Ball Run dominates weekly buzz.",
+      "narration": "At the top of the board, Frieren Season 2 is sweeping critic and fan ratings for its quiet emotional pacing, while Steel Ball Run is pulling massive weekly hype across social feeds.",
+      "statBadge": "#1 CRITIC & FAN CHARTS",
+      "durationSec": 9,
+      "accentColor": "#34d399"
+    },
+    {
+      "heading": "SHONEN HEAVYWEIGHTS COLLIDE",
+      "caption": "Jujutsu Kaisen: Culling Game, Re:ZERO S4, and Bleach: The Calamity keep every weekend packed.",
+      "narration": "Action fans barely get a breather. Jujutsu Kaisen's Culling Game arc, Re Zero Season 4, and Bleach Thousand Year Blood War are trading weekly top spots with movie-grade sakuga.",
+      "statBadge": "3 MEGA ARCS AIRING",
+      "durationSec": 9,
+      "accentColor": "#a78bfa"
+    },
+    {
+      "heading": "BREAKOUT GEM: WITCH HAT ATELIER",
+      "caption": "Hand-crafted fantasy world-building and standout art direction stole the spotlight from sequels.",
+      "narration": "The biggest non-sequel surprise is Witch Hat Atelier, winning over fantasy fans with luminous art direction and a rule-based magic system that feels like a tabletop RPG.",
+      "statBadge": "BREAKOUT FANTASY HIT",
+      "durationSec": 9,
+      "accentColor": "#fbbf24"
+    },
+    {
+      "heading": "YOUR PICK FOR TOMORROW",
+      "caption": "Vote below on which anime deep-dive Anime Pulse should air next!",
+      "narration": "Which series owns your week? Drop a vote on the topic board below to steer tomorrow's Anime Pulse drop, or jump into a quick dungeon run on VibeArcade.",
+      "statBadge": "VOTE ON TOPIC BOARD ↓",
+      "durationSec": 7,
+      "accentColor": "#f472b6"
+    }
+  ]
+}

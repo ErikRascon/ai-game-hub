@@ -1,0 +1,57 @@
+{
+  "title": "Why Browser Games Are Quietly Beating App Stores in 2026",
+  "channel": "arcade-news",
+  "publishedDate": "2026-12-13",
+  "durationSeconds": 40,
+  "formatStyle": "Industry Trend Explainer",
+  "hook": "No 40GB download, no 30% app store tax—WebGPU just turned a plain browser URL into a 60fps console.",
+  "summary": "How universal WebGPU support across Chrome, Edge, Safari, and Firefox plus zero-friction links sparked an indie browser game renaissance.",
+  "relatedGameId": "neon-dodge",
+  "coverImage": "/images/hero-arcade.jpg",
+  "sources": [
+    { "label": "WebGPU Implementation Status", "url": "https://webgpu.rocks/" },
+    { "label": "Three.js WebGPU Renderer", "url": "https://threejs.org/" }
+  ],
+  "scenes": [
+    {
+      "heading": "ZERO DOWNLOADS. FULL 60FPS.",
+      "caption": "WebGPU bridges browser tabs directly to Metal, Vulkan, and DirectX 12.",
+      "narration": "For years, browser games meant tiny Flash throwaways. That era is over. Universal WebGPU support now gives browser tabs direct GPU compute shaders and silky 60fps rendering.",
+      "statBadge": "85–90% DEVICE REACH",
+      "durationSec": 8,
+      "accentColor": "#34d399"
+    },
+    {
+      "heading": "THE LINK-FIRST ADVANTAGE",
+      "caption": "Players click a link and play in 2 seconds instead of waiting on Steam installs.",
+      "narration": "With thousands of titles fighting for visibility on traditional storefronts, solo indie devs discovered a cheat code: drop a playable link in Discord or Reddit and watch players jump in instantly.",
+      "statBadge": "2-SECOND LAUNCH TIME",
+      "durationSec": 8,
+      "accentColor": "#38bdf8"
+    },
+    {
+      "heading": "SURVIVORS & DAILY PUZZLES BOOM",
+      "caption": "Games like Azeroth Survivors, One More Crypt, and Lumiwisp thrive on 5-minute tab loops.",
+      "narration": "Genres built around tight five-minute sessions—bullet heavens, turn-based crypt crawlers, and daily mirror puzzles—are seeing huge repeat streaks right inside desktop and mobile tabs.",
+      "statBadge": "19 CURATED PICKS LIVE",
+      "durationSec": 9,
+      "accentColor": "#fbbf24"
+    },
+    {
+      "heading": "HYBRID ENGINE WORKFLOWS",
+      "caption": "Three.js, Babylon.js, Phaser, and Rust WASM power studio-grade web builds.",
+      "narration": "Modern web engines pair WebGPU primary renderers with WebGL 2 fallbacks, letting tiny one-person teams ship everywhere from a single static deploy.",
+      "statBadge": "WEBGPU + WASM STACK",
+      "durationSec": 8,
+      "accentColor": "#a78bfa"
+    },
+    {
+      "heading": "TEST IT RIGHT NOW",
+      "caption": "Launch Neon Dodge or VibeForge Idle right inside VibeArcade with zero redirects.",
+      "narration": "Want to feel instant zero-download play? Hit the Play button below to jump straight into Neon Dodge right inside your browser.",
+      "statBadge": "PLAY NEON DODGE ▶",
+      "durationSec": 7,
+      "accentColor": "#34d399"
+    }
+  ]
+}

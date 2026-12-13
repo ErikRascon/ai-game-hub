@@ -1,0 +1,69 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VibeTVPlayer, { type EpisodeItem } from '../components/VibeTVPlayer';
+import SponsorSlot from '../components/SponsorSlot.astro';
+import NewsletterSignup from '../components/NewsletterSignup';
+import { getTvChannel } from '../lib/tvChannels';
+
+const [rawEpisodes, games] = await Promise.all([
+  getCollection('episodes'),
+  getCollection('games'),
+]);
+
+const gameTitleMap = new Map(games.map((g) => [g.id, g.data.title]));
+
+const episodes: EpisodeItem[] = rawEpisodes
+  .sort(
+    (a, b) =>
+      b.data.publishedDate.getTime() - a.data.publishedDate.getTime()
+  )
+  .map((ep) => {
+    const ch = getTvChannel(ep.data.channel);
+    return {
+      id: ep.id,
+      title: ep.data.title,
+      channel: ep.data.channel,
+      publishedDate: ep.data.publishedDate.toISOString().slice(0, 10),
+      durationSeconds: ep.data.durationSeconds,
+      formatStyle: ep.data.formatStyle,
+      hook: ep.data.hook,
+      summary: ep.data.summary,
+      relatedGameId: ep.data.relatedGameId,
+      relatedGameTitle: ep.data.relatedGameId
+        ? gameTitleMap.get(ep.data.relatedGameId)
+        : undefined,
+      coverImage: ep.data.coverImage || ch.backdropImage,
+      sources: ep.data.sources,
+      scenes: ep.data.scenes,
+    };
+  });
+---
+
+<BaseLayout
+  title="VibeTV — Curated AI Channels (Anime, Gaming, AI & Science)"
+  description="Watch bite-sized, data-driven AI broadcast episodes across Anime Pulse, Arcade News, AI & Tech Wire, Internet Culture, and Science Drops — and vote on tomorrow's topics."
+>
+  <section class="mb-8">
+    <div class="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-rose-300">
+      <span class="h-2 w-2 animate-pulse rounded-full bg-rose-400"></span>
+      VibeTV Interactive Broadcast • 5 Live Channels
+    </div>
+    <h1 class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
+      Tune Into <span class="bg-gradient-to-r from-emerald-400 via-cyan-300 to-pink-400 bg-clip-text text-transparent">VibeTV</span> Channels
+    </h1>
+    <p class="mt-3 max-w-2xl text-base text-slate-400 sm:text-lg">
+      Bite-sized, freshly researched broadcasts synthesized from real AniList charts, Hacker News, gaming feeds, and science updates—complete with voiceover narration, synced captions, and live viewer topic voting.
+    </p>
+  </section>
+
+  <VibeTVPlayer client:load episodes={episodes} />
+
+  <div class="mt-10">
+    <SponsorSlot placement="vibetv_midroll" />
+  </div>
+
+  <div class="mt-10">
+    <NewsletterSignup client:visible source="vibetv" />
+  </div>
+</BaseLayout>
