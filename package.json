@@ -9,26 +9,31 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro",
-    "export:syndication": "node scripts/export-syndication.mjs"
+    "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "^0.5.0",
-    "@astrojs/mdx": "^8.2.0",
     "@astrojs/react": "^7.1.10",
     "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
-    "@supabase/supabase-js": "^2.120.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "astro": "^7.5.1",
+    "howler": "^2.2.4",
     "lucide-react": "^1.91.0",
+    "motion": "^15.0.2",
+    "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.13"
   }
 }

@@ -24,7 +24,7 @@ export interface GearItem {
   perks: GearPerks;
   exclusiveSource?: string;
   bossDrop?: boolean;
-  bossSource?: 'crypt-of-sparks' | 'deadblock-outpost';
+  bossSource?: 'deadblock-outpost';
 }
 
 export type SpriteGearLoadout = Partial<Record<GearSlot, string>>;
@@ -169,7 +169,7 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#fbbf24',
     shopCost: 85,
     perks: { warmth: 10, defense: 26, speedPct: 4, miningPct: 5, carryBonus: 0 },
-    exclusiveSource: 'Crypt of Sparks Floor 1 Clear',
+    exclusiveSource: 'Deadblock Outpost Awards & 3D Vault',
   },
   {
     id: 'holo_crown',
@@ -194,9 +194,9 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#ef4444',
     shopCost: 280,
     perks: { warmth: 38, defense: 34, speedPct: 16, miningPct: 22, carryBonus: 1 },
-    exclusiveSource: 'Crypt Boss Drop · Cinder Warden',
+    exclusiveSource: 'Outpost Apex Boss Drop · Cinder Siege',
     bossDrop: true,
-    bossSource: 'crypt-of-sparks',
+    bossSource: 'deadblock-outpost',
   },
 
   // ================= SHOULDERS (6) =================
@@ -296,9 +296,9 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#e879f9',
     shopCost: 195,
     perks: { warmth: 16, defense: 40, speedPct: 14, miningPct: 18, carryBonus: 0 },
-    exclusiveSource: 'Crypt Boss Drop · Void Sovereign',
+    exclusiveSource: 'Outpost Apex Boss Drop · Void Siege',
     bossDrop: true,
-    bossSource: 'crypt-of-sparks',
+    bossSource: 'deadblock-outpost',
   },
 
   // ================= BACK (7) =================
@@ -386,7 +386,7 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#fb923c',
     shopCost: 145,
     perks: { warmth: 32, defense: 18, speedPct: 12, miningPct: 10, carryBonus: 0 },
-    exclusiveSource: 'Crypt of Sparks Boss Slayer',
+    exclusiveSource: 'Outpost Night 3+ & 3D Vault',
   },
   {
     id: 'outpost_radio_pack',
@@ -424,9 +424,9 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#fbbf24',
     shopCost: 290,
     perks: { warmth: 28, defense: 42, speedPct: 32, miningPct: 20, carryBonus: 1 },
-    exclusiveSource: 'Crypt Boss Drop · Frost Archon',
+    exclusiveSource: 'Outpost Apex Boss Drop · Frost Siege',
     bossDrop: true,
-    bossSource: 'crypt-of-sparks',
+    bossSource: 'deadblock-outpost',
   },
   {
     id: 'commander_bio_pack',
@@ -619,7 +619,7 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#38bdf8',
     shopCost: 245,
     perks: { warmth: 14, defense: 40, speedPct: 20, miningPct: 20, carryBonus: 0 },
-    exclusiveSource: 'Crypt of Sparks Deep Extraction',
+    exclusiveSource: 'Outpost High-Wave & 3D Vault',
   },
   {
     id: 'ray_wrist_blaster',
@@ -662,7 +662,7 @@ export function getGearBySlot(slot: GearSlot): GearItem[] {
   return GEAR_CATALOG.filter((g) => g.slot === slot);
 }
 
-export function getBossGearBySource(source: 'crypt-of-sparks' | 'deadblock-outpost'): GearItem[] {
+export function getBossGearBySource(source: 'deadblock-outpost'): GearItem[] {
   return GEAR_CATALOG.filter((g) => g.bossDrop && g.bossSource === source);
 }
 

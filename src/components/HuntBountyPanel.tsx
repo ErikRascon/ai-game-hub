@@ -95,7 +95,7 @@ export default function HuntBountyPanel({ compact = false, onOpenLootBoxes }: Pr
               <span>Loot Boxes ({unopenedBoxes})</span>
             </button>
           ) : (
-            <a href="/prizes#gear-shop" className="btn-arcade btn-arcade-gold rounded-xl px-3 py-1.5 text-xs">
+            <a href="/vault" className="btn-arcade btn-arcade-gold rounded-xl px-3 py-1.5 text-xs">
               <Gift className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Gear &amp; Boxes ({unopenedBoxes})</span>
             </a>

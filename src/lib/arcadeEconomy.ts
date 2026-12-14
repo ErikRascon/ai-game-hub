@@ -156,38 +156,6 @@ export const AWARDS_CATALOG: readonly AwardDef[] = [
     rewardBox: 'holo_gold',
   },
   {
-    id: 'turf_champion',
-    title: 'Turf Champion',
-    description: 'Score 5+ goals in a single Turf Blitz match.',
-    icon: '⚽',
-    rewardGearId: 'track_pants',
-    rewardBox: 'rare',
-  },
-  {
-    id: 'fever_striker',
-    title: 'Fever Striker',
-    description: 'Trigger Fever Time in Turf Blitz.',
-    icon: '🔥',
-    rewardGearId: 'cyber_joggers',
-    rewardTokens: 30,
-  },
-  {
-    id: 'crt_overlord',
-    title: 'CRT Overlord',
-    description: 'Hit a 5x+ shard combo in CRT Overload.',
-    icon: '📺',
-    rewardGearId: 'neon_visor',
-    rewardBox: 'rare',
-  },
-  {
-    id: 'boss_dodger',
-    title: 'Wave Breaker',
-    description: 'Survive a Mini-Boss wave in CRT Overload.',
-    icon: '⚡',
-    rewardGearId: 'pixel_jetpack',
-    rewardTokens: 40,
-  },
-  {
     id: 'blizzard_survivor',
     title: 'Blizzard Survivor',
     description: 'Weather a Cold Snap / Blizzard in Sprite World.',
@@ -258,35 +226,11 @@ export const AWARDS_CATALOG: readonly AwardDef[] = [
   },
   {
     id: 'arcade_regular',
-    title: 'Arcade Regular',
-    description: 'Complete 3 runs across any embedded Sprite Game.',
+    title: 'Outpost Veteran',
+    description: 'Complete 3 runs in Deadblock Outpost.',
     icon: '🕹️',
     rewardGearId: 'retro_headphones',
     rewardTokens: 30,
-  },
-  {
-    id: 'crypt_delver',
-    title: 'Crypt Delver',
-    description: 'Clear Floor 1 of Crypt of Sparks.',
-    icon: '⚔️',
-    rewardGearId: 'knight_visor',
-    rewardBox: 'rare',
-  },
-  {
-    id: 'spark_slayer',
-    title: 'Boss Slayer',
-    description: 'Defeat 2 Dungeon Floor Bosses in Crypt of Sparks.',
-    icon: '🔥',
-    rewardGearId: 'dungeon_torch_cape',
-    rewardTokens: 45,
-  },
-  {
-    id: 'arcane_master',
-    title: 'Deep Extractor',
-    description: 'Extract from Floor 3+ in Crypt of Sparks.',
-    icon: '🔮',
-    rewardGearId: 'arcane_rune_gauntlet',
-    rewardBox: 'holo_gold',
   },
   {
     id: 'night_3_survivor',
@@ -312,6 +256,14 @@ export const AWARDS_CATALOG: readonly AwardDef[] = [
     rewardGearId: 'scavenger_pants',
     rewardBox: 'rare',
   },
+  {
+    id: 'siege_breaker',
+    title: 'Siege Breaker',
+    description: 'Defeat an Apex Siege Boss in Deadblock Outpost.',
+    icon: '👑',
+    rewardGearId: 'knight_visor',
+    rewardBox: 'holo_gold',
+  },
 ];
 
 export type BountyMetric =
@@ -320,12 +272,6 @@ export type BountyMetric =
   | 'place_campfire'
   | 'repel_threat'
   | 'share_supply'
-  | 'crt_combo'
-  | 'crt_score'
-  | 'turf_goals'
-  | 'turf_fever'
-  | 'crypt_floor'
-  | 'crypt_boss'
   | 'deadblock_night'
   | 'deadblock_rescue'
   | 'deadblock_build';
@@ -405,79 +351,7 @@ export const BOUNTY_POOL: readonly BountyDef[] = [
     rewardTokens: 34,
     rewardBox: 'common',
   },
-  // ARCADE BOUNTIES (2x Tokens + Guaranteed Gear Loot Box!)
-  {
-    id: 'b_crt_combo_5',
-    category: 'arcade',
-    title: 'CRT Combo Surge',
-    description: 'Hit a 5x shard combo in CRT Overload.',
-    metric: 'crt_combo',
-    target: 5,
-    jumpHref: '/play/crt-overload',
-    jumpLabel: 'Play CRT Overload',
-    rewardTokens: 50,
-    rewardBox: 'rare',
-  },
-  {
-    id: 'b_turf_goals_5',
-    category: 'arcade',
-    title: 'Turf Hat-Trick+',
-    description: 'Score 5 total goals in Turf Blitz.',
-    metric: 'turf_goals',
-    target: 5,
-    jumpHref: '/play/turf-blitz',
-    jumpLabel: 'Play Turf Blitz',
-    rewardTokens: 50,
-    rewardBox: 'rare',
-  },
-  {
-    id: 'b_crt_score_600',
-    category: 'arcade',
-    title: 'High-Voltage Run',
-    description: 'Score 600+ points in CRT Overload.',
-    metric: 'crt_score',
-    target: 600,
-    jumpHref: '/play/crt-overload',
-    jumpLabel: 'Play CRT Overload',
-    rewardTokens: 60,
-    rewardBox: 'rare',
-  },
-  {
-    id: 'b_turf_fever_1',
-    category: 'arcade',
-    title: 'Ignite Fever Time',
-    description: 'Activate Fever Time in Turf Blitz.',
-    metric: 'turf_fever',
-    target: 1,
-    jumpHref: '/play/turf-blitz',
-    jumpLabel: 'Play Turf Blitz',
-    rewardTokens: 48,
-    rewardBox: 'common',
-  },
-  {
-    id: 'b_crypt_floor1',
-    category: 'arcade',
-    title: 'Delve the Crypt',
-    description: 'Clear Floor 1 of Crypt of Sparks.',
-    metric: 'crypt_floor',
-    target: 1,
-    jumpHref: '/play/crypt-of-sparks',
-    jumpLabel: 'Play Crypt of Sparks',
-    rewardTokens: 60,
-    rewardBox: 'rare',
-  },
-  {
-    id: 'b_crypt_boss',
-    category: 'arcade',
-    title: 'Topple a Floor Boss',
-    description: 'Defeat a Dungeon Boss in Crypt of Sparks.',
-    metric: 'crypt_boss',
-    target: 1,
-    jumpHref: '/play/crypt-of-sparks',
-    jumpLabel: 'Play Crypt of Sparks',
-    rewardTokens: 70,
-    rewardBox: 'rare',
-  },
+  // FLAGSHIP DEADBLOCK OUTPOST BOUNTIES (2x Tokens + Guaranteed Gear Loot Box!)
   {
     id: 'b_deadblock_night2',
     category: 'arcade',
@@ -485,8 +359,8 @@ export const BOUNTY_POOL: readonly BountyDef[] = [
     description: 'Survive Night 2 in Deadblock Outpost.',
     metric: 'deadblock_night',
     target: 2,
-    jumpHref: '/play/deadblock-outpost',
-    jumpLabel: 'Play Deadblock Outpost',
+    jumpHref: '/play',
+    jumpLabel: 'Play Deadblock',
     rewardTokens: 65,
     rewardBox: 'rare',
   },
@@ -497,10 +371,34 @@ export const BOUNTY_POOL: readonly BountyDef[] = [
     description: 'Rescue 2 stranded sprites in Deadblock Outpost.',
     metric: 'deadblock_rescue',
     target: 2,
-    jumpHref: '/play/deadblock-outpost',
-    jumpLabel: 'Play Deadblock Outpost',
+    jumpHref: '/play',
+    jumpLabel: 'Play Deadblock',
     rewardTokens: 55,
     rewardBox: 'common',
+  },
+  {
+    id: 'b_deadblock_build4',
+    category: 'arcade',
+    title: 'Fortify the Perimeter',
+    description: 'Build 4 barricades, turrets, or beacons in Deadblock Outpost.',
+    metric: 'deadblock_build',
+    target: 4,
+    jumpHref: '/play',
+    jumpLabel: 'Play Deadblock',
+    rewardTokens: 60,
+    rewardBox: 'rare',
+  },
+  {
+    id: 'b_deadblock_night3',
+    category: 'arcade',
+    title: 'Survive the Apex Siege',
+    description: 'Survive Night 3 & face the Siege Boss in Deadblock Outpost.',
+    metric: 'deadblock_night',
+    target: 3,
+    jumpHref: '/play',
+    jumpLabel: 'Play Deadblock',
+    rewardTokens: 90,
+    rewardBox: 'holo_gold',
   },
 ];
 
@@ -619,9 +517,9 @@ function defaultEconomy(): ArcadeEconomyState {
     awards: {},
     activeBounties: [
       { defId: 'b_equip_3', progress: 0, claimed: false },
-      { defId: 'b_crypt_floor1', progress: 0, claimed: false },
       { defId: 'b_deadblock_night2', progress: 0, claimed: false },
-      { defId: 'b_turf_goals_5', progress: 0, claimed: false },
+      { defId: 'b_deadblock_rescue2', progress: 0, claimed: false },
+      { defId: 'b_repel_1', progress: 0, claimed: false },
     ],
     bestScores: {},
     stats: {
@@ -685,10 +583,22 @@ export function readEconomy(): ArcadeEconomyState {
         ...(parsed.lootBoxes && typeof parsed.lootBoxes === 'object' ? parsed.lootBoxes : {}),
       },
       awards: parsed.awards && typeof parsed.awards === 'object' ? { ...parsed.awards } : {},
-      activeBounties:
-        Array.isArray(parsed.activeBounties) && parsed.activeBounties.length > 0
-          ? parsed.activeBounties
-          : def.activeBounties,
+      activeBounties: (() => {
+        if (!Array.isArray(parsed.activeBounties) || parsed.activeBounties.length === 0) {
+          return def.activeBounties;
+        }
+        const validIds = new Set(BOUNTY_POOL.map((b) => b.id));
+        const kept = parsed.activeBounties.filter((b) => validIds.has(b.defId));
+        const seen = new Set(kept.map((b) => b.defId));
+        for (const fallback of def.activeBounties) {
+          if (kept.length >= 4) break;
+          if (!seen.has(fallback.defId)) {
+            kept.push({ ...fallback });
+            seen.add(fallback.defId);
+          }
+        }
+        return kept.length > 0 ? kept : def.activeBounties;
+      })(),
       bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? { ...parsed.bestScores } : {},
       stats: {
         ...def.stats,
@@ -761,7 +671,7 @@ export function checkAllAwards(state: ArcadeEconomyState): AwardDef[] {
   tryUnlock(state.stats.sharesObserved >= 3, 'good_neighbor');
   tryUnlock(state.stats.blizzardsSurvived >= 1, 'blizzard_survivor');
   tryUnlock(state.stats.gamesPlayed >= 3, 'arcade_regular');
-  tryUnlock(state.stats.crtBestCombo >= 5, 'crt_overlord');
+  tryUnlock(state.stats.deadblockBossesDefeated >= 1, 'siege_breaker');
 
   return newlyUnlocked;
 }
@@ -891,11 +801,7 @@ export function recordWorldMilestone(
   return { economy: saveEconomy(state), unlockedAwards, grantedBox, grantedGear };
 }
 
-export type EmbeddedGameId =
-  | 'crt-overload'
-  | 'turf-blitz'
-  | 'crypt-of-sparks'
-  | 'deadblock-outpost';
+export type EmbeddedGameId = 'deadblock-outpost';
 
 export interface GameRunSummary {
   gameId: EmbeddedGameId;
@@ -981,7 +887,7 @@ export interface BossLootResult {
 }
 
 export function grantBossEncounterLoot(
-  gameId: 'crypt-of-sparks' | 'deadblock-outpost',
+  gameId: 'deadblock-outpost',
   bossName: string,
   tierLevel: number,
   luckRank = 0
@@ -990,15 +896,10 @@ export function grantBossEncounterLoot(
   const tokensEarned = 30 + tierLevel * 12;
   const currencyEarned = 28 + tierLevel * 14;
   awardVibeTokens(tokensEarned);
-  if (gameId === 'crypt-of-sparks') {
-    state.dungeonSparks += currencyEarned;
-    state.stats.cryptBossesDefeated += 1;
-  } else {
-    state.outpostScrap += currencyEarned;
-    state.stats.deadblockBossesDefeated += 1;
-    state.supplies.campfire_kit = (state.supplies.campfire_kit || 0) + 1;
-    state.supplies.medkit = (state.supplies.medkit || 0) + 1;
-  }
+  state.outpostScrap += currencyEarned;
+  state.stats.deadblockBossesDefeated += 1;
+  state.supplies.campfire_kit = (state.supplies.campfire_kit || 0) + 1;
+  state.supplies.medkit = (state.supplies.medkit || 0) + 1;
 
   const crateTier: LootBoxTier = tierLevel >= 3 ? 'holo_gold' : 'rare';
   state.lootBoxes[crateTier] = (state.lootBoxes[crateTier] || 0) + 1;
@@ -1069,59 +970,7 @@ export function recordArcadeRun(input: {
   let sparksEarned = 0;
   let scrapEarned = 0;
 
-  if (input.gameId === 'crt-overload') {
-    const combo = input.maxCombo || 0;
-    if (combo > state.stats.crtBestCombo) state.stats.crtBestCombo = combo;
-    bumpBountyMetric(state, 'crt_combo', combo, 'max');
-    bumpBountyMetric(state, 'crt_score', input.score, 'max');
-    if (input.bossWaveCleared) {
-      const a = grantAward(state, 'boss_dodger');
-      if (a) extraAwards.push(a);
-    }
-  } else if (input.gameId === 'turf-blitz') {
-    const goals = input.goals || 0;
-    state.stats.turfTotalGoals += goals;
-    bumpBountyMetric(state, 'turf_goals', goals, 'add');
-    if (goals >= 5) {
-      const a = grantAward(state, 'turf_champion');
-      if (a) extraAwards.push(a);
-    }
-    if (input.feverTriggered) {
-      bumpBountyMetric(state, 'turf_fever', 1, 'add');
-      const a = grantAward(state, 'fever_striker');
-      if (a) extraAwards.push(a);
-    }
-  } else if (input.gameId === 'crypt-of-sparks') {
-    const floors = input.floorsCleared || 0;
-    const bosses = input.bossesDefeated || 0;
-    sparksEarned = Math.max(12, Math.floor(14 + floors * 18 + bosses * 16 + input.score / 55));
-    state.dungeonSparks += sparksEarned;
-    state.stats.cryptBossesDefeated += bosses;
-    if (floors > state.stats.cryptMaxFloor) state.stats.cryptMaxFloor = floors;
-    bumpBountyMetric(state, 'crypt_floor', floors, 'max');
-    bumpBountyMetric(state, 'crypt_boss', bosses, 'add');
-    if (floors >= 1) {
-      const a = grantAward(state, 'crypt_delver');
-      if (a) extraAwards.push(a);
-    }
-    if (state.stats.cryptBossesDefeated >= 2) {
-      const a = grantAward(state, 'spark_slayer');
-      if (a) extraAwards.push(a);
-    }
-    if (floors >= 3 && input.extracted) {
-      const a = grantAward(state, 'arcane_master');
-      if (a) extraAwards.push(a);
-    }
-    if (floors >= 1) {
-      state.supplies.medkit = (state.supplies.medkit || 0) + 1;
-      suppliesEarned.push({ id: 'medkit', qty: 1 });
-    }
-    emitWorldTicker(
-      floors >= 1
-        ? `⚔️ Returned from Crypt of Sparks (Floor ${floors}) with +${tokensEarned}T & dungeon loot!`
-        : `⚔️ Delved into Crypt of Sparks for +${tokensEarned}T!`
-    );
-  } else if (input.gameId === 'deadblock-outpost') {
+  if (input.gameId === 'deadblock-outpost') {
     const nights = input.nightsSurvived || 0;
     const rescued = input.spritesRescued || 0;
     const built = input.structuresBuilt || 0;

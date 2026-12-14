@@ -149,7 +149,7 @@ export default function GameLeaderboard({
           </span>
           <span className="font-medium text-slate-200">{tournamentPrize}</span>
         </div>
-        <a href="/prizes" className="text-[11px] font-semibold text-amber-300/90 hover:underline">
+        <a href="/vault" className="text-[11px] font-semibold text-amber-300/90 hover:underline">
           Equip a Sprite Avatar &rarr;
         </a>
       </div>
@@ -323,7 +323,7 @@ export default function GameLeaderboard({
 
       <p className="mt-3 text-[11px] text-slate-500">
         Play a run above to unlock 1-click score posting. Your equipped{' '}
-        <a href="/prizes" className="text-amber-300/90 hover:underline">
+        <a href="/vault" className="text-amber-300/90 hover:underline">
           Sprite Avatar
         </a>{' '}
         appears right beside your 3-letter tag.

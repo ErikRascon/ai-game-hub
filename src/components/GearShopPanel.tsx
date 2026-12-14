@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Cloud,
   Coins,
   Crown,
   Flame,
@@ -12,7 +13,9 @@ import {
   Shirt,
   ShoppingBag,
   Sparkles,
+  Swords,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -41,9 +44,11 @@ import {
 import {
   FEATURED_HERO_ROSTER,
   RARITY_CONFIG,
+  getSpriteById,
   getSpriteSvgDataUri,
   type ArcadeSprite,
 } from '../lib/sprites';
+import { playSfx } from '../lib/audioEngine';
 import {
   WALLET_EVENT,
   equipSprite,
@@ -54,6 +59,8 @@ import {
 import VaultCrate3D from './VaultCrate3D';
 import GearPreviewCanvas from './GearPreviewCanvas';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
+import CloudSyncPanel from './CloudSyncPanel';
+import HeroPedestalShowcase3D from './three/HeroPedestalShowcase3D';
 
 const BOX_TIERS: readonly LootBoxTier[] = ['common', 'rare', 'holo_gold'];
 const SUPPLY_IDS: readonly SupplyItemId[] = ['campfire_kit', 'snack_ration', 'water_canteen', 'medkit'];
@@ -152,6 +159,7 @@ export default function GearShopPanel() {
   const [notice, setNotice] = useState('');
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [wardrobeSpriteId, setWardrobeSpriteId] = useState<string | null>(null);
+  const [cloudOpen, setCloudOpen] = useState(false);
 
   const featuredGear = useMemo(() => getFeaturedShopGear(), []);
 
@@ -237,6 +245,16 @@ export default function GearShopPanel() {
   }
 
   const totalBoxes = getTotalUnopenedBoxes(economy);
+  const activeHero = useMemo(
+    () =>
+      (wallet?.equippedSpriteId ? getSpriteById(wallet.equippedSpriteId) : null) ??
+      FEATURED_HERO_ROSTER[0],
+    [wallet?.equippedSpriteId]
+  );
+  const activeHeroLoadout = useMemo(
+    () => (economy ? getSpriteLoadout(activeHero.id, economy) : {}),
+    [activeHero.id, economy]
+  );
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0a0720] text-slate-100">
@@ -258,11 +276,36 @@ export default function GearShopPanel() {
 
           <button
             type="button"
-            onClick={() => setTab('vault')}
+            onClick={() => {
+              playSfx('ui_tab');
+              setTab('vault');
+            }}
             className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-emerald-200 transition hover:bg-emerald-500/25"
           >
             <Gift className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{hydrated ? totalBoxes : 0}</span>
+          </button>
+
+          <a
+            href="/play"
+            className="hidden items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-500/25 md:inline-flex"
+          >
+            <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Play Outpost</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('ui_click');
+              setCloudOpen(true);
+            }}
+            aria-label="Cloud Save Sync"
+            title="Cloud Save Sync"
+            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-slate-200 transition hover:border-emerald-300/60 hover:text-white"
+          >
+            <Cloud className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+            <span className="hidden lg:inline">Cloud Save</span>
           </button>
         </div>
 
@@ -279,7 +322,10 @@ export default function GearShopPanel() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => {
+                  playSfx('ui_tab');
+                  setTab(item.id);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                   active
                     ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md'
@@ -477,7 +523,7 @@ export default function GearShopPanel() {
                           </button>
                         ) : item.bossDrop ? (
                           <a
-                            href={item.bossSource === 'crypt-of-sparks' ? '/play/crypt-of-sparks' : '/play/deadblock-outpost'}
+                            href="/play"
                             className="btn-arcade btn-arcade-pink w-full justify-center rounded-xl py-1.5 text-xs"
                           >
                             <Crown className="h-3 w-3" />
@@ -525,9 +571,18 @@ export default function GearShopPanel() {
           </div>
         )}
 
-        {/* TAB 3: CURATED 30-HERO ROSTER GALLERY */}
+        {/* TAB 3: LIVE HD-2D 3D HERO STAGE + CURATED 30-HERO ROSTER GALLERY */}
         {tab === 'heroes' && hydrated && economy && wallet && (
-          <div className="mx-auto max-w-6xl p-3 sm:p-5">
+          <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5">
+            <HeroPedestalShowcase3D
+              sprite={activeHero}
+              loadout={activeHeroLoadout}
+              onDeckOut={() => {
+                setWardrobeSpriteId(activeHero.id);
+                setWardrobeOpen(true);
+              }}
+            />
+
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {FEATURED_HERO_ROSTER.map((hero) => {
                 const isUnlocked = Boolean(wallet.unlocked[hero.id]);
@@ -606,6 +661,28 @@ export default function GearShopPanel() {
           setTab('vault');
         }}
       />
+
+      {/* Optional Cloudflare D1 Cloud Save Sync Modal */}
+      {cloudOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060414]/85 p-3 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cloud Save Sync"
+        >
+          <div className="relative w-full max-w-lg rounded-3xl border border-emerald-400/35 bg-[#0e0b26] p-4 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setCloudOpen(false)}
+              aria-label="Close Cloud Save"
+              className="absolute right-4 top-4 rounded-xl border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <CloudSyncPanel />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

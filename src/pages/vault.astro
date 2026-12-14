@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import GearShopPanel from '../components/GearShopPanel';
+---
+
+<BaseLayout
+  title="3D Loot Vault & Armory"
+  description="Crack open 3D holographic loot crates, inspect HD-2D Hero Sprites in 3D lighting, and equip 5-slot visual gear."
+  gameClientMode={true}
+>
+  <GearShopPanel client:load />
+</BaseLayout>

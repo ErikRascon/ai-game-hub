@@ -3,9 +3,6 @@ import { ClientRouter } from 'astro:transitions';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/plus-jakarta-sans';
 import '../styles/global.css';
-import { GENRE_META } from '../lib/genres';
-import HeaderVibePill from '../components/HeaderVibePill';
-import VibeRewardListener from '../components/VibeRewardListener';
 
 interface Props {
   title: string;
@@ -18,9 +15,9 @@ interface Props {
 
 const {
   title,
-  description = 'Free instant-play browser games, daily puzzles, and arcade originals on VibeArcade.gg.',
+  description = 'HD-2D dark sci-fi living sanctuary, 3D Loot Vault, and Deadblock Outpost survival on VibeArcade.gg.',
   ogType = 'website',
-  ogImage = '/images/hero-arcade.jpg',
+  ogImage = '/og-card.svg',
   jsonLd,
   gameClientMode = false,
 } = Astro.props;
@@ -32,10 +29,9 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
 
 const path = Astro.url.pathname;
 const navItems = [
-  { href: '/', label: 'World', active: path === '/' || path.startsWith('/world'), accent: 'emerald' },
-  { href: '/play', label: 'Arcade', active: path.startsWith('/play') },
-  { href: '/prizes', label: 'Vending', active: path.startsWith('/prizes'), accent: 'amber' },
-  { href: '/games', label: 'Games', active: path.startsWith('/games') || path.startsWith('/genres') },
+  { href: '/', label: 'Sanctuary', active: path === '/', accent: 'emerald' },
+  { href: '/play', label: 'Deadblock', active: path.startsWith('/play'), accent: 'cyan' },
+  { href: '/vault', label: '3D Vault', active: path.startsWith('/vault'), accent: 'amber' },
 ];
 ---
 
@@ -46,8 +42,8 @@ const navItems = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="wcJ93WmuvIGCrNAwfYTKI3oEKuf-daojUSGN5eKNWqw" />
     <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonicalUrl} />
-    <link rel="alternate" type="application/rss+xml" title="VibeArcade.gg RSS Feed" href="/rss.xml" />
     <meta property="og:site_name" content="VibeArcade.gg" />
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={`${title} | VibeArcade`} />
@@ -65,8 +61,8 @@ const navItems = [
     )}
   </head>
   <body class:list={[
-    'text-slate-100 antialiased selection:bg-pink-500/35 selection:text-white',
-    gameClientMode ? 'h-[100dvh] overflow-hidden bg-[#0b0824]' : 'min-h-screen',
+    'text-slate-100 antialiased selection:bg-cyan-400/35 selection:text-white',
+    gameClientMode ? 'h-[100dvh] overflow-hidden bg-[#070615]' : 'min-h-screen bg-[#070615]',
   ]}>
     {gameClientMode ? (
       <main id="main-content" class="h-[100dvh] w-full overflow-hidden">
@@ -74,149 +70,61 @@ const navItems = [
       </main>
     ) : (
       <>
-    <a
-      href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950"
-    >
-      Skip to main content
-    </a>
-
-    <header class="sticky top-0 z-50 border-b border-indigo-300/20 bg-[#141133]/88 shadow-lg shadow-black/35 backdrop-blur-xl">
-      <div class="neon-marquee-bar h-[3px] w-full" aria-hidden="true"></div>
-      <div class="mx-auto max-w-6xl px-4">
-        <div class="flex h-14 items-center justify-between gap-3 md:h-16">
-          <a href="/" class="group inline-flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight text-white">
-            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 shadow-md shadow-cyan-500/35 ring-1 ring-white/40 transition group-hover:scale-105">
-              <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" aria-hidden="true">
-                <polygon points="8 6 19 12 8 18 8 6" fill="currentColor" />
-              </svg>
-            </span>
-            <span class="bg-gradient-to-r from-white via-cyan-100 to-amber-100 bg-clip-text text-transparent">
-              VibeArcade<span class="font-bold text-cyan-300">.gg</span>
-            </span>
-          </a>
-
-          <nav aria-label="Primary" class="hidden items-center gap-1.5 md:flex">
-            {navItems.map((item) => (
-              <a
-                href={item.href}
-                aria-current={item.active ? 'page' : undefined}
-                class:list={[
-                  'rounded-xl px-3.5 py-1.5 text-sm font-bold transition',
-                  item.active
-                    ? item.accent === 'amber'
-                      ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-md shadow-amber-500/30 ring-1 ring-amber-200/70'
-                      : item.accent === 'emerald'
-                        ? 'bg-gradient-to-b from-emerald-300 to-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30 ring-1 ring-emerald-200/70'
-                        : 'bg-gradient-to-b from-cyan-300 to-sky-500 text-slate-950 shadow-md shadow-cyan-500/30 ring-1 ring-cyan-200/70'
-                    : item.accent === 'amber'
-                      ? 'text-amber-100/85 hover:bg-amber-400/15 hover:text-amber-200'
-                      : item.accent === 'emerald'
-                        ? 'text-emerald-100/85 hover:bg-emerald-400/15 hover:text-emerald-200'
-                        : 'text-indigo-100/85 hover:bg-white/10 hover:text-white',
-                ]}
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div class="flex items-center gap-2">
-            <HeaderVibePill client:load />
-            <a
-              href="/submit"
-              class="btn-arcade btn-arcade-indigo rounded-xl px-3.5 py-1.5 text-xs sm:text-sm"
-            >
-              Submit
-            </a>
-          </div>
-        </div>
-
-        <nav
-          aria-label="Mobile navigation"
-          class="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-indigo-300/15 py-2 md:hidden"
+        <a
+          href="#main-content"
+          class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950"
         >
-          {navItems.map((item) => (
-            <a
-              href={item.href}
-              aria-current={item.active ? 'page' : undefined}
-              class:list={[
-                'shrink-0 rounded-lg px-3 py-1 text-xs font-bold transition',
-                item.active
-                  ? item.accent === 'amber'
-                    ? 'bg-amber-400 text-slate-950'
-                    : item.accent === 'emerald'
-                      ? 'bg-emerald-400 text-slate-950'
-                      : 'bg-cyan-400 text-slate-950'
-                  : 'text-indigo-200/80 hover:bg-white/10 hover:text-white',
-              ]}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-      </div>
-    </header>
+          Skip to main content
+        </a>
 
-    <main id="main-content" class="mx-auto max-w-6xl px-4 py-5 sm:py-7">
-      <slot />
-    </main>
-
-    <footer class="border-t border-indigo-300/20 bg-[#0d0b22]/90 py-9 text-sm text-indigo-200/75">
-      <div class="mx-auto max-w-6xl px-4">
-        <div class="grid gap-8 sm:grid-cols-3">
-          <div>
-            <a href="/" class="inline-flex items-center gap-2 font-display text-base font-extrabold tracking-tight text-white">
-              <span class="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 ring-1 ring-emerald-400/30">
-                <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5 text-emerald-400" aria-hidden="true">
+        <header class="sticky top-0 z-50 border-b border-white/10 bg-[#0c0a21]/90 backdrop-blur-xl">
+          <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
+            <a href="/" class="group inline-flex items-center gap-2 font-display text-base font-extrabold tracking-tight text-white">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 shadow-md shadow-cyan-500/30">
+                <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" aria-hidden="true">
                   <polygon points="8 6 19 12 8 18 8 6" fill="currentColor" />
                 </svg>
               </span>
-              <span>VibeArcade<span class="font-medium text-slate-500">.gg</span></span>
+              <span>VibeArcade<span class="text-cyan-300">.gg</span></span>
             </a>
-            <p class="mt-2.5 max-w-xs text-xs text-slate-500">
-              Free browser games. Zero downloads, instant play.
-            </p>
-          </div>
 
-          <div>
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Genres
-            </h2>
-            <ul class="mt-3 grid grid-cols-2 gap-1.5 text-xs">
-              {GENRE_META.map((genre) => (
-                <li>
-                  <a href={`/genres/${genre.slug}`} class="text-slate-400 transition hover:text-emerald-300">
-                    {genre.name}
-                  </a>
-                </li>
+            <nav aria-label="Primary" class="flex items-center gap-1">
+              {navItems.map((item) => (
+                <a
+                  href={item.href}
+                  aria-current={item.active ? 'page' : undefined}
+                  class:list={[
+                    'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                    item.active
+                      ? item.accent === 'amber'
+                        ? 'bg-amber-400 text-slate-950'
+                        : item.accent === 'emerald'
+                          ? 'bg-emerald-400 text-slate-950'
+                          : 'bg-cyan-400 text-slate-950'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white',
+                  ]}
+                >
+                  {item.label}
+                </a>
               ))}
-            </ul>
+            </nav>
           </div>
+        </header>
 
-          <div>
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Explore
-            </h2>
-            <ul class="mt-3 space-y-1.5 text-xs">
-              <li><a href="/games" class="text-slate-400 transition hover:text-emerald-300">All Browser Games</a></li>
-              <li><a href="/play" class="text-slate-400 transition hover:text-emerald-300">VibeArcade Originals</a></li>
-              <li><a href="/prizes" class="text-slate-400 transition hover:text-amber-200">Vibe Vending &amp; 3,600 Sprites</a> &middot; <a href="/world" class="text-slate-400 transition hover:text-emerald-300">Sprite World</a></li>
-              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-300">Submit a Game</a> &middot; <a href="/genres" class="text-slate-400 transition hover:text-emerald-300">Genres</a></li>
-              <li><a href="/about" class="text-slate-400 transition hover:text-emerald-300">About</a> &middot; <a href="/privacy" class="text-slate-400 transition hover:text-emerald-300">Privacy</a></li>
-            </ul>
+        <main id="main-content" class="mx-auto max-w-5xl px-4 py-8">
+          <slot />
+        </main>
+
+        <footer class="border-t border-white/10 py-6 text-center text-xs text-slate-500">
+          <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-4 px-4">
+            <a href="/" class="hover:text-cyan-300">Sanctuary</a>
+            <a href="/play" class="hover:text-cyan-300">Deadblock Outpost</a>
+            <a href="/vault" class="hover:text-amber-300">3D Vault</a>
+            <a href="/privacy" class="hover:text-slate-300">Privacy</a>
           </div>
-        </div>
-
-        <div class="mt-7 border-t border-white/[0.06] pt-5 text-center text-xs text-slate-600">
-          VibeArcade.gg &middot; Free Browser Games
-        </div>
-      </div>
-    </footer>
+        </footer>
       </>
     )}
-
-    <VibeRewardListener client:load />
 
     {cfAnalyticsToken && (
       <script

@@ -569,7 +569,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     const res = consumeSupply('campfire_kit');
     setEconomy(res.economy);
     if (!res.ok) {
-      setLiveTicker('🔥 Out of Campfire Kits — grab more in the 3D Vault or /prizes Armory!');
+      setLiveTicker('🔥 Out of Campfire Kits — grab more in the 3D Vault (/vault)!');
       return;
     }
     const viewW = canvasRef.current?.clientWidth || 1040;
@@ -1120,121 +1120,50 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       ctx!.fill();
       ctx!.globalAlpha = 1;
 
-      if (p.id === 'crypt-of-sparks') {
-        if (isShip) {
-          // Warp Gate: Spinning Violet Wormhole Ring!
-          ctx!.strokeStyle = isHov ? '#fef08a' : '#c084fc';
-          ctx!.lineWidth = 6;
-          ctx!.beginPath();
-          ctx!.arc(x, y - 36, 34, 0, Math.PI * 2);
-          ctx!.stroke();
-          const wg = ctx!.createRadialGradient(x, y - 36, 4, x, y - 36, 30);
-          wg.addColorStop(0, '#fef08a');
-          wg.addColorStop(0.5, '#a855f7');
-          wg.addColorStop(1, '#1e1b4b');
-          ctx!.fillStyle = wg;
-          ctx!.beginPath();
-          ctx!.arc(x, y - 36, 28, 0, Math.PI * 2);
-          ctx!.fill();
-        } else {
-          ctx!.fillStyle = '#334155';
-          ctx!.strokeStyle = isHov ? '#fef08a' : '#94a3b8';
-          ctx!.lineWidth = isHov ? 3 : 2;
-          ctx!.beginPath();
-          ctx!.roundRect(x - 36, y - 66, 72, 72, [34, 34, 4, 4]);
-          ctx!.fill();
-          ctx!.stroke();
-          const vg = ctx!.createRadialGradient(x, y - 26, 4, x, y - 26, 26);
-          vg.addColorStop(0, '#fef08a');
-          vg.addColorStop(0.45, '#a855f7');
-          vg.addColorStop(1, '#1e1b4b');
-          ctx!.fillStyle = vg;
-          ctx!.beginPath();
-          ctx!.roundRect(x - 22, y - 52, 44, 56, [22, 22, 2, 2]);
-          ctx!.fill();
-          for (const side of [-1, 1]) {
-            ctx!.fillStyle = '#fb923c';
-            ctx!.beginPath();
-            ctx!.arc(x + side * 32, y - 38, 4.5 + Math.sin(t * 14 + side) * 1.2, 0, Math.PI * 2);
-            ctx!.fill();
-          }
-        }
-      } else if (p.id === 'deadblock-outpost') {
-        if (isShip) {
-          // Drop Pod Airlock Bay
-          ctx!.fillStyle = '#1e293b';
-          ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
-          ctx!.lineWidth = 3;
-          ctx!.beginPath();
-          ctx!.roundRect(x - 34, y - 70, 68, 74, 10);
-          ctx!.fill();
-          ctx!.stroke();
-          ctx!.fillStyle = '#0f172a';
-          ctx!.beginPath();
-          ctx!.roundRect(x - 20, y - 52, 40, 48, 8);
-          ctx!.fill();
-          ctx!.fillStyle = Math.sin(t * 8) > 0 ? '#f59e0b' : '#ef4444';
-          ctx!.beginPath();
-          ctx!.arc(x, y - 62, 5.5, 0, Math.PI * 2);
-          ctx!.fill();
-        } else {
-          ctx!.strokeStyle = '#78350f';
-          ctx!.lineWidth = 4.5;
-          ctx!.beginPath();
-          ctx!.moveTo(x - 20, y + 4); ctx!.lineTo(x - 14, y - 54);
-          ctx!.moveTo(x + 20, y + 4); ctx!.lineTo(x + 14, y - 54);
-          ctx!.moveTo(x - 18, y - 16); ctx!.lineTo(x + 18, y - 38);
-          ctx!.moveTo(x + 18, y - 16); ctx!.lineTo(x - 18, y - 38);
-          ctx!.stroke();
-          ctx!.fillStyle = '#1e293b';
-          ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
-          ctx!.lineWidth = isHov ? 3 : 2;
-          ctx!.beginPath();
-          ctx!.roundRect(x - 28, y - 78, 56, 28, 5);
-          ctx!.fill();
-          ctx!.stroke();
-          ctx!.fillStyle = '#f59e0b';
-          ctx!.fillRect(x - 24, y - 58, 48, 5);
-          const sweep = Math.sin(t * 1.8) * 44;
-          ctx!.fillStyle = 'rgba(251, 191, 36, 0.24)';
-          ctx!.beginPath();
-          ctx!.moveTo(x, y - 66);
-          ctx!.lineTo(x + sweep - 26, y + 12);
-          ctx!.lineTo(x + sweep + 26, y + 12);
-          ctx!.closePath();
-          ctx!.fill();
-        }
-      } else if (p.id === 'crt-overload') {
-        ctx!.fillStyle = isShip ? '#0f172a' : '#141038';
-        ctx!.strokeStyle = isHov ? '#fef08a' : '#22d3ee';
-        ctx!.lineWidth = isHov ? 3 : 2.2;
+      if (isShip) {
+        // Drop Pod Airlock Bay (Deadblock Outpost Flagship Portal)
+        ctx!.fillStyle = '#1e293b';
+        ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
+        ctx!.lineWidth = 3;
         ctx!.beginPath();
-        ctx!.roundRect(x - 26, y - 68, 52, 74, 8);
+        ctx!.roundRect(x - 34, y - 70, 68, 74, 10);
         ctx!.fill();
-        ctx!.stroke();
-        ctx!.fillStyle = isShip ? '#38bdf8' : '#ec4899';
-        ctx!.fillRect(x - 20, y - 62, 40, 9);
-        ctx!.fillStyle = `hsl(${(t * 90) % 360}, 90%, 62%)`;
-        ctx!.fillRect(x - 19, y - 48, 38, 25);
-        ctx!.fillStyle = '#38bdf8';
-        ctx!.fillRect(x - 14, y - 16, 28, 6);
-      } else {
-        ctx!.strokeStyle = isHov ? '#fef08a' : '#34d399';
-        ctx!.lineWidth = isHov ? 5 : 4;
-        ctx!.beginPath();
-        ctx!.arc(x, y - 14, 44, Math.PI, 0);
         ctx!.stroke();
         ctx!.fillStyle = '#0f172a';
-        ctx!.strokeStyle = '#34d399';
-        ctx!.lineWidth = 2;
         ctx!.beginPath();
-        ctx!.roundRect(x - 46, y - 70, 92, 20, 8);
+        ctx!.roundRect(x - 20, y - 52, 40, 48, 8);
+        ctx!.fill();
+        ctx!.fillStyle = Math.sin(t * 8) > 0 ? '#f59e0b' : '#ef4444';
+        ctx!.beginPath();
+        ctx!.arc(x, y - 62, 5.5, 0, Math.PI * 2);
+        ctx!.fill();
+      } else {
+        // Quarantine Watchtower (Deadblock Outpost Flagship Portal)
+        ctx!.strokeStyle = '#78350f';
+        ctx!.lineWidth = 4.5;
+        ctx!.beginPath();
+        ctx!.moveTo(x - 20, y + 4); ctx!.lineTo(x - 14, y - 54);
+        ctx!.moveTo(x + 20, y + 4); ctx!.lineTo(x + 14, y - 54);
+        ctx!.moveTo(x - 18, y - 16); ctx!.lineTo(x + 18, y - 38);
+        ctx!.moveTo(x + 18, y - 16); ctx!.lineTo(x - 18, y - 38);
+        ctx!.stroke();
+        ctx!.fillStyle = '#1e293b';
+        ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
+        ctx!.lineWidth = isHov ? 3 : 2;
+        ctx!.beginPath();
+        ctx!.roundRect(x - 28, y - 78, 56, 28, 5);
         ctx!.fill();
         ctx!.stroke();
-        ctx!.fillStyle = '#fef08a';
-        ctx!.font = '900 10px "Plus Jakarta Sans", sans-serif';
-        ctx!.textAlign = 'center';
-        ctx!.fillText(isShip ? '⚡ HOLODECK' : '⚽ STADIUM', x, y - 57);
+        ctx!.fillStyle = '#f59e0b';
+        ctx!.fillRect(x - 24, y - 58, 48, 5);
+        const sweep = Math.sin(t * 1.8) * 44;
+        ctx!.fillStyle = 'rgba(251, 191, 36, 0.24)';
+        ctx!.beginPath();
+        ctx!.moveTo(x, y - 66);
+        ctx!.lineTo(x + sweep - 26, y + 12);
+        ctx!.lineTo(x + sweep + 26, y + 12);
+        ctx!.closePath();
+        ctx!.fill();
       }
 
       // Crisp Floating Nameplate Pill!
@@ -1999,10 +1928,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                 VibeArcade.gg
               </div>
               {[
-                { href: '/prizes', label: '3D Vault & Armory', accent: 'text-amber-200' },
-                { href: '/play', label: 'Arcade & All 23 Games', accent: 'text-emerald-200' },
-                { href: '/games', label: 'Full Catalog & Genres', accent: 'text-cyan-200' },
-                { href: '/submit', label: 'Submit a Game', accent: 'text-indigo-100' },
+                { href: '/vault', label: '3D Vault & Armory', accent: 'text-amber-200' },
+                { href: '/play', label: 'Play Deadblock Outpost', accent: 'text-emerald-200' },
+                { href: '/privacy', label: 'Privacy & Saves', accent: 'text-slate-300' },
               ].map((link) => (
                 <a
                   key={link.href}
@@ -2263,17 +2191,17 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           <button
             type="button"
             onClick={() => { setExpeditionsOpen((v) => !v); setToysOpen(false); }}
-            aria-label="Play Games"
-            title="Play Games"
+            aria-label="Play Deadblock Outpost"
+            title="Play Deadblock Outpost"
             className="btn-arcade btn-arcade-gold shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3"
           >
             <Swords className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">Play Games</span>
+            <span className="hidden sm:inline">Play Outpost</span>
           </button>
           {expeditionsOpen && (
             <div className="absolute bottom-12 left-0 z-30 w-64 rounded-2xl border border-white/20 bg-[#120e32]/96 p-2 shadow-2xl backdrop-blur-xl">
               <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                World Portals · Launch in Theater
+                Flagship Survival Mode
               </div>
               {getWorldPortals(biome).map((p) => (
                 <button
@@ -2282,12 +2210,12 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                   onClick={() => { setExpeditionsOpen(false); setTheaterGame(p.id); }}
                   className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
                 >
-                  <span>{p.minimapIcon} {p.name}</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] font-extrabold text-cyan-200">{p.badge}</span>
+                  <span>{p.minimapIcon} Quick Theater</span>
+                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">{p.badge}</span>
                 </button>
               ))}
               <a href="/play" className="mt-1 block rounded-xl border-t border-white/10 px-2.5 py-2 text-center text-[11px] font-extrabold text-emerald-300 hover:bg-white/10">
-                All 23 Arcade Games &rarr;
+                Full Client &amp; Leaderboard &rarr;
               </a>
             </div>
           )}
@@ -2405,7 +2333,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       {/* WARDROBE, LOOT BOX & GAME THEATER OVERLAYS */}
       <SpriteWardrobeModal open={wardrobeOpen} onClose={() => setWardrobeOpen(false)} initialSpriteId={wardrobeSpriteId} onOpenLootBoxes={() => setLootBoxOpen(true)} />
       <LootBoxModal open={lootBoxOpen} onClose={() => setLootBoxOpen(false)} />
-      <GameTheaterModal gameId={theaterGame} onClose={() => setTheaterGame(null)} onSwitchGame={(id) => setTheaterGame(id)} />
+      <GameTheaterModal gameId={theaterGame} onClose={() => setTheaterGame(null)} />
     </div>
   );
 }

@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PlayFlagshipShell from '../components/PlayFlagshipShell';
+---
+
+<BaseLayout
+  title="Deadblock Outpost · Dark Sci-Fi Survival"
+  description="Scavenge scrap by day, rescue stranded Hero Sprites into your live squad, build auto-turrets, and survive Apex Siege Bosses."
+  gameClientMode={true}
+>
+  <PlayFlagshipShell client:load />
+</BaseLayout>

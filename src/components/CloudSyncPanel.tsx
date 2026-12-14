@@ -5,11 +5,7 @@ import { readWallet, saveWallet, WALLET_EVENT } from '../lib/vibeTokens';
 const SYNC_CODE_KEY = 'vibearcade_cloud_sync_code_v1';
 const STREAK_KEY = 'vibearcade_gridpulse_streak_v1';
 
-interface Props {
-  vibeClubUrl?: string;
-}
-
-export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
+export default function CloudSyncPanel() {
   const [syncCode, setSyncCode] = useState('');
   const [restoreInput, setRestoreInput] = useState('');
   const [isSupporter, setIsSupporter] = useState(false);
@@ -115,7 +111,7 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
   }
 
   return (
-    <section className="mt-6">
+    <section>
       {/* Free Cross-Device Cloud Save */}
       <div className="studio-card rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

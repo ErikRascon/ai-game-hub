@@ -74,7 +74,7 @@ export default function LootBoxModal({ open, onClose, initialTier }: Props) {
 
           <div className="flex items-center gap-2">
             <a
-              href="/prizes"
+              href="/vault"
               className="inline-flex items-center gap-1 rounded-xl border border-cyan-300/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-extrabold text-cyan-200 transition hover:bg-cyan-500/25"
             >
               <span>Armory</span>

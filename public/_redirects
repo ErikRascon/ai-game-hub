@@ -1,0 +1,11 @@
+/prizes /vault 301
+/prizes/* /vault 301
+/world / 301
+/world/* / 301
+/games / 301
+/games/* / 301
+/genres / 301
+/genres/* / 301
+/submit / 301
+/about /privacy 301
+/play/* /play 301

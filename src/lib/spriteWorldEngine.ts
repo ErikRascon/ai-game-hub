@@ -14,11 +14,7 @@ export type FaceMood = 'normal' | 'happy' | 'sleepy' | 'surprised';
 export type WeatherKind = 'clear' | 'rain' | 'blizzard' | 'heatwave';
 export type ZoneId = 'woods' | 'mine' | 'town' | 'camp' | 'turf';
 export type TimeOfDayPhase = 'day' | 'sunset' | 'night' | 'dawn';
-export type WorldPortalId =
-  | 'crypt-of-sparks'
-  | 'deadblock-outpost'
-  | 'crt-overload'
-  | 'turf-blitz';
+export type WorldPortalId = 'deadblock-outpost';
 
 export interface WorldPortalDef {
   id: WorldPortalId;
@@ -35,22 +31,10 @@ export interface WorldPortalDef {
 
 export const WORLD_PORTALS: readonly WorldPortalDef[] = [
   {
-    id: 'crypt-of-sparks',
-    name: 'Crypt Gate',
-    subtitle: 'Crypt of Sparks · RPG',
-    badge: 'DUNGEON RPG',
-    x: 565,
-    ny: 0.65,
-    zone: 'mine',
-    accent: '#fbbf24',
-    glow: 'rgba(168, 85, 247, 0.55)',
-    minimapIcon: '⚔️',
-  },
-  {
     id: 'deadblock-outpost',
     name: 'Quarantine Tower',
     subtitle: 'Deadblock Outpost · Survival',
-    badge: 'ZOMBIE SURVIVAL',
+    badge: 'FLAGSHIP',
     x: 1035,
     ny: 0.64,
     zone: 'town',
@@ -58,45 +42,9 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     glow: 'rgba(245, 158, 11, 0.52)',
     minimapIcon: '🗼',
   },
-  {
-    id: 'crt-overload',
-    name: 'Neon Arcade',
-    subtitle: 'CRT Overload · Dodger',
-    badge: 'ARCADE',
-    x: 1525,
-    ny: 0.66,
-    zone: 'town',
-    accent: '#22d3ee',
-    glow: 'rgba(34, 211, 238, 0.55)',
-    minimapIcon: '📺',
-  },
-  {
-    id: 'turf-blitz',
-    name: 'Turf Stadium',
-    subtitle: 'Turf Blitz · Street Soccer',
-    badge: 'SPORTS',
-    x: 2458,
-    ny: 0.65,
-    zone: 'turf',
-    accent: '#34d399',
-    glow: 'rgba(52, 211, 153, 0.52)',
-    minimapIcon: '⚽',
-  },
 ];
 
 export const STARSHIP_PORTALS: readonly WorldPortalDef[] = [
-  {
-    id: 'crypt-of-sparks',
-    name: 'Warp Gate',
-    subtitle: 'Crypt of Sparks · RPG',
-    badge: 'WARP RPG',
-    x: 565,
-    ny: 0.65,
-    zone: 'mine',
-    accent: '#c084fc',
-    glow: 'rgba(168, 85, 247, 0.58)',
-    minimapIcon: '🌀',
-  },
   {
     id: 'deadblock-outpost',
     name: 'Drop Pod Airlock',
@@ -108,30 +56,6 @@ export const STARSHIP_PORTALS: readonly WorldPortalDef[] = [
     accent: '#f59e0b',
     glow: 'rgba(245, 158, 11, 0.55)',
     minimapIcon: '🚀',
-  },
-  {
-    id: 'crt-overload',
-    name: 'Bridge Terminal',
-    subtitle: 'CRT Overload · Dodger',
-    badge: 'ARCADE',
-    x: 1525,
-    ny: 0.66,
-    zone: 'town',
-    accent: '#22d3ee',
-    glow: 'rgba(34, 211, 238, 0.58)',
-    minimapIcon: '🖥️',
-  },
-  {
-    id: 'turf-blitz',
-    name: 'Holodeck Arch',
-    subtitle: 'Turf Blitz · Street Soccer',
-    badge: 'HOLODECK',
-    x: 2458,
-    ny: 0.65,
-    zone: 'turf',
-    accent: '#34d399',
-    glow: 'rgba(52, 211, 153, 0.55)',
-    minimapIcon: '⚡',
   },
 ];
 
