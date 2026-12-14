@@ -11,17 +11,24 @@ import {
   Crosshair,
   Eye,
   Flame,
+  Gamepad2,
   Gift,
   Heart,
+  Map as MapIcon,
   Maximize2,
   Megaphone,
+  Menu,
+  Moon,
   Music,
   PartyPopper,
   Shirt,
   Snowflake,
   Sparkles,
   Sun,
-  Users,
+  Sunrise,
+  Sunset,
+  Swords,
+  Target,
   Volume2,
   VolumeX,
   Wind,
@@ -30,11 +37,7 @@ import {
 import {
   ARCADE_SPRITES,
   CARRIED_ITEM_META,
-  PERSONALITY_META,
-  RARITY_CONFIG,
-  SPRITE_SERIES,
   TRAIT_META,
-  getSeriesMeta,
   getShowcaseNeighbors,
   getSpriteById,
   getSpriteSvgDataUri,
@@ -47,8 +50,11 @@ import {
   getGearById,
 } from '../lib/spriteGear';
 import {
+  BOUNTY_POOL,
   ECONOMY_EVENT,
+  WORLD_TICKER_EVENT,
   consumeSupply,
+  getPlayerLevel,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
   readEconomy,
@@ -57,20 +63,24 @@ import {
   type SupplyItemId,
 } from '../lib/arcadeEconomy';
 import {
+  WORLD_PORTALS,
   WORLD_WIDTH,
   WORLD_ZONES,
   computeWorldLayout,
   createWorldSimState,
   getLowNeedIcon,
+  getTimeOfDayInfo,
   hitWorldThreat,
   placeCampfireInWorld,
   resetActorToWander,
   speak,
   stepWorldSimulation,
   type SimActor,
+  type TimeOfDayPhase,
   type WeatherKind,
   type WorldBiomeId,
   type WorldLayout,
+  type WorldPortalId,
   type WorldSimState,
   type ZoneId,
 } from '../lib/spriteWorldEngine';
@@ -87,9 +97,12 @@ import {
 import SpriteAvatar from './SpriteAvatar';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 import LootBoxModal from './LootBoxModal';
+import GameTheaterModal from './GameTheaterModal';
+import HuntBountyPanel from './HuntBountyPanel';
 
 interface SpriteWorldHabitatProps {
   heroMode?: boolean;
+  fullViewport?: boolean;
 }
 
 const BIOMES: readonly { id: WorldBiomeId; name: string; accent: string }[] = [
@@ -115,13 +128,11 @@ const STARTER_EGGS: ReadonlyArray<{
   seriesId: SpriteSeriesId;
   title: string;
   biome: WorldBiomeId;
-  colorA: string;
-  colorB: string;
   ring: string;
 }> = [
-  { seriesId: 'ocean', title: 'Ocean Egg', biome: 'reef', colorA: '#22d3ee', colorB: '#0ea5e9', ring: 'border-cyan-400/50 hover:border-cyan-300' },
-  { seriesId: 'pets', title: 'Pets Egg', biome: 'meadow', colorA: '#f59e0b', colorB: '#fb7185', ring: 'border-amber-400/50 hover:border-amber-300' },
-  { seriesId: 'snacks', title: 'Snacks Egg', biome: 'arcade', colorA: '#ec4899', colorB: '#a855f7', ring: 'border-pink-400/50 hover:border-pink-300' },
+  { seriesId: 'ocean', title: 'Ocean Egg', biome: 'reef', ring: 'border-cyan-400/50 hover:border-cyan-300' },
+  { seriesId: 'pets', title: 'Pets Egg', biome: 'meadow', ring: 'border-amber-400/50 hover:border-amber-300' },
+  { seriesId: 'snacks', title: 'Snacks Egg', biome: 'arcade', ring: 'border-pink-400/50 hover:border-pink-300' },
 ];
 
 function readDailyWorldCoins(): number {
@@ -156,22 +167,27 @@ interface InspectSnapshot {
   bagMedkit: number;
 }
 
-export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabitatProps) {
+export default function SpriteWorldHabitat({ heroMode = false, fullViewport = false }: SpriteWorldHabitatProps) {
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [economy, setEconomy] = useState<ArcadeEconomyState | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [biome, setBiome] = useState<WorldBiomeId>('meadow');
-  const [seriesFilter, setSeriesFilter] = useState<SpriteSeriesId | 'all'>('all');
-  const [showNeighbors, setShowNeighbors] = useState(true);
   const [showStarterModal, setShowStarterModal] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [wardrobeSpriteId, setWardrobeSpriteId] = useState<string | null>(null);
   const [lootBoxOpen, setLootBoxOpen] = useState(false);
+  const [theaterGame, setTheaterGame] = useState<WorldPortalId | null>(null);
+  const [bountiesOpen, setBountiesOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [toysOpen, setToysOpen] = useState(false);
+  const [expeditionsOpen, setExpeditionsOpen] = useState(false);
+  const [minimapOpen, setMinimapOpen] = useState(true);
   const [muted, setMuted] = useState(false);
+
   const [selectedSprite, setSelectedSprite] = useState<ArcadeSprite | null>(null);
   const [selectedIsNeighbor, setSelectedIsNeighbor] = useState(false);
   const [inspectSnap, setInspectSnap] = useState<InspectSnapshot>({
-    activity: 'Exploring the world',
+    activity: 'Exploring Vibe Park',
     hunger: 85,
     thirst: 85,
     warmth: 90,
@@ -184,14 +200,14 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
   const [followSelected, setFollowSelected] = useState(false);
   const [activeZone, setActiveZone] = useState<ZoneId>('town');
   const [weatherState, setWeatherState] = useState<WeatherKind>('clear');
+  const [timePhase, setTimePhase] = useState<TimeOfDayPhase>('sunset');
+  const [hoveredPortal, setHoveredPortal] = useState<WorldPortalId | null>(null);
   const [partyTimer, setPartyTimer] = useState(0);
   const [feedClaimed, setFeedClaimed] = useState(false);
   const [ballActive, setBallActive] = useState(false);
   const [laserMode, setLaserMode] = useState(false);
   const [boomboxOn, setBoomboxOn] = useState(false);
-  const [petCount, setPetCount] = useState(0);
-  const [coinsFound, setCoinsFound] = useState(0);
-  const [liveTicker, setLiveTicker] = useState('✨ Welcome to the 5-Zone Living Sprite World — drag to pan!');
+  const [liveTicker, setLiveTicker] = useState('✨ Drag to pan · Click glowing World Portals to play inside Vibe Park!');
   const [tickerCollapsed, setTickerCollapsed] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -209,24 +225,23 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
   const laserPosRef = useRef<{ x: number; y: number; visible: boolean }>({ x: 1400, y: 300, visible: false });
   const laserModeRef = useRef<boolean>(false);
 
-  // Smooth scrollable camera X across WORLD_WIDTH (2800px)! Starts centered on Vibe Town & Camp!
   const cameraXRef = useRef<number>(920);
   const targetCameraXRef = useRef<number>(920);
+  const hoveredPortalRef = useRef<WorldPortalId | null>(null);
   const panRef = useRef<{ active: boolean; startClientX: number; startCamX: number; moved: boolean }>({
     active: false,
     startClientX: 0,
     startCamX: 920,
     moved: false,
   });
-
-  const dragRef = useRef<{
-    actorId: string | null;
-    startX: number;
-    startY: number;
-    curX: number;
-    curY: number;
-    moved: boolean;
-  }>({ actorId: null, startX: 0, startY: 0, curX: 0, curY: 0, moved: false });
+  const dragRef = useRef<{ actorId: string | null; startX: number; startY: number; curX: number; curY: number; moved: boolean }>({
+    actorId: null,
+    startX: 0,
+    startY: 0,
+    curX: 0,
+    curY: 0,
+    moved: false,
+  });
 
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -237,7 +252,7 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
   const selectedIdRef = useRef<string | null>(null);
   const followRef = useRef<boolean>(false);
   const pendingWelcomeIdRef = useRef<string | null>(null);
-  const coinSpawnTimerRef = useRef<number>(12.0);
+  const coinSpawnTimerRef = useRef<number>(13.0);
 
   biomeRef.current = biome;
   mutedRef.current = muted;
@@ -246,15 +261,16 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
   selectedIdRef.current = selectedSprite?.id ?? null;
   followRef.current = followSelected;
   economyRef.current = economy;
+  hoveredPortalRef.current = hoveredPortal;
 
   useEffect(() => {
     setHydrated(true);
+    if (window.innerWidth < 640) setMinimapOpen(false);
     const initialWallet = readWallet();
     const initialEcon = readEconomy();
     setWallet(initialWallet);
     setEconomy(initialEcon);
     economyRef.current = initialEcon;
-    setCoinsFound(readDailyWorldCoins());
     if (!heroMode && canClaimFreeStarter(initialWallet)) setShowStarterModal(true);
 
     try {
@@ -281,21 +297,29 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         }
       } catch {}
     };
+    const onWorldTicker = (e: Event) => {
+      const msg = (e as CustomEvent<{ message?: string }>).detail?.message;
+      if (msg) setLiveTicker(msg);
+    };
+
     window.addEventListener(WALLET_EVENT, syncAll);
     window.addEventListener(ECONOMY_EVENT, syncAll);
     window.addEventListener('storage', syncAll);
+    window.addEventListener(WORLD_TICKER_EVENT, onWorldTicker);
     return () => {
       window.removeEventListener(WALLET_EVENT, syncAll);
       window.removeEventListener(ECONOMY_EVENT, syncAll);
       window.removeEventListener('storage', syncAll);
+      window.removeEventListener(WORLD_TICKER_EVENT, onWorldTicker);
       audioCtxRef.current?.close().catch(() => {});
     };
   }, [heroMode]);
 
-  // Sync live vitals, activity, weather & active zone at a lightweight 400ms cadence
   useEffect(() => {
     const timer = window.setInterval(() => {
       setWeatherState((prev) => (prev === simRef.current.weather ? prev : simRef.current.weather));
+      const tod = getTimeOfDayInfo(simRef.current.timeOfDay).phase;
+      setTimePhase((prev) => (prev === tod ? prev : tod));
       const viewW = canvasRef.current?.clientWidth || 1040;
       const centerX = cameraXRef.current + viewW * 0.5;
       const z = WORLD_ZONES.find((zn) => centerX >= zn.xStart && centerX <= zn.xEnd) ?? WORLD_ZONES[2];
@@ -328,21 +352,30 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     const seen = new Set<string>();
     for (const id of ownedIds) {
       const sp = getSpriteById(id);
-      if (sp && (seriesFilter === 'all' || sp.series === seriesFilter) && !seen.has(sp.id)) {
-        seen.add(sp.id);
-        list.push({ sprite: sp, isNeighbor: false });
+      if (sp && !seen.has(sp.id)) { seen.add(sp.id); list.push({ sprite: sp, isNeighbor: false }); }
+    }
+    if (list.length < 16) {
+      for (const n of getShowcaseNeighbors(seen, 16 - list.length)) {
+        list.push({ sprite: n, isNeighbor: true });
       }
     }
-    if ((heroMode || showNeighbors) && seriesFilter === 'all' && list.length < 16) {
-      const neighbors = getShowcaseNeighbors(seen, 16 - list.length);
-      for (const n of neighbors) list.push({ sprite: n, isNeighbor: true });
-    }
     return list.slice(0, 60);
-  }, [wallet, hydrated, seriesFilter, heroMode, showNeighbors]);
+  }, [wallet, hydrated]);
 
-  const totalUnlocked = hydrated && wallet ? Object.keys(wallet.unlocked).length : 0;
+  const equippedSprite = useMemo(() => {
+    if (!hydrated || !wallet) return ARCADE_SPRITES[0];
+    return getSpriteById(wallet.equippedSpriteId) ?? getSpriteById(Object.keys(wallet.unlocked)[0]) ?? ARCADE_SPRITES[0];
+  }, [wallet, hydrated]);
+
   const isFreeStarterEligible = hydrated && canClaimFreeStarter(wallet);
   const totalUnopenedBoxes = getTotalUnopenedBoxes(economy);
+  const hasClaimableBounty = Boolean(
+    economy?.activeBounties.some((b) => {
+      const def = BOUNTY_POOL.find((d) => d.id === b.defId);
+      return def && !b.claimed && b.progress >= def.target;
+    })
+  );
+  const playerLevel = getPlayerLevel(economy?.points ?? 0);
 
   function playChirp(pitchIndex?: number, type: OscillatorType = 'sine', duration = 0.12) {
     if (mutedRef.current || typeof window === 'undefined') return;
@@ -369,7 +402,7 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       osc.frequency.exponentialRampToValueAtTime(freq * 1.22, now + duration * 0.65);
-      gain.gain.setValueAtTime(0.044, now);
+      gain.gain.setValueAtTime(0.042, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -378,13 +411,8 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     } catch {}
   }
 
-  function playCoinChime() {
-    playChirp(3, 'triangle', 0.1);
-    window.setTimeout(() => playChirp(5, 'triangle', 0.16), 85);
-  }
-
   function spawnBurst(x: number, y: number, color: string, symbol?: string, confetti = false) {
-    const count = confetti ? 28 : 10;
+    const count = confetti ? 26 : 10;
     const palette = ['#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a855f7', color];
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.45;
@@ -402,23 +430,13 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       });
     }
     if (symbol) {
-      particlesRef.current.push({
-        x, y: y - 24,
-        vx: (Math.random() - 0.5) * 14,
-        vy: -42,
-        color,
-        life: 0,
-        maxLife: 1.15,
-        size: 13,
-        text: symbol,
-      });
+      particlesRef.current.push({ x, y: y - 24, vx: 0, vy: -42, color, life: 0, maxLife: 1.15, size: 13, text: symbol });
     }
   }
 
-  // Spread actors across all 5 zones of our 2800px world!
   useEffect(() => {
     const canvas = canvasRef.current;
-    const height = canvas ? canvas.clientHeight || 540 : 540;
+    const height = canvas ? canvas.clientHeight || 640 : 640;
 
     for (const item of roster) {
       if (!imgCacheRef.current.has(item.sprite.id)) {
@@ -434,14 +452,14 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       if (prev) { prev.isNeighbor = isNeighbor; return prev; }
       const zone = WORLD_ZONES[idx % WORLD_ZONES.length];
       const x = zone.xStart + 90 + Math.random() * (zone.xEnd - zone.xStart - 180);
-      const y = height * 0.46 + Math.random() * (height * 0.38);
+      const y = height * 0.48 + Math.random() * (height * 0.36);
       const speed = 24 + Math.random() * 24;
       const angle = Math.random() * Math.PI * 2;
       return {
         sprite: sp,
         isNeighbor,
         x: Math.max(60, Math.min(WORLD_WIDTH - 60, x)),
-        y: Math.max(height * 0.39, Math.min(height - 32, y)),
+        y: Math.max(height * 0.4, Math.min(height - 36, y)),
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed * 0.45,
         facing: Math.cos(angle) >= 0 ? 1 : -1,
@@ -466,43 +484,17 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         pendingReplyDelay: 0,
         welcomeTimer: 0,
         size: sp.rarity === 'mythic' ? 68 : sp.rarity === 'legendary' ? 64 : 60,
-        vitals: {
-          hunger: 68 + Math.random() * 28,
-          thirst: 68 + Math.random() * 28,
-          warmth: 78 + Math.random() * 20,
-          health: 100,
-        },
-        coins: 8 + Math.floor(Math.random() * 14),
-        bag: {
-          food: 1 + (idx % 2),
-          water: 1 + ((idx + 1) % 2),
-          medkit: idx % 3 === 0 ? 1 : 0,
-          firewood: idx % 4 === 0 ? 1 : 0,
-          hasUmbrella: idx % 2 === 0,
-          hasPickaxe: true,
-        },
+        vitals: { hunger: 70 + Math.random() * 26, thirst: 70 + Math.random() * 26, warmth: 78 + Math.random() * 20, health: 100 },
+        coins: 10 + Math.floor(Math.random() * 14),
+        bag: { food: 1 + (idx % 2), water: 1 + ((idx + 1) % 2), medkit: idx % 3 === 0 ? 1 : 0, firewood: idx % 4 === 0 ? 1 : 0, hasUmbrella: idx % 2 === 0, hasPickaxe: true },
         dazedTimer: 0,
         mineTickTimer: 0,
         attackTimer: 0,
-        eventId: null,
-        team: null,
-        treeId: null,
-        perchId: null,
-        wallId: null,
-        targetX: x,
-        targetY: y,
-        targetActorId: null,
-        helpKind: null,
-        hopSquareIdx: 0,
-        hopStepTimer: 0,
-        skateDir: 1,
-        skateOllieDone: false,
-        juggleCount: 0,
-        juggleBallY: 0,
-        juggleBallVy: 0,
-        smokePuffTimer: 0,
-        spectateTargetId: null,
-        spectateCheerTimer: 0,
+        eventId: null, team: null, treeId: null, perchId: null, wallId: null,
+        targetX: x, targetY: y, targetActorId: null, helpKind: null,
+        hopSquareIdx: 0, hopStepTimer: 0, skateDir: 1, skateOllieDone: false,
+        juggleCount: 0, juggleBallY: 0, juggleBallVy: 0, smokePuffTimer: 0,
+        spectateTargetId: null, spectateCheerTimer: 0,
       };
     });
 
@@ -537,6 +529,17 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     setActiveZone(zone);
   }
 
+  function hitTestPortal(worldX: number, py: number, canvasH: number): WorldPortalId | null {
+    for (const p of WORLD_PORTALS) {
+      const px = p.x;
+      const portY = p.ny * canvasH;
+      if (Math.abs(worldX - px) <= 58 && Math.abs(py - (portY - 24)) <= 56) {
+        return p.id;
+      }
+    }
+    return null;
+  }
+
   function handlePlaceCampfire() {
     const res = consumeSupply('campfire_kit');
     setEconomy(res.economy);
@@ -545,10 +548,8 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       return;
     }
     const viewW = canvasRef.current?.clientWidth || 1040;
-    const viewH = canvasRef.current?.clientHeight || 540;
-    const fx = cameraXRef.current + viewW * 0.5;
-    const fy = viewH * 0.62;
-    placeCampfireInWorld(simRef.current, fx, fy, true, {
+    const viewH = canvasRef.current?.clientHeight || 600;
+    placeCampfireInWorld(simRef.current, cameraXRef.current + viewW * 0.5, viewH * 0.64, true, {
       onTicker: (m) => setLiveTicker(m),
       onBurst: spawnBurst,
       onChirp: playChirp,
@@ -561,31 +562,26 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     if (!target) return;
     const res = consumeSupply(supplyId);
     setEconomy(res.economy);
-    if (!res.ok) {
-      setLiveTicker('Out of that supply — open a Loot Box or visit /prizes Shop!');
-      return;
-    }
+    if (!res.ok) { setLiveTicker('Out of that supply — open a Crate or play Deadblock Outpost!'); return; }
     if (supplyId === 'snack_ration') {
       target.vitals.hunger = Math.min(100, target.vitals.hunger + 48);
       target.vitals.health = Math.min(100, target.vitals.health + 12);
-      speak(target, 'Yum!! Thanks! 🍖', 2.4, 'happy');
-      spawnBurst(target.x, target.y - 26, '#fbbf24', '+HUNGER', true);
+      speak(target, 'Yum!! Thanks! 🍖', 2.2, 'happy');
+      spawnBurst(target.x, target.y - 26, '#fbbf24', '+FOOD', true);
     } else if (supplyId === 'water_canteen') {
       target.vitals.thirst = Math.min(100, target.vitals.thirst + 55);
-      speak(target, 'So refreshing! 💧', 2.4, 'happy');
-      spawnBurst(target.x, target.y - 26, '#38bdf8', '+THIRST', true);
+      speak(target, 'Refreshing! 💧', 2.2, 'happy');
+      spawnBurst(target.x, target.y - 26, '#38bdf8', '+WATER', true);
     } else if (supplyId === 'medkit') {
       target.vitals.health = Math.min(100, target.vitals.health + 65);
       if (target.state === 'dazed') {
         target.dazedTimer = 0;
-        const h = canvasRef.current?.clientHeight || 540;
-        resetActorToWander(target, computeWorldLayout(h, biomeRef.current));
+        resetActorToWander(target, computeWorldLayout(canvasRef.current?.clientHeight || 600, biomeRef.current));
       }
-      speak(target, 'Feeling 100%! 🩹', 2.4, 'happy');
+      speak(target, 'Feeling 100%! 🩹', 2.2, 'happy');
       spawnBurst(target.x, target.y - 26, '#34d399', '+HEALED!', true);
     }
     playChirp(5, 'triangle');
-    setLiveTicker(`🎁 Gifted supply to ${selectedSprite.name}!`);
   }
 
   function handleHatchStarter(seriesId: SpriteSeriesId, homeBiome: WorldBiomeId) {
@@ -595,7 +591,6 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     try { localStorage.removeItem(NEW_SPRITE_ARRIVAL_KEY); } catch {}
     setShowStarterModal(false);
     setBiome(homeBiome);
-    setSeriesFilter('all');
     setWallet(result.wallet);
     setSelectedSprite(result.sprite);
     setSelectedIsNeighbor(false);
@@ -608,8 +603,7 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     spawnBurst(worldX, y, '#fbbf24');
     playChirp(2);
     if (!feedClaimedRef.current && actorsRef.current.length > 0) {
-      const updated = awardVibeTokens(15);
-      setWallet(updated);
+      setWallet(awardVibeTokens(15));
       setFeedClaimed(true);
       feedClaimedRef.current = true;
       try { localStorage.setItem(FEED_BONUS_KEY, new Date().toISOString().slice(0, 10)); } catch {}
@@ -619,42 +613,29 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
 
   function handleDropTreatsButton() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 540;
-    for (let i = 0; i < 4; i++) {
-      dropTreatAt(cameraXRef.current + 120 + Math.random() * (w - 240), h * 0.48 + Math.random() * (h * 0.34));
-    }
+    const h = canvasRef.current?.clientHeight || 600;
+    for (let i = 0; i < 4; i++) dropTreatAt(cameraXRef.current + 120 + Math.random() * (w - 240), h * 0.5 + Math.random() * (h * 0.32));
   }
 
   function handleTossBeachBall() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 540;
-    ballRef.current = {
-      x: cameraXRef.current + w * 0.5,
-      y: h * 0.58,
-      vx: (Math.random() > 0.5 ? 1 : -1) * 200,
-      vy: (Math.random() - 0.5) * 90,
-      z: 95,
-      vz: 120,
-      rot: 0,
-      active: true,
-    };
-    setBallActive(true);
-    playChirp(4, 'triangle');
-    setLiveTicker('🏖️ Beach ball in play!');
+    const h = canvasRef.current?.clientHeight || 600;
+    ballRef.current = { x: cameraXRef.current + w * 0.5, y: h * 0.6, vx: (Math.random() > 0.5 ? 1 : -1) * 200, vy: (Math.random() - 0.5) * 90, z: 95, vz: 120, rot: 0, active: true };
+    setBallActive(true); playChirp(4, 'triangle'); setLiveTicker('🏖️ Beach ball in play!');
   }
 
   function handleToggleLaser() {
     setLaserMode((prev) => {
       const next = !prev;
-      if (next) setLiveTicker('🔴 Laser pointer on!');
-      else { laserPosRef.current.visible = false; setLiveTicker('Laser pointer off'); }
+      if (!next) laserPosRef.current.visible = false;
+      setLiveTicker(next ? '🔴 Laser pointer on!' : 'Laser pointer off');
       return next;
     });
   }
 
   function handleToggleBoombox() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 540;
+    const h = canvasRef.current?.clientHeight || 600;
     setBoomboxOn((prev) => {
       const next = !prev;
       boomboxRef.current = { x: cameraXRef.current + w * 0.5, y: h * 0.72, active: next, pulse: 0 };
@@ -665,48 +646,31 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
 
   function handleBlowBubbles() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 540;
+    const h = canvasRef.current?.clientHeight || 600;
     for (let i = 0; i < 9; i++) {
-      bubblesRef.current.push({
-        id: Date.now() + Math.random() + i,
-        x: cameraXRef.current + 80 + Math.random() * (w - 160),
-        y: h * 0.45 + Math.random() * (h * 0.36),
-        vx: (Math.random() - 0.5) * 48,
-        vy: -24 - Math.random() * 28,
-        r: 13 + Math.random() * 9,
-        age: 0,
-      });
+      bubblesRef.current.push({ id: Date.now() + Math.random() + i, x: cameraXRef.current + 80 + Math.random() * (w - 160), y: h * 0.45 + Math.random() * (h * 0.36), vx: (Math.random() - 0.5) * 48, vy: -24 - Math.random() * 28, r: 13 + Math.random() * 9, age: 0 });
     }
     playChirp(5, 'sine');
-    setLiveTicker('🫧 Bubbles floating across the zone!');
   }
 
   function handleWhistleGather() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 540;
+    const h = canvasRef.current?.clientHeight || 600;
     const layout = computeWorldLayout(h, biomeRef.current);
     const center = cameraXRef.current + w * 0.5;
     simRef.current.events = [];
     playChirp(5, 'sine', 0.16);
     for (const a of actorsRef.current) {
       resetActorToWander(a, layout, 'Running to roll call!');
-      const dx = center + (Math.random() - 0.5) * 220 - a.x;
-      const dy = h * 0.62 + (Math.random() - 0.5) * 80 - a.y;
-      const d = Math.hypot(dx, dy) || 1;
-      a.vx = (dx / d) * 185;
-      a.vy = (dy / d) * 155;
-      a.hopVel = 155;
-      speak(a, 'Coming!!', 1.8, 'happy');
+      const dx = center + (Math.random() - 0.5) * 220 - a.x, dy = h * 0.62 + (Math.random() - 0.5) * 80 - a.y, d = Math.hypot(dx, dy) || 1;
+      a.vx = (dx / d) * 185; a.vy = (dy / d) * 155; a.hopVel = 155; speak(a, 'Coming!!', 1.8, 'happy');
     }
     setLiveTicker('📣 Called sprites to your view!');
   }
 
   function handleDanceParty() {
-    partyRef.current = 6.5;
-    setPartyTimer(6.5);
-    setLiveTicker('🎉 Dance Party across the whole world!');
-    playChirp(0);
-    window.setTimeout(() => playChirp(4), 140);
+    partyRef.current = 6.5; setPartyTimer(6.5); setLiveTicker('🎉 Dance Party across the whole world!');
+    playChirp(0); window.setTimeout(() => playChirp(4), 140);
     for (const a of actorsRef.current) { a.hopVel = 165; speak(a, 'Groove time!', 2.2, 'happy'); }
   }
 
@@ -718,12 +682,24 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     const worldX = screenX + cameraXRef.current;
     const py = e.clientY - rect.top;
 
+    setMenuOpen(false);
+    setToysOpen(false);
+    setExpeditionsOpen(false);
+
     if (laserModeRef.current) {
       laserPosRef.current = { x: worldX, y: py, visible: true };
       return;
     }
 
-    // 1. Click Wild Animal or UFO/Alien Scout directly to repel!
+    // 1. Click Diegetic World Portal -> Launch Flagship Game in Theater Overlay!
+    const portalHit = hitTestPortal(worldX, py, rect.height);
+    if (portalHit) {
+      playChirp(5, 'triangle');
+      setTheaterGame(portalHit);
+      return;
+    }
+
+    // 2. Click Wild Animal or UFO/Alien Scout directly to repel!
     if (
       hitWorldThreat(simRef.current, worldX, py, 2, {
         onTicker: (m) => setLiveTicker(m),
@@ -732,58 +708,40 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         onMilestone: (kind) => {
           const res = recordWorldMilestone(kind);
           setEconomy(res.economy);
-          if (res.grantedBox) {
-            setLiveTicker(`🎁 Earned a Gear Loot Box! Open it from the top HUD!`);
-          }
+          if (res.grantedBox) setLiveTicker('🎁 World Event dropped a Gear Loot Box!');
         },
       })
     ) {
       return;
     }
 
-    // 2. Pop Bubbles
+    // 3. Pop Bubbles & Collect Gift Coins
     for (let i = bubblesRef.current.length - 1; i >= 0; i--) {
       const b = bubblesRef.current[i];
-      if (Math.hypot(worldX - b.x, py - b.y) <= b.r + 12) {
-        bubblesRef.current.splice(i, 1);
-        spawnBurst(b.x, b.y, '#67e8f9', 'POP!');
-        playChirp(5, 'sine', 0.08);
-        return;
-      }
+      if (Math.hypot(worldX - b.x, py - b.y) <= b.r + 12) { bubblesRef.current.splice(i, 1); spawnBurst(b.x, b.y, '#67e8f9', 'POP!'); playChirp(5, 'sine', 0.08); return; }
     }
-
-    // 3. Collect Gift Coins
     for (let i = coinsRef.current.length - 1; i >= 0; i--) {
       const c = coinsRef.current[i];
       if (Math.hypot(worldX - c.x, py - c.y) <= 24) {
         coinsRef.current.splice(i, 1);
-        if (recordDailyWorldCoin()) {
-          const updated = awardVibeTokens(5);
-          setWallet(updated);
-          setCoinsFound(readDailyWorldCoins());
-          spawnBurst(c.x, c.y, '#fbbf24', '+5T!', true);
-          setLiveTicker('🪙 +5 Vibe Tokens collected!');
-        } else {
-          spawnBurst(c.x, c.y, '#fbbf24', '★');
-        }
-        playCoinChime();
+        if (recordDailyWorldCoin()) { setWallet(awardVibeTokens(5)); spawnBurst(c.x, c.y, '#fbbf24', '+5T!', true); setLiveTicker('🪙 +5 Vibe Tokens collected!'); }
+        else spawnBurst(c.x, c.y, '#fbbf24', '★');
+        playChirp(5, 'triangle', 0.14);
         return;
       }
     }
 
-    // 4. Hit-test Sprites (inspect / drag!)
+    // 4. Hit-test Sprites (inspect / drag)
     const sorted = [...actorsRef.current].sort((a, b) => b.y - a.y);
     for (const actor of sorted) {
-      const dx = worldX - actor.x;
-      const dy = py - (actor.y - actor.hopHeight - actor.size * 0.36);
-      if (Math.hypot(dx, dy) <= actor.size * 0.58) {
+      if (Math.hypot(worldX - actor.x, py - (actor.y - actor.hopHeight - actor.size * 0.36)) <= actor.size * 0.58) {
         canvas.setPointerCapture?.(e.pointerId);
         dragRef.current = { actorId: actor.sprite.id, startX: worldX, startY: py, curX: worldX, curY: py, moved: false };
         return;
       }
     }
 
-    // 5. Start Click-and-Drag Camera Panning!
+    // 5. Start Click-and-Drag Camera Pan
     canvas.setPointerCapture?.(e.pointerId);
     panRef.current = { active: true, startClientX: e.clientX, startCamX: cameraXRef.current, moved: false };
   }
@@ -792,8 +750,7 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const screenX = e.clientX - rect.left;
-    const worldX = screenX + cameraXRef.current;
+    const worldX = e.clientX - rect.left + cameraXRef.current;
     const py = e.clientY - rect.top;
 
     if (laserModeRef.current) {
@@ -815,18 +772,19 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     }
 
     const drag = dragRef.current;
-    if (!drag.actorId) return;
-    drag.curX = worldX;
-    drag.curY = py;
-    if (!drag.moved && Math.hypot(worldX - drag.startX, py - drag.startY) > 7) {
-      drag.moved = true;
-      const actor = actorsRef.current.find((a) => a.sprite.id === drag.actorId);
-      if (actor) {
-        actor.eventId = null; actor.perchId = null; actor.treeId = null; actor.team = null;
-        actor.activityText = 'Being carried!';
-        speak(actor, 'Whoa!', 1.4, 'surprised');
+    if (drag.actorId) {
+      drag.curX = worldX; drag.curY = py;
+      if (!drag.moved && Math.hypot(worldX - drag.startX, py - drag.startY) > 7) {
+        drag.moved = true;
+        const actor = actorsRef.current.find((a) => a.sprite.id === drag.actorId);
+        if (actor) { actor.eventId = null; actor.perchId = null; actor.treeId = null; actor.team = null; actor.activityText = 'Being carried!'; speak(actor, 'Whoa!', 1.4, 'surprised'); }
       }
+      return;
     }
+
+    // Hover portal glow detection
+    const pHit = hitTestPortal(worldX, py, rect.height);
+    if (pHit !== hoveredPortalRef.current) setHoveredPortal(pHit);
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -835,13 +793,10 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
 
     if (panRef.current.active) {
       const wasPan = panRef.current.moved;
-      panRef.current.active = false;
-      panRef.current.moved = false;
+      panRef.current.active = false; panRef.current.moved = false;
       if (!wasPan && canvas) {
         const rect = canvas.getBoundingClientRect();
-        const wx = e.clientX - rect.left + cameraXRef.current;
-        const py = e.clientY - rect.top;
-        dropTreatAt(wx, Math.max(rect.height * 0.36, Math.min(rect.height - 26, py)));
+        dropTreatAt(e.clientX - rect.left + cameraXRef.current, Math.max(rect.height * 0.38, Math.min(rect.height - 28, e.clientY - rect.top)));
       }
       return;
     }
@@ -854,14 +809,11 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     dragRef.current.actorId = null; dragRef.current.moved = false;
     if (!actor) return;
 
-    const h = canvas.clientHeight || 540;
-    const layout = computeWorldLayout(h, biomeRef.current);
-
+    const layout = computeWorldLayout(canvas.clientHeight || 600, biomeRef.current);
     if (!wasMoved) {
       if (actor.state !== 'tree_perch') actor.hopVel = Math.max(actor.hopVel, 140);
       spawnBurst(actor.x, actor.y - actor.size * 0.45, actor.sprite.color, '♥');
       playChirp();
-      setPetCount((c) => c + 1);
       setSelectedSprite(actor.sprite);
       setSelectedIsNeighbor(actor.isNeighbor);
       setInspectSnap({
@@ -890,13 +842,11 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         return;
       }
     }
-
     actor.x = Math.max(46, Math.min(WORLD_WIDTH - 46, dropX));
     actor.y = Math.max(layout.minY, Math.min(layout.maxY, dropY));
     actor.hopHeight = 16; actor.hopVel = 120;
     resetActorToWander(actor, layout, 'Stuck the landing!');
     speak(actor, 'Stuck the landing!', 1.8, 'happy');
-    playChirp(4);
   }
 
   function handleCanvasWheel(e: React.WheelEvent<HTMLCanvasElement>) {
@@ -918,25 +868,11 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     setFollowSelected(false);
     const viewW = canvas.clientWidth || 1040;
-    const maxCam = Math.max(0, WORLD_WIDTH - viewW);
-    targetCameraXRef.current = Math.max(0, Math.min(maxCam, frac * WORLD_WIDTH - viewW * 0.5));
-  }
-
-  function handleFullscreen() {
-    const el = stageRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else el.requestFullscreen?.().catch(() => {});
-  }
-
-  function handleEquipSelected() {
-    if (!selectedSprite) return;
-    setWallet(equipSprite(selectedSprite.id));
-    setLiveTicker(`⭐ Equipped ${selectedSprite.name} as game co-pilot!`);
+    targetCameraXRef.current = Math.max(0, Math.min(Math.max(0, WORLD_WIDTH - viewW), frac * WORLD_WIDTH - viewW * 0.5));
   }
 
   // =========================================================================
-  // MAIN 60FPS SCROLLABLE 2800px WORLD RENDER LOOP + LIVE MINIMAP!
+  // MAIN 60FPS PARALLAX + DAY/NIGHT LIGHTING + 4 PORTALS + LIVING WORLD LOOP
   // =========================================================================
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -948,365 +884,377 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     let lastTime = performance.now();
     let elapsed = 0;
 
-    const weatherDrops = Array.from({ length: 65 }, () => ({
-      x: Math.random() * 1400,
-      y: Math.random() * 620,
+    const skyStars = Array.from({ length: 60 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.36,
+      r: 0.9 + Math.random() * 1.4,
+      phase: Math.random() * Math.PI * 2,
+    }));
+    const clouds = Array.from({ length: 9 }, (_, i) => ({
+      x: i * 360 + Math.random() * 140,
+      y: 0.08 + (i % 3) * 0.07,
+      w: 74 + (i % 3) * 28,
+      spd: 7 + (i % 4) * 3,
+    }));
+    const weatherDrops = Array.from({ length: 70 }, () => ({
+      x: Math.random() * 1500,
+      y: Math.random() * 820,
       spd: 220 + Math.random() * 160,
       size: 1.5 + Math.random() * 2.2,
     }));
 
-    function drawWorldZones(layout: WorldLayout, t: number, party: number, sim: WorldSimState, viewW: number, camX: number) {
-      const { h, biome: b, trees, oreNodes, bushes, store, pond, turf, pavement, walls, benches } = layout;
+    function drawParallaxSkyAndHorizon(w: number, h: number, camX: number, t: number, sim: WorldSimState) {
+      const tod = getTimeOfDayInfo(sim.timeOfDay);
+      const sky = ctx!.createLinearGradient(0, 0, 0, h * 0.48);
+      sky.addColorStop(0, tod.skyTop);
+      sky.addColorStop(1, tod.skyMid);
+      ctx!.fillStyle = sky;
+      ctx!.fillRect(0, 0, w, h * 0.48);
 
-      // Sky & Base Ground (screen-space gradient across viewport!)
-      ctx!.save();
-      const bg = ctx!.createLinearGradient(0, 0, 0, h);
-      if (b === 'meadow') {
-        bg.addColorStop(0, '#171344'); bg.addColorStop(0.36, '#233268'); bg.addColorStop(0.42, '#1c6348'); bg.addColorStop(1, '#144938');
-      } else if (b === 'arcade') {
-        bg.addColorStop(0, '#160f38'); bg.addColorStop(0.4, '#24195a'); bg.addColorStop(1, '#121238');
-      } else if (b === 'reef') {
-        bg.addColorStop(0, '#086788'); bg.addColorStop(0.48, '#0a3d6b'); bg.addColorStop(1, '#0c274d');
-      } else {
-        bg.addColorStop(0, '#0f0a2a'); bg.addColorStop(0.5, '#201352'); bg.addColorStop(1, '#121036');
+      // Twinkling Stars at Sunset / Night / Dawn
+      if (tod.starAlpha > 0.02) {
+        for (const s of skyStars) {
+          const tw = 0.45 + 0.55 * Math.sin(t * 2.4 + s.phase);
+          ctx!.fillStyle = `rgba(255, 255, 255, ${(tod.starAlpha * tw).toFixed(2)})`;
+          ctx!.beginPath();
+          ctx!.arc(((s.x * 1600 - camX * 0.08) % w + w) % w, s.y * h, s.r, 0, Math.PI * 2);
+          ctx!.fill();
+        }
       }
-      ctx!.fillStyle = bg;
-      ctx!.fillRect(camX, 0, viewW, h);
 
-      // Subtle zone ground shading across 2800px
-      // Zone 1: Deep Woods dark forest floor
-      ctx!.fillStyle = 'rgba(6, 46, 32, 0.42)';
-      ctx!.fillRect(0, h * 0.4, 560, h * 0.6);
-      // Zone 2: Crystal Quarry slate-stone floor
-      ctx!.fillStyle = 'rgba(30, 41, 59, 0.56)';
-      ctx!.fillRect(560, h * 0.4, 520, h * 0.6);
-      // Zone 3: Vibe Town plaza & sidewalk
-      ctx!.fillStyle = 'rgba(51, 65, 85, 0.35)';
-      ctx!.fillRect(1080, h * 0.4, 600, h * 0.6);
-      ctx!.fillStyle = '#475569';
-      ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
-      ctx!.fillStyle = 'rgba(226, 232, 240, 0.35)';
-      ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3.5);
-      // Zone 5: Open Turf Field
+      // Celestial Sun / Moon Orb
+      const orbX = w * (0.15 + ((sim.timeOfDay * 1.1) % 0.72));
+      const orbY = h * (0.14 + Math.sin(sim.timeOfDay * Math.PI * 2) * 0.05);
+      ctx!.fillStyle = tod.phase === 'night' ? '#fef9c3' : '#fde047';
+      ctx!.beginPath();
+      ctx!.arc(orbX, orbY, tod.phase === 'night' ? 18 : 22, 0, Math.PI * 2);
+      ctx!.fill();
+
+      // Drifting Layered Clouds (0.15x parallax)
+      ctx!.fillStyle = tod.phase === 'night' ? 'rgba(148, 163, 184, 0.12)' : 'rgba(255, 255, 255, 0.22)';
+      for (const cl of clouds) {
+        const cx = (((cl.x + t * cl.spd - camX * 0.15) % (w + 260)) + (w + 260)) % (w + 260) - 130;
+        const cy = cl.y * h;
+        ctx!.beginPath();
+        ctx!.ellipse(cx, cy, cl.w * 0.5, 14, 0, 0, Math.PI * 2);
+        ctx!.ellipse(cx - cl.w * 0.24, cy + 4, cl.w * 0.34, 11, 0, 0, Math.PI * 2);
+        ctx!.ellipse(cx + cl.w * 0.24, cy + 4, cl.w * 0.32, 11, 0, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+
+      // Far Parallax Mountain Ridge & Distant Arcade Skyline (0.28x parallax)
+      const paraX = -(camX * 0.28);
+      ctx!.fillStyle = tod.phase === 'night' ? '#131036' : tod.phase === 'sunset' ? '#2c184c' : '#1e3a5f';
+      ctx!.beginPath();
+      ctx!.moveTo(0, h * 0.45);
+      for (let i = -1; i <= 14; i++) {
+        const px = paraX + i * 210;
+        const peakY = h * (0.26 + ((i * 37) % 10) * 0.01);
+        ctx!.lineTo(px, h * 0.42);
+        ctx!.lineTo(px + 105, peakY);
+      }
+      ctx!.lineTo(w + 200, h * 0.48);
+      ctx!.lineTo(0, h * 0.48);
+      ctx!.closePath();
+      ctx!.fill();
+    }
+
+    function drawDiegeticPortals(h: number, t: number) {
+      for (const p of WORLD_PORTALS) {
+        const x = p.x;
+        const y = p.ny * h;
+        const isHov = hoveredPortalRef.current === p.id;
+        const pulse = Math.sin(t * 4) * 3;
+
+        ctx!.save();
+        // Ground glowing portal pad
+        ctx!.fillStyle = p.glow;
+        ctx!.globalAlpha = isHov ? 0.55 : 0.28;
+        ctx!.beginPath();
+        ctx!.ellipse(x, y + 10, isHov ? 52 : 42, 14, 0, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.globalAlpha = 1;
+
+        if (p.id === 'crypt-of-sparks') {
+          // Ancient Stone Crypt Archway + Swirling Violet Portal!
+          ctx!.fillStyle = '#334155';
+          ctx!.strokeStyle = isHov ? '#fef08a' : '#94a3b8';
+          ctx!.lineWidth = isHov ? 3 : 2;
+          ctx!.beginPath();
+          ctx!.roundRect(x - 36, y - 62, 72, 72, [34, 34, 4, 4]);
+          ctx!.fill();
+          ctx!.stroke();
+          // Swirling inner portal vortex
+          const vg = ctx!.createRadialGradient(x, y - 22, 4, x, y - 22, 26);
+          vg.addColorStop(0, '#fef08a');
+          vg.addColorStop(0.45, '#a855f7');
+          vg.addColorStop(1, '#1e1b4b');
+          ctx!.fillStyle = vg;
+          ctx!.beginPath();
+          ctx!.roundRect(x - 22, y - 48, 44, 56, [22, 22, 2, 2]);
+          ctx!.fill();
+          // Twin flickering dungeon torches
+          for (const side of [-1, 1]) {
+            ctx!.fillStyle = '#fb923c';
+            ctx!.beginPath();
+            ctx!.arc(x + side * 32, y - 34, 4.5 + Math.sin(t * 14 + side) * 1.2, 0, Math.PI * 2);
+            ctx!.fill();
+          }
+        } else if (p.id === 'deadblock-outpost') {
+          // Quarantine Watchtower + Rotating Amber Spotlight!
+          ctx!.strokeStyle = '#78350f';
+          ctx!.lineWidth = 4.5;
+          ctx!.beginPath();
+          ctx!.moveTo(x - 20, y + 10); ctx!.lineTo(x - 14, y - 50);
+          ctx!.moveTo(x + 20, y + 10); ctx!.lineTo(x + 14, y - 50);
+          ctx!.moveTo(x - 18, y - 12); ctx!.lineTo(x + 18, y - 34);
+          ctx!.moveTo(x + 18, y - 12); ctx!.lineTo(x - 18, y - 34);
+          ctx!.stroke();
+          // Hazard cabin top
+          ctx!.fillStyle = '#1e293b';
+          ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
+          ctx!.lineWidth = isHov ? 3 : 2;
+          ctx!.beginPath();
+          ctx!.roundRect(x - 28, y - 74, 56, 28, 5);
+          ctx!.fill();
+          ctx!.stroke();
+          ctx!.fillStyle = '#f59e0b';
+          ctx!.fillRect(x - 24, y - 54, 48, 5);
+          // Rotating spotlight beam
+          const sweep = Math.sin(t * 1.8) * 44;
+          ctx!.fillStyle = 'rgba(251, 191, 36, 0.24)';
+          ctx!.beginPath();
+          ctx!.moveTo(x, y - 62);
+          ctx!.lineTo(x + sweep - 26, y + 18);
+          ctx!.lineTo(x + sweep + 26, y + 18);
+          ctx!.closePath();
+          ctx!.fill();
+        } else if (p.id === 'crt-overload') {
+          // Glowing Neon Arcade Cabinet!
+          ctx!.fillStyle = '#141038';
+          ctx!.strokeStyle = isHov ? '#fef08a' : '#22d3ee';
+          ctx!.lineWidth = isHov ? 3 : 2.2;
+          ctx!.beginPath();
+          ctx!.roundRect(x - 26, y - 64, 52, 74, 8);
+          ctx!.fill();
+          ctx!.stroke();
+          ctx!.fillStyle = '#ec4899';
+          ctx!.fillRect(x - 20, y - 58, 40, 9);
+          ctx!.fillStyle = `hsl(${(t * 90) % 360}, 90%, 62%)`;
+          ctx!.fillRect(x - 19, y - 44, 38, 25);
+          ctx!.fillStyle = '#38bdf8';
+          ctx!.fillRect(x - 14, y - 12, 28, 6);
+        } else {
+          // Turf Stadium Arch + Floodlights!
+          ctx!.strokeStyle = isHov ? '#fef08a' : '#34d399';
+          ctx!.lineWidth = isHov ? 5 : 4;
+          ctx!.beginPath();
+          ctx!.arc(x, y - 10, 44, Math.PI, 0);
+          ctx!.stroke();
+          ctx!.fillStyle = '#0f172a';
+          ctx!.strokeStyle = '#34d399';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath();
+          ctx!.roundRect(x - 42, y - 66, 84, 20, 8);
+          ctx!.fill();
+          ctx!.stroke();
+          ctx!.fillStyle = '#fef08a';
+          ctx!.font = '900 10px "Plus Jakarta Sans", sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.fillText('⚽ STADIUM', x, y - 53);
+        }
+
+        // Crisp Floating Nameplate Pill!
+        const plateY = y - 82 + (isHov ? -4 : pulse * 0.35);
+        ctx!.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
+        const label = isHov ? `▶ Play ${p.subtitle.split(' · ')[0]}` : `${p.minimapIcon} ${p.name}`;
+        const pw = Math.max(88, ctx!.measureText(label).width + 20);
+        ctx!.fillStyle = isHov ? p.accent : 'rgba(13, 10, 34, 0.9)';
+        ctx!.strokeStyle = p.accent;
+        ctx!.lineWidth = 1.6;
+        ctx!.beginPath();
+        ctx!.roundRect(x - pw / 2, plateY - 12, pw, 22, 11);
+        ctx!.fill();
+        ctx!.stroke();
+        ctx!.fillStyle = isHov ? '#09071a' : '#ffffff';
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'middle';
+        ctx!.fillText(label, x, plateY - 1);
+        ctx!.restore();
+      }
+    }
+
+    function drawWorldZones(layout: WorldLayout, t: number, sim: WorldSimState, viewW: number, camX: number) {
+      const { h, trees, oreNodes, bushes, store, pond, turf, pavement, walls, benches } = layout;
+
+      // Ground Base
+      const gGrad = ctx!.createLinearGradient(0, h * 0.4, 0, h);
+      gGrad.addColorStop(0, '#1c6348');
+      gGrad.addColorStop(1, '#124030');
+      ctx!.fillStyle = gGrad;
+      ctx!.fillRect(camX, h * 0.4, viewW, h * 0.6);
+
+      // Zone floor treatments
+      ctx!.fillStyle = 'rgba(6, 46, 32, 0.45)'; ctx!.fillRect(0, h * 0.4, 560, h * 0.6);
+      ctx!.fillStyle = 'rgba(30, 41, 59, 0.56)'; ctx!.fillRect(560, h * 0.4, 520, h * 0.6);
+      ctx!.fillStyle = 'rgba(51, 65, 85, 0.35)'; ctx!.fillRect(1080, h * 0.4, 600, h * 0.6);
+      ctx!.fillStyle = '#475569'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
+      ctx!.fillStyle = 'rgba(226, 232, 240, 0.35)'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3.5);
+
       ctx!.fillStyle = 'rgba(34, 197, 94, 0.25)';
       ctx!.strokeStyle = 'rgba(134, 239, 172, 0.28)';
       ctx!.lineWidth = 1.6;
-      ctx!.beginPath();
-      ctx!.roundRect(turf.xMin, turf.yMin, turf.xMax - turf.xMin, turf.yMax - turf.yMin, 20);
-      ctx!.fill();
-      ctx!.stroke();
+      ctx!.beginPath(); ctx!.roundRect(turf.xMin, turf.yMin, turf.xMax - turf.xMin, turf.yMax - turf.yMin, 20); ctx!.fill(); ctx!.stroke();
 
-      // Zone Signposts along horizon
-      ctx!.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
-      ctx!.textAlign = 'center';
-      for (const zn of WORLD_ZONES) {
-        ctx!.fillStyle = 'rgba(15, 12, 41, 0.72)';
-        ctx!.beginPath();
-        ctx!.roundRect(zn.focusX - 66, h * 0.31, 132, 20, 10);
-        ctx!.fill();
-        ctx!.fillStyle = zn.color;
-        ctx!.fillText(zn.label.toUpperCase(), zn.focusX, h * 0.31 + 13.5);
-      }
-
-      // ZONE 1: Wild Berry Foraging Bushes
+      // Foraging Bushes
       for (const bush of bushes) {
         ctx!.fillStyle = '#15803d';
-        ctx!.beginPath();
-        ctx!.arc(bush.x, bush.y, 18, 0, Math.PI * 2);
-        ctx!.arc(bush.x - 12, bush.y + 4, 13, 0, Math.PI * 2);
-        ctx!.arc(bush.x + 12, bush.y + 4, 13, 0, Math.PI * 2);
-        ctx!.fill();
+        ctx!.beginPath(); ctx!.arc(bush.x, bush.y, 18, 0, Math.PI * 2); ctx!.arc(bush.x - 12, bush.y + 4, 13, 0, Math.PI * 2); ctx!.arc(bush.x + 12, bush.y + 4, 13, 0, Math.PI * 2); ctx!.fill();
         ctx!.fillStyle = '#c084fc';
-        for (const [ox, oy] of [[-7, -3], [4, -5], [9, 3], [-2, 5]]) {
-          ctx!.beginPath();
-          ctx!.arc(bush.x + ox, bush.y + oy, 2.8, 0, Math.PI * 2);
-          ctx!.fill();
-        }
+        for (const [ox, oy] of [[-7, -3], [4, -5], [9, 3], [-2, 5]]) { ctx!.beginPath(); ctx!.arc(bush.x + ox, bush.y + oy, 2.8, 0, Math.PI * 2); ctx!.fill(); }
       }
 
-      // ZONE 2: Crystal Quarry Ore Nodes!
+      // Crystal Ore Nodes
       for (const ore of oreNodes) {
-        ctx!.fillStyle = '#334155';
-        ctx!.beginPath();
-        ctx!.ellipse(ore.x, ore.y + 8, 28, 12, 0, 0, Math.PI * 2);
-        ctx!.fill();
-        // Glowing faceted crystals
-        ctx!.fillStyle = ore.color;
-        ctx!.strokeStyle = '#ffffff';
-        ctx!.lineWidth = 1.2;
-        ctx!.beginPath();
-        ctx!.moveTo(ore.x - 14, ore.y + 6);
-        ctx!.lineTo(ore.x - 8, ore.y - 18);
-        ctx!.lineTo(ore.x, ore.y + 4);
-        ctx!.lineTo(ore.x + 7, ore.y - 22);
-        ctx!.lineTo(ore.x + 15, ore.y + 6);
-        ctx!.closePath();
-        ctx!.fill();
-        ctx!.stroke();
+        ctx!.fillStyle = '#334155'; ctx!.beginPath(); ctx!.ellipse(ore.x, ore.y + 8, 28, 12, 0, 0, Math.PI * 2); ctx!.fill();
+        ctx!.fillStyle = ore.color; ctx!.strokeStyle = '#ffffff'; ctx!.lineWidth = 1.2;
+        ctx!.beginPath(); ctx!.moveTo(ore.x - 14, ore.y + 6); ctx!.lineTo(ore.x - 8, ore.y - 18); ctx!.lineTo(ore.x, ore.y + 4); ctx!.lineTo(ore.x + 7, ore.y - 22); ctx!.lineTo(ore.x + 15, ore.y + 6); ctx!.closePath(); ctx!.fill(); ctx!.stroke();
       }
 
-      // ZONE 3: Pixel Vibe Corner Store (`🏪`) + Walls + Benches
+      // Corner Store
       const sx = store.x, sy = store.y;
-      ctx!.fillStyle = '#1e1b4b';
-      ctx!.strokeStyle = '#f472b6';
-      ctx!.lineWidth = 2;
-      ctx!.beginPath();
-      ctx!.roundRect(sx - 78, sy - 76, 156, 86, 8);
-      ctx!.fill();
-      ctx!.stroke();
-      // Striped shop awning
-      for (let i = 0; i < 8; i++) {
-        ctx!.fillStyle = i % 2 === 0 ? '#ec4899' : '#f8fafc';
-        ctx!.fillRect(sx - 82 + i * 20.5, sy - 34, 20.5, 14);
-      }
-      // Neon Store Sign + Warm Window
-      ctx!.fillStyle = '#0f172a';
-      ctx!.fillRect(sx - 60, sy - 68, 120, 22);
-      ctx!.fillStyle = '#fef08a';
-      ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif';
+      ctx!.fillStyle = '#1e1b4b'; ctx!.strokeStyle = '#f472b6'; ctx!.lineWidth = 2;
+      ctx!.beginPath(); ctx!.roundRect(sx - 78, sy - 76, 156, 86, 8); ctx!.fill(); ctx!.stroke();
+      for (let i = 0; i < 8; i++) { ctx!.fillStyle = i % 2 === 0 ? '#ec4899' : '#f8fafc'; ctx!.fillRect(sx - 82 + i * 20.5, sy - 34, 20.5, 14); }
+      ctx!.fillStyle = '#0f172a'; ctx!.fillRect(sx - 60, sy - 68, 120, 22);
+      ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
       ctx!.fillText('🏪 CORNER STORE', sx, sy - 53);
-      ctx!.fillStyle = '#38bdf8';
-      ctx!.globalAlpha = 0.55;
-      ctx!.fillRect(sx - 56, sy - 16, 44, 24);
-      ctx!.fillRect(sx + 12, sy - 16, 44, 24);
+      ctx!.fillStyle = '#fde68a'; ctx!.globalAlpha = 0.72;
+      ctx!.fillRect(sx - 56, sy - 16, 44, 24); ctx!.fillRect(sx + 12, sy - 16, 44, 24);
       ctx!.globalAlpha = 1;
-      ctx!.fillStyle = '#fbbf24';
-      ctx!.fillRect(sx - 10, sy - 14, 20, 24);
 
       for (const wall of walls) {
-        ctx!.fillStyle = '#4c344a';
-        ctx!.strokeStyle = 'rgba(255,255,255,0.22)';
-        ctx!.lineWidth = 1.5;
-        ctx!.beginPath();
-        ctx!.roundRect(wall.x - 26, wall.y - 42, 52, 44, 6);
-        ctx!.fill();
-        ctx!.stroke();
+        ctx!.fillStyle = '#4c344a'; ctx!.strokeStyle = 'rgba(255,255,255,0.22)'; ctx!.lineWidth = 1.5;
+        ctx!.beginPath(); ctx!.roundRect(wall.x - 26, wall.y - 42, 52, 44, 6); ctx!.fill(); ctx!.stroke();
       }
       for (const bench of benches) {
-        ctx!.fillStyle = '#b45309';
-        ctx!.strokeStyle = '#fbbf24';
-        ctx!.lineWidth = 1.2;
-        ctx!.beginPath();
-        ctx!.roundRect(bench.x - 32, bench.y - 16, 64, 9, 3);
-        ctx!.roundRect(bench.x - 34, bench.y - 5, 68, 8, 3);
-        ctx!.fill();
-        ctx!.stroke();
+        ctx!.fillStyle = '#b45309'; ctx!.strokeStyle = '#fbbf24'; ctx!.lineWidth = 1.2;
+        ctx!.beginPath(); ctx!.roundRect(bench.x - 32, bench.y - 16, 64, 9, 3); ctx!.roundRect(bench.x - 34, bench.y - 5, 68, 8, 3); ctx!.fill(); ctx!.stroke();
       }
 
-      // ZONE 4: Spring Pond + Crackling Campfires!
-      ctx!.fillStyle = 'rgba(14, 165, 233, 0.45)';
-      ctx!.strokeStyle = 'rgba(125, 211, 252, 0.7)';
-      ctx!.lineWidth = 2;
-      ctx!.beginPath();
-      ctx!.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2);
-      ctx!.fill();
-      ctx!.stroke();
+      // Spring Pond & Campfires
+      ctx!.fillStyle = 'rgba(14, 165, 233, 0.45)'; ctx!.strokeStyle = 'rgba(125, 211, 252, 0.7)'; ctx!.lineWidth = 2;
+      ctx!.beginPath(); ctx!.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
       const rip = (t * 22) % 28;
-      ctx!.strokeStyle = 'rgba(224, 242, 254, 0.45)';
-      ctx!.lineWidth = 1.3;
-      ctx!.beginPath();
-      ctx!.ellipse(pond.x - 10, pond.y, 12 + rip, 5 + rip * 0.38, 0, 0, Math.PI * 2);
-      ctx!.stroke();
+      ctx!.strokeStyle = 'rgba(224, 242, 254, 0.45)'; ctx!.lineWidth = 1.3;
+      ctx!.beginPath(); ctx!.ellipse(pond.x - 10, pond.y, 12 + rip, 5 + rip * 0.38, 0, 0, Math.PI * 2); ctx!.stroke();
 
       for (const fire of sim.campfires) {
-        const fg = ctx!.createRadialGradient(fire.x, fire.y, 6, fire.x, fire.y, 115 + Math.sin(t * 7) * 8);
-        fg.addColorStop(0, 'rgba(251, 146, 60, 0.48)');
-        fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
-        ctx!.fillStyle = fg;
-        ctx!.beginPath();
-        ctx!.arc(fire.x, fire.y, 120, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.fillStyle = '#78350f';
-        ctx!.fillRect(fire.x - 16, fire.y + 4, 32, 7);
-        ctx!.fillStyle = '#f97316';
-        ctx!.beginPath();
-        ctx!.arc(fire.x, fire.y - 2, 11 + Math.sin(t * 11) * 2, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.fillStyle = '#fef08a';
-        ctx!.beginPath();
-        ctx!.arc(fire.x, fire.y, 5.5, 0, Math.PI * 2);
-        ctx!.fill();
+        ctx!.fillStyle = '#78350f'; ctx!.fillRect(fire.x - 16, fire.y + 4, 32, 7);
+        ctx!.fillStyle = '#f97316'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y - 2, 11 + Math.sin(t * 11) * 2, 0, Math.PI * 2); ctx!.fill();
+        ctx!.fillStyle = '#fef08a'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y, 5.5, 0, Math.PI * 2); ctx!.fill();
       }
 
-      // Climbable Trees across Deep Woods, Town & Turf
+      // 4 Interactive Diegetic World Portals!
+      drawDiegeticPortals(h, t);
+
+      // Climbable Trees
       for (const tree of trees) {
         const shakeAmt = sim.treeShake[tree.id] ? Math.sin(t * 36) * 4.5 : 0;
-        ctx!.fillStyle = 'rgba(6, 12, 24, 0.34)';
-        ctx!.beginPath();
-        ctx!.ellipse(tree.x + 4, tree.baseY + 10, 48, 15, 0, 0, Math.PI * 2);
-        ctx!.fill();
+        ctx!.fillStyle = 'rgba(6, 12, 24, 0.34)'; ctx!.beginPath(); ctx!.ellipse(tree.x + 4, tree.baseY + 10, 48, 15, 0, 0, Math.PI * 2); ctx!.fill();
         ctx!.fillStyle = '#78350f';
-        ctx!.beginPath();
-        ctx!.moveTo(tree.x - 13, tree.baseY + 8);
-        ctx!.lineTo(tree.x - 9 + shakeAmt * 0.4, tree.trunkTopY + 14);
-        ctx!.lineTo(tree.x + 9 + shakeAmt * 0.4, tree.trunkTopY + 14);
-        ctx!.lineTo(tree.x + 13, tree.baseY + 8);
-        ctx!.closePath();
-        ctx!.fill();
-        ctx!.strokeStyle = '#92400e';
-        ctx!.lineWidth = 7;
-        ctx!.lineCap = 'round';
-        for (const p of tree.perches) {
-          ctx!.beginPath();
-          ctx!.moveTo(tree.x + shakeAmt * 0.5, tree.trunkTopY + 26);
-          ctx!.lineTo(p.x + shakeAmt, p.y + 8);
-          ctx!.stroke();
-        }
+        ctx!.beginPath(); ctx!.moveTo(tree.x - 13, tree.baseY + 8); ctx!.lineTo(tree.x - 9 + shakeAmt * 0.4, tree.trunkTopY + 14); ctx!.lineTo(tree.x + 9 + shakeAmt * 0.4, tree.trunkTopY + 14); ctx!.lineTo(tree.x + 13, tree.baseY + 8); ctx!.closePath(); ctx!.fill();
+        ctx!.strokeStyle = '#92400e'; ctx!.lineWidth = 7; ctx!.lineCap = 'round';
+        for (const p of tree.perches) { ctx!.beginPath(); ctx!.moveTo(tree.x + shakeAmt * 0.5, tree.trunkTopY + 26); ctx!.lineTo(p.x + shakeAmt, p.y + 8); ctx!.stroke(); }
         const cx = tree.x + shakeAmt, cy = tree.trunkTopY - 8;
-        ctx!.fillStyle = '#16a34a';
-        ctx!.beginPath();
-        ctx!.arc(cx - 26, cy + 12, 30, 0, Math.PI * 2);
-        ctx!.arc(cx + 26, cy + 12, 30, 0, Math.PI * 2);
-        ctx!.arc(cx, cy - 10, 34, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.fillStyle = '#22c55e';
-        ctx!.beginPath();
-        ctx!.arc(cx - 18, cy + 2, 24, 0, Math.PI * 2);
-        ctx!.arc(cx + 18, cy + 4, 24, 0, Math.PI * 2);
-        ctx!.arc(cx, cy - 14, 26, 0, Math.PI * 2);
-        ctx!.fill();
+        ctx!.fillStyle = '#16a34a'; ctx!.beginPath(); ctx!.arc(cx - 26, cy + 12, 30, 0, Math.PI * 2); ctx!.arc(cx + 26, cy + 12, 30, 0, Math.PI * 2); ctx!.arc(cx, cy - 10, 34, 0, Math.PI * 2); ctx!.fill();
+        ctx!.fillStyle = '#22c55e'; ctx!.beginPath(); ctx!.arc(cx - 18, cy + 2, 24, 0, Math.PI * 2); ctx!.arc(cx + 18, cy + 4, 24, 0, Math.PI * 2); ctx!.arc(cx, cy - 14, 26, 0, Math.PI * 2); ctx!.fill();
       }
 
-      // Chalk Hopscotch Grid
+      // Hopscotch & Active Event Props
       if (sim.hopscotch) {
-        const g = sim.hopscotch;
-        ctx!.save();
-        for (const sq of g.squares) {
-          ctx!.strokeStyle = '#fef08a';
-          ctx!.lineWidth = 2;
-          ctx!.strokeRect(sq.x - 10, sq.y - 10, 20, 20);
-          ctx!.fillStyle = '#ffffff';
-          ctx!.font = '800 10px Inter, sans-serif';
-          ctx!.textAlign = 'center';
-          ctx!.textBaseline = 'middle';
+        for (const sq of sim.hopscotch.squares) {
+          ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 2; ctx!.strokeRect(sq.x - 10, sq.y - 10, 20, 20);
+          ctx!.fillStyle = '#fff'; ctx!.font = '800 10px Inter, sans-serif'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
           ctx!.fillText(String(sq.num), sq.x, sq.y);
         }
-        ctx!.restore();
       }
-
-      // Active Event Props (Pickup Sports, TV+Console, Boombox)
       for (const ev of sim.events) {
         if (ev.kind === 'pickup_sport') {
           const lx = ev.cx - ev.halfW, rx = ev.cx + ev.halfW, ty = ev.cy - ev.halfH, by = ev.cy + ev.halfH;
-          ctx!.strokeStyle = 'rgba(255,255,255,0.45)';
-          ctx!.lineWidth = 1.6;
-          ctx!.setLineDash([6, 4]);
-          ctx!.strokeRect(lx, ty, ev.halfW * 2, ev.halfH * 2);
-          ctx!.setLineDash([]);
-          for (const [cxp, cyp] of [[lx, ty], [rx, ty], [lx, by], [rx, by]]) {
-            ctx!.fillStyle = '#f97316';
-            ctx!.beginPath();
-            ctx!.moveTo(cxp, cyp - 10); ctx!.lineTo(cxp - 6, cyp + 3); ctx!.lineTo(cxp + 6, cyp + 3);
-            ctx!.closePath(); ctx!.fill();
-          }
-          // Floating Mini Scoreboard
-          ctx!.fillStyle = 'rgba(15, 12, 41, 0.92)';
-          ctx!.beginPath();
-          ctx!.roundRect(ev.cx - 74, ty - 34, 148, 24, 12);
-          ctx!.fill();
-          ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif';
-          ctx!.textAlign = 'center';
+          ctx!.strokeStyle = 'rgba(255,255,255,0.45)'; ctx!.lineWidth = 1.6; ctx!.setLineDash([6, 4]); ctx!.strokeRect(lx, ty, ev.halfW * 2, ev.halfH * 2); ctx!.setLineDash([]);
+          ctx!.fillStyle = 'rgba(15, 12, 41, 0.92)'; ctx!.beginPath(); ctx!.roundRect(ev.cx - 74, ty - 34, 148, 24, 12); ctx!.fill();
+          ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
           ctx!.fillStyle = '#22d3ee'; ctx!.fillText(`CYAN ${ev.scoreA}`, ev.cx - 34, ty - 18);
           ctx!.fillStyle = '#fde047'; ctx!.fillText(ev.sport === 'soccer' ? '⚽' : '🏈', ev.cx, ty - 18);
           ctx!.fillStyle = '#f472b6'; ctx!.fillText(`${ev.scoreB} PINK`, ev.cx + 34, ty - 18);
-          // Ball
-          ctx!.fillStyle = ev.sport === 'soccer' ? '#fff' : '#9a3412';
-          ctx!.beginPath();
-          ctx!.arc(ev.ballX, ev.ballY - ev.ballZ - 4, 7, 0, Math.PI * 2);
-          ctx!.fill();
+          ctx!.fillStyle = ev.sport === 'soccer' ? '#fff' : '#9a3412'; ctx!.beginPath(); ctx!.arc(ev.ballX, ev.ballY - ev.ballZ - 4, 7, 0, Math.PI * 2); ctx!.fill();
         } else if (ev.kind === 'tv_console' && ev.phase !== 'approach') {
-          ctx!.fillStyle = '#1e293b';
-          ctx!.strokeStyle = '#94a3b8';
-          ctx!.lineWidth = 1.8;
-          ctx!.beginPath();
-          ctx!.roundRect(ev.x - 20, ev.y - 26, 40, 28, 5);
-          ctx!.fill();
-          ctx!.stroke();
-          ctx!.fillStyle = `hsl(${ev.screenHue}, 90%, 62%)`;
-          ctx!.fillRect(ev.x - 16, ev.y - 22, 28, 19);
+          ctx!.fillStyle = '#1e293b'; ctx!.strokeStyle = '#94a3b8'; ctx!.lineWidth = 1.8;
+          ctx!.beginPath(); ctx!.roundRect(ev.x - 20, ev.y - 26, 40, 28, 5); ctx!.fill(); ctx!.stroke();
+          ctx!.fillStyle = `hsl(${ev.screenHue}, 90%, 62%)`; ctx!.fillRect(ev.x - 16, ev.y - 22, 28, 19);
         } else if (ev.kind === 'boombox_jam') {
-          ctx!.fillStyle = '#1e1b4b';
-          ctx!.strokeStyle = '#f472b6';
-          ctx!.lineWidth = 2;
-          ctx!.beginPath();
-          ctx!.roundRect(ev.x - 22, ev.y - 14, 44, 22, 6);
-          ctx!.fill();
-          ctx!.stroke();
+          ctx!.fillStyle = '#1e1b4b'; ctx!.strokeStyle = '#f472b6'; ctx!.lineWidth = 2;
+          ctx!.beginPath(); ctx!.roundRect(ev.x - 22, ev.y - 14, 44, 22, 6); ctx!.fill(); ctx!.stroke();
         }
       }
 
-      // WILD ANIMAL ENCOUNTER (CLICKABLE!)
       if (sim.wildAnimal) {
         const wa = sim.wildAnimal;
-        ctx!.save();
-        ctx!.translate(wa.x, wa.y);
-        ctx!.scale(wa.facing, 1);
-        ctx!.fillStyle = wa.hitFlash > 0 ? '#ffffff' : wa.kind === 'boar' ? '#7c2d12' : wa.kind === 'raccoon' ? '#475569' : '#92400e';
-        ctx!.strokeStyle = '#09071a';
-        ctx!.lineWidth = 2;
-        ctx!.beginPath();
-        ctx!.ellipse(0, -16, 24, 15, 0, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.stroke();
-        ctx!.fillStyle = '#fef08a';
-        ctx!.beginPath();
-        ctx!.arc(14, -20, 3, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.restore();
-        // HP Bar + Click Hint
-        ctx!.fillStyle = 'rgba(15, 12, 41, 0.85)';
-        ctx!.fillRect(wa.x - 20, wa.y - 44, 40, 6);
-        ctx!.fillStyle = '#fb7185';
-        ctx!.fillRect(wa.x - 19, wa.y - 43, 38 * Math.max(0, wa.hp / wa.maxHp), 4);
+        ctx!.fillStyle = wa.hitFlash > 0 ? '#fff' : '#7c2d12'; ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2;
+        ctx!.beginPath(); ctx!.ellipse(wa.x, wa.y - 16, 24, 15, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+        ctx!.fillStyle = '#fb7185'; ctx!.fillRect(wa.x - 19, wa.y - 43, 38 * Math.max(0, wa.hp / wa.maxHp), 4);
       }
-
-      // UFO + TRACTOR BEAM + CHEEKY ALIEN SCOUTS (CLICKABLE!)
       if (sim.ufo) {
         const u = sim.ufo;
-        if (u.beamActive) {
-          const beam = ctx!.createLinearGradient(u.x, u.y + 12, u.x, h * 0.72);
-          beam.addColorStop(0, 'rgba(74, 222, 128, 0.42)');
-          beam.addColorStop(1, 'rgba(74, 222, 128, 0)');
-          ctx!.fillStyle = beam;
-          ctx!.beginPath();
-          ctx!.moveTo(u.x - 18, u.y + 12);
-          ctx!.lineTo(u.x + 18, u.y + 12);
-          ctx!.lineTo(u.x + 65, h * 0.72);
-          ctx!.lineTo(u.x - 65, h * 0.72);
-          ctx!.closePath();
-          ctx!.fill();
-        }
-        ctx!.fillStyle = u.hitFlash > 0 ? '#ffffff' : '#38bdf8';
-        ctx!.beginPath();
-        ctx!.ellipse(u.x, u.y - 8, 20, 13, 0, Math.PI, 0);
-        ctx!.fill();
-        ctx!.fillStyle = u.hitFlash > 0 ? '#ffffff' : '#64748b';
-        ctx!.strokeStyle = '#4ade80';
-        ctx!.lineWidth = 2;
-        ctx!.beginPath();
-        ctx!.ellipse(u.x, u.y, 44, 13, 0, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.stroke();
-        // Mini Alien Scouts
-        for (const sc of u.scouts) {
-          ctx!.fillStyle = sc.hitFlash > 0 ? '#fff' : '#4ade80';
-          ctx!.strokeStyle = '#09071a';
-          ctx!.lineWidth = 1.6;
-          ctx!.beginPath();
-          ctx!.arc(sc.x, sc.y - 16, 12, 0, Math.PI * 2);
-          ctx!.fill();
-          ctx!.stroke();
-          ctx!.fillStyle = '#09071a';
-          ctx!.beginPath();
-          ctx!.ellipse(sc.x - 4, sc.y - 17, 2.5, 4, 0, 0, Math.PI * 2);
-          ctx!.ellipse(sc.x + 4, sc.y - 17, 2.5, 4, 0, 0, Math.PI * 2);
-          ctx!.fill();
-        }
+        ctx!.fillStyle = '#38bdf8'; ctx!.beginPath(); ctx!.ellipse(u.x, u.y - 8, 20, 13, 0, Math.PI, 0); ctx!.fill();
+        ctx!.fillStyle = '#64748b'; ctx!.strokeStyle = '#4ade80'; ctx!.lineWidth = 2;
+        ctx!.beginPath(); ctx!.ellipse(u.x, u.y, 44, 13, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+        for (const sc of u.scouts) { ctx!.fillStyle = '#4ade80'; ctx!.beginPath(); ctx!.arc(sc.x, sc.y - 16, 12, 0, Math.PI * 2); ctx!.fill(); }
       }
+    }
 
-      if (party > 0) {
-        ctx!.fillStyle = 'rgba(236, 72, 153, 0.14)';
-        ctx!.fillRect(camX, 0, viewW, h);
+    function drawNightAdditiveLighting(layout: WorldLayout, sim: WorldSimState, actors: SimActor[], camX: number, viewW: number, t: number) {
+      const tod = getTimeOfDayInfo(sim.timeOfDay);
+      if (tod.darkness <= 0.14) return;
+
+      // Soft nocturnal tint across viewport
+      ctx!.save();
+      ctx!.fillStyle = `rgba(9, 7, 28, ${(tod.darkness * 0.45).toFixed(2)})`;
+      ctx!.fillRect(camX, 0, viewW, layout.h);
+
+      // Additive Warm Light Halos (Campfires, Store Windows, CRT Screens, Portals, UFO, Headlamp/Holo-Gold Sprites!)
+      ctx!.globalCompositeOperation = 'lighter';
+      const addHalo = (x: number, y: number, r: number, color: string) => {
+        if (x < camX - r || x > camX + viewW + r) return;
+        const g = ctx!.createRadialGradient(x, y, 4, x, y, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = g;
+        ctx!.beginPath();
+        ctx!.arc(x, y, r, 0, Math.PI * 2);
+        ctx!.fill();
+      };
+
+      for (const f of sim.campfires) addHalo(f.x, f.y - 4, 145 + Math.sin(t * 7) * 8, 'rgba(251, 146, 60, 0.44)');
+      addHalo(layout.store.x, layout.store.y - 10, 150, 'rgba(253, 224, 71, 0.28)');
+      for (const p of WORLD_PORTALS) addHalo(p.x, p.ny * layout.h - 24, 115, p.glow.replace('0.55', '0.32').replace('0.52', '0.32'));
+      for (const ev of sim.events) {
+        if (ev.kind === 'tv_console' && ev.phase !== 'approach') addHalo(ev.x, ev.y - 10, 105, 'rgba(56, 189, 248, 0.36)');
+      }
+      if (sim.ufo) addHalo(sim.ufo.x, sim.ufo.y + 50, 140, 'rgba(74, 222, 128, 0.34)');
+
+      // Headlamp / Torch Cape / Holo-Gold Gear Halos!
+      for (const a of actors) {
+        const lo = economyRef.current ? getSpriteLoadout(a.sprite.id, economyRef.current) : undefined;
+        if (!lo) continue;
+        const hasLight =
+          lo.head === 'miners_headlamp' ||
+          lo.back === 'dungeon_torch_cape' ||
+          Object.values(lo).some((id) => getGearById(id)?.rarity === 'holo_gold');
+        if (hasLight) {
+          addHalo(a.x, a.y - 26, 86, lo.head === 'miners_headlamp' ? 'rgba(254, 249, 195, 0.32)' : 'rgba(251, 191, 36, 0.32)');
+        }
       }
       ctx!.restore();
     }
@@ -1316,11 +1264,10 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       if (!mm) return;
       const mctx = mm.getContext('2d');
       if (!mctx) return;
-      const mw = 240, mh = 34;
+      const mw = 260, mh = 38;
       if (mm.width !== mw || mm.height !== mh) { mm.width = mw; mm.height = mh; }
       mctx.clearRect(0, 0, mw, mh);
 
-      // 5 Color-Coded Zone Strips
       for (const zn of WORLD_ZONES) {
         const x0 = (zn.xStart / WORLD_WIDTH) * mw;
         const w0 = ((zn.xEnd - zn.xStart) / WORLD_WIDTH) * mw;
@@ -1330,40 +1277,33 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         mctx.strokeRect(x0, 0, w0, mh);
       }
 
-      // Campfires (🔥 orange dots)
+      // 4 Portal Markers on Minimap!
+      for (const p of WORLD_PORTALS) {
+        mctx.fillStyle = p.accent;
+        mctx.beginPath();
+        mctx.arc((p.x / WORLD_WIDTH) * mw, mh * 0.28, 3.6, 0, Math.PI * 2);
+        mctx.fill();
+      }
       for (const f of sim.campfires) {
         mctx.fillStyle = '#f97316';
         mctx.beginPath();
-        mctx.arc((f.x / WORLD_WIDTH) * mw, mh * 0.58, 3.2, 0, Math.PI * 2);
+        mctx.arc((f.x / WORLD_WIDTH) * mw, mh * 0.68, 3.2, 0, Math.PI * 2);
         mctx.fill();
       }
-      // Wild Animal Ping (🐾 red pulse)
-      if (sim.wildAnimal) {
-        mctx.fillStyle = '#fb7185';
-        mctx.beginPath();
-        mctx.arc((sim.wildAnimal.x / WORLD_WIDTH) * mw, mh * 0.62, 4.2, 0, Math.PI * 2);
-        mctx.fill();
-      }
-      // UFO Ping (🛸 lime pulse)
-      if (sim.ufo) {
-        mctx.fillStyle = '#4ade80';
-        mctx.beginPath();
-        mctx.arc((sim.ufo.x / WORLD_WIDTH) * mw, mh * 0.28, 4.5, 0, Math.PI * 2);
-        mctx.fill();
-      }
-      // Sprite Dots
+      if (sim.wildAnimal) { mctx.fillStyle = '#fb7185'; mctx.beginPath(); mctx.arc((sim.wildAnimal.x / WORLD_WIDTH) * mw, mh * 0.65, 4.2, 0, Math.PI * 2); mctx.fill(); }
+      if (sim.ufo) { mctx.fillStyle = '#4ade80'; mctx.beginPath(); mctx.arc((sim.ufo.x / WORLD_WIDTH) * mw, mh * 0.26, 4.5, 0, Math.PI * 2); mctx.fill(); }
       for (const a of actors) {
         mctx.fillStyle = selectedIdRef.current === a.sprite.id ? '#fef08a' : '#ffffff';
         mctx.beginPath();
-        mctx.arc((a.x / WORLD_WIDTH) * mw, mh * 0.55, selectedIdRef.current === a.sprite.id ? 2.8 : 1.9, 0, Math.PI * 2);
+        mctx.arc((a.x / WORLD_WIDTH) * mw, mh * 0.62, 1.9, 0, Math.PI * 2);
         mctx.fill();
       }
-      // Camera Viewport Rectangle
+
       const vx = (camX / WORLD_WIDTH) * mw;
       const vw = Math.min(mw, (viewW / WORLD_WIDTH) * mw);
       mctx.strokeStyle = '#38bdf8';
       mctx.lineWidth = 2;
-      mctx.strokeRect(vx + 1, 1, Math.max(12, vw - 2), mh - 2);
+      mctx.strokeRect(vx + 1, 1, Math.max(14, vw - 2), mh - 2);
     }
 
     function loop(now: number) {
@@ -1377,8 +1317,8 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       }
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = canvas!.clientWidth || 1040;
-      const h = canvas!.clientHeight || 540;
+      const w = canvas!.clientWidth || 1200;
+      const h = canvas!.clientHeight || 680;
       if (canvas!.width !== Math.round(w * dpr) || canvas!.height !== Math.round(h * dpr)) {
         canvas!.width = Math.round(w * dpr);
         canvas!.height = Math.round(h * dpr);
@@ -1387,25 +1327,17 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
       const layout = computeWorldLayout(h, biomeRef.current);
       const sim = simRef.current;
       const actors = actorsRef.current;
-      const treats = treatsRef.current;
-      const bb = boomboxRef.current;
-      const ball = ballRef.current;
       const dragId = dragRef.current.moved ? dragRef.current.actorId : null;
 
-      // Follow camera lock if enabled!
       if (followRef.current && selectedIdRef.current) {
         const target = actors.find((a) => a.sprite.id === selectedIdRef.current);
-        if (target) {
-          const maxCam = Math.max(0, WORLD_WIDTH - w);
-          targetCameraXRef.current = Math.max(0, Math.min(maxCam, target.x - w * 0.5));
-        }
+        if (target) targetCameraXRef.current = Math.max(0, Math.min(Math.max(0, WORLD_WIDTH - w), target.x - w * 0.5));
       }
-      // Smooth camera interpolation
       cameraXRef.current += (targetCameraXRef.current - cameraXRef.current) * Math.min(1, dt * 8.5);
       const camX = cameraXRef.current;
 
       const externalToyActive =
-        (laserModeRef.current && laserPosRef.current.visible) || partyRef.current > 0 || bb.active;
+        (laserModeRef.current && laserPosRef.current.visible) || partyRef.current > 0 || boomboxRef.current.active;
 
       stepWorldSimulation(
         dt,
@@ -1429,22 +1361,16 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         externalToyActive
       );
 
-      // Interactive User Toys
       for (const a of actors) {
-        if (dragId === a.sprite.id) {
-          a.x = dragRef.current.curX; a.y = dragRef.current.curY + a.size * 0.24; a.hopHeight = 14; a.vx = 0; a.vy = 0; continue;
-        }
-        if (laserModeRef.current && laserPosRef.current.visible && Math.abs(a.x - laserPosRef.current.x) < 420) {
-          const dx = laserPosRef.current.x - a.x, dy = laserPosRef.current.y - a.y, d = Math.hypot(dx, dy) || 1;
-          a.x += (dx / d) * 130 * dt; a.y += (dy / d) * 130 * dt; a.facing = dx >= 0 ? 1 : -1;
-        } else if (treats.length > 0 && a.state !== 'tree_perch' && a.state !== 'event') {
-          const tr = treats.find((tItem) => Math.hypot(tItem.x - a.x, tItem.y - a.y) < 260);
+        if (dragId === a.sprite.id) { a.x = dragRef.current.curX; a.y = dragRef.current.curY + a.size * 0.24; a.hopHeight = 14; a.vx = 0; a.vy = 0; continue; }
+        if (treatsRef.current.length > 0 && a.state !== 'tree_perch' && a.state !== 'event') {
+          const tr = treatsRef.current.find((tItem) => Math.hypot(tItem.x - a.x, tItem.y - a.y) < 260);
           if (tr) {
             const dx = tr.x - a.x, dy = tr.y - a.y, d = Math.hypot(dx, dy) || 1;
             a.x += (dx / d) * 105 * dt; a.y += (dy / d) * 105 * dt; a.facing = dx >= 0 ? 1 : -1;
             if (d < 22) {
-              const idx = treats.indexOf(tr);
-              if (idx >= 0) treats.splice(idx, 1);
+              const idx = treatsRef.current.indexOf(tr);
+              if (idx >= 0) treatsRef.current.splice(idx, 1);
               a.vitals.hunger = Math.min(100, a.vitals.hunger + 30);
               a.hopVel = 200; speak(a, 'Yummy!!', 1.6, 'happy'); spawnBurst(tr.x, tr.y, tr.color, '♥');
             }
@@ -1452,7 +1378,6 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         }
       }
 
-      // Periodic Gift Coins
       if (actors.length > 0 && coinsRef.current.length < 2) {
         coinSpawnTimerRef.current -= dt;
         if (coinSpawnTimerRef.current <= 0) {
@@ -1462,21 +1387,16 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         }
       }
 
-      // ========== BEGIN WORLD CAMERA TRANSFORM ==========
+      // 1. PARALLAX SKY & HORIZON (SCREEN-SPACE)
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawParallaxSkyAndHorizon(w, h, camX, elapsed, sim);
+
+      // 2. WORLD-SPACE RENDERING
       ctx!.save();
       ctx!.translate(-camX, 0);
+      drawWorldZones(layout, elapsed, sim, w, camX);
 
-      drawWorldZones(layout, elapsed, partyRef.current, sim, w, camX);
-
-      // Treats, Coins, Bubbles, Beach Ball
-      for (const tr of treats) {
-        tr.age += dt;
-        ctx!.fillStyle = tr.color;
-        ctx!.beginPath();
-        ctx!.arc(tr.x, tr.y + Math.sin(elapsed * 5 + tr.id) * 2.5, 6.5, 0, Math.PI * 2);
-        ctx!.fill();
-      }
+      for (const tr of treatsRef.current) { tr.age += dt; ctx!.fillStyle = tr.color; ctx!.beginPath(); ctx!.arc(tr.x, tr.y + Math.sin(elapsed * 5 + tr.id) * 2.5, 6.5, 0, Math.PI * 2); ctx!.fill(); }
       for (let i = coinsRef.current.length - 1; i >= 0; i--) {
         const c = coinsRef.current[i]; c.age += dt;
         if (c.age > 18) { coinsRef.current.splice(i, 1); continue; }
@@ -1492,60 +1412,27 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
         ctx!.strokeStyle = 'rgba(255,255,255,0.75)'; ctx!.lineWidth = 1.4;
         ctx!.beginPath(); ctx!.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx!.stroke();
       }
-      if (ball.active) {
-        ball.x = Math.max(30, Math.min(WORLD_WIDTH - 30, ball.x + ball.vx * dt));
-        ball.y = Math.max(layout.minY, Math.min(layout.maxY, ball.y + ball.vy * dt));
-        ball.vx *= Math.pow(0.6, dt); ball.vy *= Math.pow(0.6, dt);
-        ball.z += ball.vz * dt; ball.vz -= 520 * dt;
-        if (ball.z < 0) { ball.z = 0; ball.vz = Math.abs(ball.vz) > 40 ? -ball.vz * 0.6 : 0; }
-        ctx!.fillStyle = '#38bdf8'; ctx!.beginPath(); ctx!.arc(ball.x, ball.y - ball.z - 8, 12, 0, Math.PI * 2); ctx!.fill();
+      if (ballRef.current.active) {
+        const b = ballRef.current;
+        b.x = Math.max(30, Math.min(WORLD_WIDTH - 30, b.x + b.vx * dt)); b.y = Math.max(layout.minY, Math.min(layout.maxY, b.y + b.vy * dt));
+        b.vx *= Math.pow(0.6, dt); b.vy *= Math.pow(0.6, dt); b.z += b.vz * dt; b.vz -= 520 * dt;
+        if (b.z < 0) { b.z = 0; b.vz = Math.abs(b.vz) > 40 ? -b.vz * 0.6 : 0; }
+        ctx!.fillStyle = '#38bdf8'; ctx!.beginPath(); ctx!.arc(b.x, b.y - b.z - 8, 12, 0, Math.PI * 2); ctx!.fill();
       }
 
-      // DRAW DEPTH-SORTED LIVING SPRITES WITH 5-SLOT VISUAL GEAR!
-      const drawOrder = [...actors].sort((a, b) => {
-        const ay = a.state === 'tree_perch' || a.state === 'climb_up' ? a.y + 120 : a.y;
-        const by = b.state === 'tree_perch' || b.state === 'climb_up' ? b.y + 120 : b.y;
-        return ay - by;
-      });
-
+      // DEPTH-SORTED LIVING SPRITES WITH 5-SLOT VISUAL GEAR!
+      const drawOrder = [...actors].sort((a, b) => (a.state === 'tree_perch' ? a.y + 120 : a.y) - (b.state === 'tree_perch' ? b.y + 120 : b.y));
       for (const a of drawOrder) {
-        // Cull sprites far outside viewport for effortless 60fps
         if (a.x < camX - 110 || a.x > camX + w + 110) continue;
-
         const img = imgCacheRef.current.get(a.sprite.id);
-        const grabbed = dragId === a.sprite.id;
-        const moving = Math.hypot(a.vx, a.vy) > 6;
         const perched = a.state === 'tree_perch';
-        const smoking = a.state === 'smoke_break';
-        const napping = a.state === 'tree_nap' || a.state === 'rest' || a.state === 'dazed';
-        const isGaming = Boolean(a.eventId && sim.events.some((e) => e.id === a.eventId && e.kind === 'tv_console' && e.phase === 'playing'));
-        const isDancing = partyRef.current > 0 || bb.active || Boolean(a.eventId && sim.events.some((e) => e.id === a.eventId && e.kind === 'boombox_jam'));
         const drawX = a.x + (perched && a.treeId && sim.treeShake[a.treeId] ? Math.sin(elapsed * 36) * 4.5 : 0);
-        const bobOffset = grabbed || perched || smoking ? 0 : napping ? Math.sin(a.phase * 0.6) * 1.1 : Math.abs(Math.sin(a.phase)) * 3.5;
-        const drawY = a.y - a.hopHeight - bobOffset;
+        const drawY = a.y - a.hopHeight - (perched ? 0 : Math.abs(Math.sin(a.phase)) * 3.5);
         const loadout = economyRef.current ? getSpriteLoadout(a.sprite.id, economyRef.current) : undefined;
 
-        if (!perched && a.state !== 'climb_up') {
-          ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)';
-          ctx!.beginPath();
-          ctx!.ellipse(drawX, a.y - 1, Math.max(10, a.size * 0.3), a.size * 0.095, 0, 0, Math.PI * 2);
-          ctx!.fill();
-        }
-        if (selectedIdRef.current === a.sprite.id) {
-          ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 2.4;
-          ctx!.beginPath(); ctx!.ellipse(drawX, a.y - 1, a.size * 0.4, a.size * 0.13, 0, 0, Math.PI * 2); ctx!.stroke();
-        } else if (a.team) {
-          ctx!.strokeStyle = a.team === 'A' ? '#22d3ee' : '#f472b6'; ctx!.lineWidth = 2.4;
-          ctx!.beginPath(); ctx!.ellipse(drawX, a.y - 1, a.size * 0.36, a.size * 0.12, 0, 0, Math.PI * 2); ctx!.stroke();
-        }
+        if (!perched) { ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)'; ctx!.beginPath(); ctx!.ellipse(drawX, a.y - 1, a.size * 0.3, a.size * 0.095, 0, 0, Math.PI * 2); ctx!.fill(); }
+        if (selectedIdRef.current === a.sprite.id) { ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 2.4; ctx!.beginPath(); ctx!.ellipse(drawX, a.y - 1, a.size * 0.4, a.size * 0.13, 0, 0, Math.PI * 2); ctx!.stroke(); }
 
-        // Skateboard under skater
-        if (a.state === 'skate_ollie') {
-          ctx!.fillStyle = '#fb7185';
-          ctx!.beginPath(); ctx!.roundRect(drawX - 18, drawY - 2, 36, 6, 3); ctx!.fill();
-        }
-
-        // SHARED 5-SLOT VISUAL GEAR RENDERER!
         drawArticulatedSpriteWithGear(ctx!, a.sprite, img, {
           x: drawX,
           y: drawY,
@@ -1554,17 +1441,16 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
           elapsed,
           phase: a.phase,
           walkPhase: a.walkPhase,
-          moving,
-          dancing: isDancing,
-          grabbed,
+          moving: Math.hypot(a.vx, a.vy) > 6,
+          dancing: partyRef.current > 0 || boomboxRef.current.active,
+          grabbed: dragId === a.sprite.id,
           perched,
-          smoking,
-          napping,
-          gaming: isGaming,
+          smoking: a.state === 'smoke_break',
+          napping: a.state === 'tree_nap' || a.state === 'rest' || a.state === 'dazed',
+          gaming: Boolean(a.eventId && sim.events.some((e) => e.id === a.eventId && e.kind === 'tv_console' && e.phase === 'playing')),
           mining: a.state === 'mine_ore',
           hopHeight: a.hopHeight,
-          squash: grabbed ? 0.92 : a.hopHeight > 6 ? 0.93 : 1 + Math.sin(a.phase * 2) * 0.025,
-          blinkClosed: a.blinkDuration > 0 || a.faceMood === 'sleepy' || napping,
+          blinkClosed: a.blinkDuration > 0 || a.faceMood === 'sleepy',
           talkOpen: a.talkTimer > 0,
           surprised: a.faceMood === 'surprised',
           teamColor: a.team ? (a.team === 'A' ? '#22d3ee' : '#f472b6') : null,
@@ -1572,91 +1458,59 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
           loadout,
         });
 
-        // Subtle Low-Need Warning Icon OR Expressive Thought Bubble
         const lowIcon = getLowNeedIcon(a);
         const badgeIcon = lowIcon || (a.thoughtTimer > 0 ? a.thoughtIcon : '');
         if (badgeIcon && a.emoteTimer <= 0) {
-          ctx!.save();
-          ctx!.font = '800 12px Inter, sans-serif';
+          ctx!.save(); ctx!.font = '800 12px Inter, sans-serif';
           const pw = Math.max(28, ctx!.measureText(badgeIcon).width + 14);
-          const bx = drawX + a.facing * 10;
-          const by = drawY - a.size - 4;
+          const bx = drawX + a.facing * 10, by = drawY - a.size - 4;
           ctx!.fillStyle = lowIcon ? 'rgba(244, 63, 94, 0.92)' : 'rgba(255, 255, 255, 0.94)';
           ctx!.beginPath(); ctx!.roundRect(bx - pw / 2, by - 14, pw, 20, 10); ctx!.fill();
-          ctx!.fillStyle = lowIcon ? '#ffffff' : '#0f172a';
-          ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
-          ctx!.fillText(badgeIcon, bx, by - 3.5);
-          ctx!.restore();
+          ctx!.fillStyle = lowIcon ? '#ffffff' : '#0f172a'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
+          ctx!.fillText(badgeIcon, bx, by - 3.5); ctx!.restore();
         }
-
-        // Comic Speech Bubble
         if (a.emoteTimer > 0 && a.emote) {
-          ctx!.save();
-          ctx!.font = '800 11px Inter, sans-serif';
+          ctx!.save(); ctx!.font = '800 11px Inter, sans-serif';
           const pillW = Math.max(36, ctx!.measureText(a.emote).width + 18);
           const by = drawY - a.size - 4;
-          ctx!.fillStyle = 'rgba(20, 17, 52, 0.94)';
-          ctx!.strokeStyle = '#67e8f9'; ctx!.lineWidth = 1.5;
+          ctx!.fillStyle = 'rgba(20, 17, 52, 0.94)'; ctx!.strokeStyle = '#67e8f9'; ctx!.lineWidth = 1.5;
           ctx!.beginPath(); ctx!.roundRect(drawX - pillW / 2, by - 16, pillW, 22, 11); ctx!.fill(); ctx!.stroke();
           ctx!.fillStyle = '#fef9c3'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
-          ctx!.fillText(a.emote, drawX, by - 5);
-          ctx!.restore();
+          ctx!.fillText(a.emote, drawX, by - 5); ctx!.restore();
         }
       }
 
-      // Smoke Puffs, Falling Leaves & Burst Particles
-      for (const p of sim.smokePuffs) {
-        ctx!.fillStyle = `rgba(226, 232, 240, ${((1 - p.life / p.maxLife) * 0.5).toFixed(2)})`;
-        ctx!.fillRect(p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r);
-      }
-      for (const lf of sim.fallingLeaves) {
-        ctx!.fillStyle = lf.color;
-        ctx!.fillRect(lf.x - 3, lf.y - 2, 6, 4);
-      }
+      // Particles & Smoke
+      for (const p of sim.smokePuffs) { ctx!.fillStyle = `rgba(226, 232, 240, ${((1 - p.life / p.maxLife) * 0.5).toFixed(2)})`; ctx!.fillRect(p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r); }
+      for (const lf of sim.fallingLeaves) { ctx!.fillStyle = lf.color; ctx!.fillRect(lf.x - 3, lf.y - 2, 6, 4); }
       for (let i = particlesRef.current.length - 1; i >= 0; i--) {
         const p = particlesRef.current[i]; p.life += dt;
         if (p.life >= p.maxLife) { particlesRef.current.splice(i, 1); continue; }
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (!p.text) p.vy += 140 * dt;
-        ctx!.save();
-        ctx!.globalAlpha = 1 - p.life / p.maxLife;
-        if (p.text) {
-          ctx!.fillStyle = p.color; ctx!.font = `900 ${p.size}px Inter, sans-serif`; ctx!.textAlign = 'center';
-          ctx!.fillText(p.text, p.x, p.y);
-        } else {
-          ctx!.fillStyle = p.color; ctx!.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
-        }
+        p.x += p.vx * dt; p.y += p.vy * dt; if (!p.text) p.vy += 140 * dt;
+        ctx!.save(); ctx!.globalAlpha = 1 - p.life / p.maxLife;
+        if (p.text) { ctx!.fillStyle = p.color; ctx!.font = `900 ${p.size}px Inter, sans-serif`; ctx!.textAlign = 'center'; ctx!.fillText(p.text, p.x, p.y); }
+        else { ctx!.fillStyle = p.color; ctx!.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size); }
         ctx!.restore();
       }
-      ctx!.restore(); // ========== END WORLD CAMERA TRANSFORM ==========
 
-      // SCREEN-SPACE WEATHER EFFECTS (RAIN / BLIZZARD / HEATWAVE!)
+      // 3. SOFT ADDITIVE DUSK/NIGHT LIGHT HALOS!
+      drawNightAdditiveLighting(layout, sim, actors, camX, w, elapsed);
+      ctx!.restore();
+
+      // 4. SCREEN-SPACE WEATHER PARTICLES
       if (sim.weather === 'rain') {
-        ctx!.fillStyle = 'rgba(15, 23, 42, 0.22)';
-        ctx!.fillRect(0, 0, w, h);
-        ctx!.strokeStyle = 'rgba(125, 211, 252, 0.55)';
-        ctx!.lineWidth = 1.4;
-        for (const d of weatherDrops) {
-          d.y = (d.y + d.spd * dt) % h;
-          d.x = (d.x - 40 * dt + w) % w;
-          ctx!.beginPath(); ctx!.moveTo(d.x, d.y); ctx!.lineTo(d.x - 4, d.y + 12); ctx!.stroke();
-        }
+        ctx!.fillStyle = 'rgba(15, 23, 42, 0.2)'; ctx!.fillRect(0, 0, w, h);
+        ctx!.strokeStyle = 'rgba(125, 211, 252, 0.55)'; ctx!.lineWidth = 1.4;
+        for (const d of weatherDrops) { d.y = (d.y + d.spd * dt) % h; d.x = (d.x - 40 * dt + w) % w; ctx!.beginPath(); ctx!.moveTo(d.x, d.y); ctx!.lineTo(d.x - 4, d.y + 12); ctx!.stroke(); }
       } else if (sim.weather === 'blizzard') {
-        ctx!.fillStyle = 'rgba(186, 230, 253, 0.16)';
-        ctx!.fillRect(0, 0, w, h);
+        ctx!.fillStyle = 'rgba(186, 230, 253, 0.16)'; ctx!.fillRect(0, 0, w, h);
         ctx!.fillStyle = 'rgba(255, 255, 255, 0.82)';
-        for (const d of weatherDrops) {
-          d.y = (d.y + d.spd * 0.35 * dt) % h;
-          d.x = (d.x - 65 * dt + w) % w;
-          ctx!.beginPath(); ctx!.arc(d.x, d.y, d.size, 0, Math.PI * 2); ctx!.fill();
-        }
+        for (const d of weatherDrops) { d.y = (d.y + d.spd * 0.35 * dt) % h; d.x = (d.x - 65 * dt + w) % w; ctx!.beginPath(); ctx!.arc(d.x, d.y, d.size, 0, Math.PI * 2); ctx!.fill(); }
       } else if (sim.weather === 'heatwave') {
-        ctx!.fillStyle = 'rgba(251, 146, 60, 0.12)';
-        ctx!.fillRect(0, 0, w, h);
+        ctx!.fillStyle = 'rgba(251, 146, 60, 0.11)'; ctx!.fillRect(0, 0, w, h);
       }
 
       drawMinimap(sim, actors, w, camX);
-
       rafId = window.requestAnimationFrame(loop);
     }
 
@@ -1664,366 +1518,101 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  const selectedLoadout = selectedSprite && economy ? getSpriteLoadout(selectedSprite.id, economy) : {};
-  const selectedStats = computeSpriteGearStats(selectedLoadout);
+  const selectedStats = selectedSprite && economy ? computeSpriteGearStats(getSpriteLoadout(selectedSprite.id, economy)) : null;
 
   return (
-    <div className="space-y-3">
-      <section ref={stageRef} className="cabinet-frame overflow-hidden rounded-3xl">
-        {/* TOP HUD BAR: Zone Quick-Jumps + Wardrobe + Loot Boxes + Campfire + Toys */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-300/20 bg-[#191642]/95 px-3.5 py-2.5">
-          {/* 5 Scrollable Zone Quick-Jumps */}
-          <div className="flex flex-wrap items-center gap-1">
-            {WORLD_ZONES.map((z) => (
-              <button
-                key={z.id}
-                type="button"
-                onClick={() => jumpToZone(z.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-extrabold transition ${
-                  activeZone === z.id
-                    ? 'border-white/55 bg-white/18 text-white shadow'
-                    : 'border-indigo-300/20 bg-[#110e2c] text-indigo-200/80 hover:border-cyan-300/45 hover:text-white'
-                }`}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: z.color }} aria-hidden="true" />
-                <span>{z.short}</span>
-              </button>
-            ))}
+    <div
+      ref={stageRef}
+      className={
+        fullViewport
+          ? 'relative h-[100dvh] w-full overflow-hidden bg-[#0b0824] select-none'
+          : 'cabinet-frame relative h-[560px] w-full overflow-hidden rounded-3xl select-none sm:h-[620px]'
+      }
+    >
+      {/* FULL-BLEED 60FPS WORLD CANVAS */}
+      <canvas
+        ref={canvasRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onWheel={handleCanvasWheel}
+        onPointerLeave={() => { laserPosRef.current.visible = false; setHoveredPortal(null); }}
+        className={`block h-full w-full touch-none ${
+          hoveredPortal ? 'cursor-pointer' : laserMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+        }`}
+        aria-label="Full-Viewport Living Sprite World"
+      />
 
-            {isFreeStarterEligible && (
-              <button
-                type="button"
-                onClick={() => setShowStarterModal(true)}
-                className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px]"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Hatch Starter</span>
-              </button>
-            )}
-          </div>
-
-          {/* Core Play-to-Deck-Out & Survival Actions */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setWardrobeSpriteId(selectedSprite?.id ?? wallet?.equippedSpriteId ?? roster[0]?.sprite.id ?? null);
-                setWardrobeOpen(true);
-              }}
-              className="btn-arcade btn-arcade-cyan rounded-xl px-2.5 py-1.5 text-xs"
-            >
-              <Shirt className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Deck Out</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLootBoxOpen(true)}
-              className="btn-arcade btn-arcade-gold rounded-xl px-2.5 py-1.5 text-xs"
-            >
-              <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Boxes ({totalUnopenedBoxes})</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePlaceCampfire}
-              title="Place a Campfire from your Supply Stash"
-              className="btn-arcade btn-arcade-pink rounded-xl px-2.5 py-1.5 text-xs"
-            >
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Fire ({economy?.supplies.campfire_kit ?? 0})</span>
-            </button>
-            <button type="button" onClick={handleDropTreatsButton} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-xs">
-              <Cookie className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{feedClaimed ? 'Treats' : 'Feed +15'}</span>
-            </button>
-            <button type="button" onClick={handleTossBeachBall} className={`btn-arcade rounded-xl px-2 py-1.5 text-xs ${ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'}`} aria-label="Beach Ball">
-              <CircleDot className="h-3.5 w-3.5" />
-            </button>
-            <button type="button" onClick={handleToggleLaser} className={`btn-arcade rounded-xl px-2 py-1.5 text-xs ${laserMode ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`} aria-label="Laser Pointer">
-              <Crosshair className="h-3.5 w-3.5" />
-            </button>
-            <button type="button" onClick={handleToggleBoombox} className={`btn-arcade rounded-xl px-2 py-1.5 text-xs ${boomboxOn ? 'btn-arcade-gold' : 'btn-arcade-indigo'}`} aria-label="Boombox">
-              <Music className="h-3.5 w-3.5" />
-            </button>
-            <button type="button" onClick={handleBlowBubbles} className="btn-arcade btn-arcade-indigo rounded-xl px-2 py-1.5 text-xs" aria-label="Bubbles">
-              <Wind className="h-3.5 w-3.5 text-cyan-300" />
-            </button>
-            <button type="button" onClick={handleWhistleGather} className="btn-arcade btn-arcade-indigo rounded-xl px-2 py-1.5 text-xs" aria-label="Call Sprites">
-              <Megaphone className="h-3.5 w-3.5 text-amber-300" />
-            </button>
-            <button type="button" onClick={handleDanceParty} className={`btn-arcade rounded-xl px-2 py-1.5 text-xs ${partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`} aria-label="Dance Party">
-              <PartyPopper className="h-3.5 w-3.5" />
-            </button>
-            <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} className="btn-arcade btn-arcade-indigo rounded-xl p-1.5">
-              {muted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-300" />}
-            </button>
-            <button type="button" onClick={handleFullscreen} aria-label="Fullscreen" className="btn-arcade btn-arcade-indigo rounded-xl p-1.5">
-              <Maximize2 className="h-3.5 w-3.5 text-cyan-300" />
-            </button>
-          </div>
-        </div>
-
-        {/* FULL-WIDTH SCROLLABLE 60FPS WORLD CANVAS */}
-        <div className={`relative w-full select-none ${heroMode ? 'h-[500px] sm:h-[560px] lg:h-[600px]' : 'h-[480px] sm:h-[540px]'}`}>
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onWheel={handleCanvasWheel}
-            onPointerLeave={() => { laserPosRef.current.visible = false; }}
-            className={`block h-full w-full touch-none ${laserMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
-            aria-label="Scrollable 5-Zone Living Sprite World"
-          />
-
-          {/* Top-Left Status Pills + Dynamic Weather Badge */}
-          <div className="pointer-events-none absolute left-3.5 top-3.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-[#110e2d]/85 px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-emerald-200 backdrop-blur-md">
-              <Compass className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              <span>{totalUnlocked.toLocaleString()} / {ARCADE_SPRITES.length.toLocaleString()}</span>
-            </span>
-
-            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-[#110e2d]/85 px-2.5 py-1 text-[11px] font-extrabold text-cyan-100 backdrop-blur-md">
-              {weatherState === 'rain' ? (
-                <><CloudRain className="h-3.5 w-3.5 text-sky-300" /><span>Rainstorm</span></>
-              ) : weatherState === 'blizzard' ? (
-                <><Snowflake className="h-3.5 w-3.5 text-cyan-200" /><span>Blizzard</span></>
-              ) : weatherState === 'heatwave' ? (
-                <><Sun className="h-3.5 w-3.5 text-amber-300" /><span>Heatwave</span></>
-              ) : (
-                <><Sparkles className="h-3 w-3 text-emerald-300" /><span>Clear</span></>
-              )}
-            </span>
-
-            {petCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/20 px-2 py-1 text-[11px] font-extrabold text-rose-100 backdrop-blur-md">
-                <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
-                <span>{petCount}</span>
+      {/* ========== TOP-LEFT TRANSLUCENT GLASS HUD (AVATAR + LEVEL + TOKENS + MENU) ========== */}
+      <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => { setWardrobeSpriteId(equippedSprite.id); setWardrobeOpen(true); }}
+          title="Open Sprite Wardrobe"
+          className="group flex items-center gap-2 rounded-2xl border border-white/20 bg-[#120e32]/75 py-1.5 pl-1.5 pr-3 shadow-xl backdrop-blur-xl transition hover:border-cyan-300/60"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/35 bg-[#1b164c] transition group-hover:scale-105">
+            <SpriteAvatar sprite={equippedSprite} className="h-8 w-8" animate={false} />
+          </span>
+          <div className="text-left leading-tight">
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-xs font-extrabold text-white">Lv.{playerLevel.level}</span>
+              <span className="hidden text-[10.5px] font-bold tabular-nums text-cyan-300 sm:inline">
+                {(economy?.points ?? 0).toLocaleString()} Pts
               </span>
-            )}
-            {coinsFound > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/20 px-2 py-1 text-[11px] font-extrabold text-amber-100 backdrop-blur-md">
-                <Coins className="h-3 w-3 text-amber-300" />
-                <span>{coinsFound}/{MAX_DAILY_WORLD_COINS}</span>
-              </span>
-            )}
-          </div>
-
-          {/* INTERACTIVE MINIMAP (BOTTOM-RIGHT!) */}
-          <div className="absolute bottom-3 right-3 z-10 hidden overflow-hidden rounded-xl border border-indigo-300/35 bg-[#0f0c29]/90 p-1 shadow-xl backdrop-blur-md sm:block">
-            <canvas
-              ref={minimapRef}
-              onClick={handleMinimapClick}
-              className="block h-[34px] w-[240px] cursor-pointer rounded-lg"
-              title="Click anywhere on the minimap to jump camera"
-              aria-label="World Minimap"
-            />
-          </div>
-
-          {/* CLICK INSPECT CARD (VITALS + 5-SLOT GEAR + FOLLOW + GIFT SUPPLIES!) */}
-          {selectedSprite && (
-            <div className="absolute right-3.5 top-3.5 z-10 w-[290px] max-w-[calc(100%-1.75rem)] rounded-2xl border border-indigo-300/40 bg-[#120f31]/95 p-3 shadow-2xl shadow-black/65 backdrop-blur-md">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-300/30 bg-[#1c184c]">
-                    <SpriteAvatar sprite={selectedSprite} className="h-9 w-9" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-display text-sm font-extrabold text-white">
-                        {selectedSprite.name}
-                      </span>
-                      <span className="shrink-0 rounded-full border border-amber-300/35 bg-amber-400/15 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-200">
-                        {inspectSnap.coins}🪙
-                      </span>
-                    </div>
-                    <div className="mt-0.5 truncate text-[11px] font-bold text-emerald-300">
-                      {inspectSnap.activity}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setFollowSelected((v) => !v)}
-                    title="Follow camera lock"
-                    className={`rounded-lg px-1.5 py-1 text-[10px] font-extrabold transition ${
-                      followSelected ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-cyan-200 hover:bg-white/20'
-                    }`}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setSelectedSprite(null); setFollowSelected(false); }}
-                    aria-label="Close inspect card"
-                    className="rounded-lg p-1 text-indigo-200/70 hover:bg-white/10 hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* 4 Survival Vitals Bars */}
-              <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1 text-[10px] font-bold">
-                {[
-                  { label: '🍖 Food', val: inspectSnap.hunger, col: 'bg-amber-400' },
-                  { label: '💧 Water', val: inspectSnap.thirst, col: 'bg-sky-400' },
-                  { label: '🔥 Warm', val: inspectSnap.warmth, col: 'bg-orange-400' },
-                  { label: '❤️ HP', val: inspectSnap.health, col: 'bg-emerald-400' },
-                ].map((bar) => (
-                  <div key={bar.label}>
-                    <div className="flex justify-between text-indigo-100/85">
-                      <span>{bar.label}</span>
-                      <span className="tabular-nums">{bar.val}%</span>
-                    </div>
-                    <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div className={`h-full rounded-full ${bar.col}`} style={{ width: `${bar.val}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Traits + Equipped Gear Summary */}
-              <div className="mt-2 flex flex-wrap gap-1">
-                {selectedSprite.traits.map((trait) => (
-                  <span key={trait} className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${TRAIT_META[trait].badgeClass}`}>
-                    {TRAIT_META[trait].label}
-                  </span>
-                ))}
-                {selectedStats.equippedCount > 0 && (
-                  <span className="rounded-full border border-amber-300/45 bg-amber-400/15 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-200">
-                    {selectedStats.equippedCount}/5 Gear
-                  </span>
-                )}
-              </div>
-
-              {/* Personal Bag & Carried Items */}
-              <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-indigo-100/80">
-                <span>Bag: 🍖{inspectSnap.bagFood} 💧{inspectSnap.bagWater} 🩹{inspectSnap.bagMedkit}</span>
-                {selectedSprite.carriedItems.map((it) => (
-                  <span key={it} className="rounded bg-white/10 px-1.5 py-0.5 text-white">
-                    {CARRIED_ITEM_META[it].icon}
-                  </span>
-                ))}
-              </div>
-
-              {/* Gift Supply Micro-Row */}
-              <div className="mt-2 flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleGiftSupply('snack_ration')}
-                  className="flex-1 rounded-lg border border-amber-400/35 bg-amber-400/12 py-1 text-[10px] font-bold text-amber-100 hover:bg-amber-400/25"
-                >
-                  🍖 ({economy?.supplies.snack_ration ?? 0})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGiftSupply('water_canteen')}
-                  className="flex-1 rounded-lg border border-sky-400/35 bg-sky-400/12 py-1 text-[10px] font-bold text-sky-100 hover:bg-sky-400/25"
-                >
-                  💧 ({economy?.supplies.water_canteen ?? 0})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGiftSupply('medkit')}
-                  className="flex-1 rounded-lg border border-emerald-400/35 bg-emerald-400/12 py-1 text-[10px] font-bold text-emerald-100 hover:bg-emerald-400/25"
-                >
-                  🩹 ({economy?.supplies.medkit ?? 0})
-                </button>
-              </div>
-
-              {/* Deck Out / Gear + Equip Buttons */}
-              <div className="mt-2 flex items-center gap-1.5 border-t border-white/10 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWardrobeSpriteId(selectedSprite.id);
-                    setWardrobeOpen(true);
-                  }}
-                  className="btn-arcade btn-arcade-cyan flex-1 justify-center rounded-xl px-2.5 py-1.5 text-[11px]"
-                >
-                  <Shirt className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Deck Out / Gear</span>
-                </button>
-                {!selectedIsNeighbor && (
-                  <button
-                    type="button"
-                    onClick={handleEquipSelected}
-                    disabled={wallet?.equippedSpriteId === selectedSprite.id}
-                    className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px] disabled:opacity-55"
-                  >
-                    <Check className="h-3 w-3" />
-                    <span>{wallet?.equippedSpriteId === selectedSprite.id ? 'Active' : 'Co-Pilot'}</span>
-                  </button>
-                )}
-              </div>
             </div>
-          )}
-
-          {/* SLIM COLLAPSIBLE 1-LINE LIVE TICKER (BOTTOM-LEFT!) */}
-          <div className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-17rem)] sm:max-w-[58%]">
-            {tickerCollapsed ? (
-              <button
-                type="button"
-                onClick={() => setTickerCollapsed(false)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/45 bg-[#120f31]/90 px-3 py-1.5 text-[11px] font-extrabold text-cyan-200 shadow-lg backdrop-blur-md"
-              >
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                <span>Live Feed</span>
-                <ChevronUp className="h-3.5 w-3.5" />
-              </button>
-            ) : (
-              <div
-                role="status"
-                aria-live="polite"
-                className="inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-300/50 bg-[#120f31]/92 py-1.5 pl-3 pr-2 text-xs font-bold text-white shadow-xl backdrop-blur-md"
-              >
-                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
-                <span className="truncate">{liveTicker}</span>
-                <button
-                  type="button"
-                  onClick={() => setTickerCollapsed(true)}
-                  aria-label="Collapse live ticker"
-                  className="ml-1 shrink-0 rounded-full p-0.5 text-indigo-200/75 hover:bg-white/10 hover:text-white"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] font-extrabold tabular-nums text-amber-300">
+              <Coins className="h-3 w-3" aria-hidden="true" />
+              <span>{(wallet?.tokens ?? 60).toLocaleString()}T</span>
+            </div>
           </div>
+        </button>
 
-          {/* FREE STARTER EGG MODAL */}
-          {showStarterModal && isFreeStarterEligible && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0a0820]/78 p-4 backdrop-blur-sm">
-              <div className="relative w-full max-w-lg rounded-3xl border-2 border-amber-300/55 bg-[#181442]/96 p-5 text-center shadow-2xl">
-                {heroMode && (
-                  <button
-                    type="button"
-                    onClick={() => setShowStarterModal(false)}
-                    aria-label="Close starter picker"
-                    className="absolute right-3.5 top-3.5 rounded-lg p-1.5 text-indigo-200/75 hover:bg-white/10 hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
-                  Free Welcome Starter
-                </span>
-                <h2 className="mt-2 font-display text-2xl font-extrabold text-white">
-                  Pick Your First Sprite!
-                </h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                  {STARTER_EGGS.map((egg) => (
+        {/* Compact Menu Drawer Trigger */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Open Navigation Menu"
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/75 px-3 py-2.5 text-xs font-extrabold text-white shadow-xl backdrop-blur-xl transition hover:border-emerald-300/60"
+          >
+            <Menu className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+            <span className="hidden sm:inline">Menu</span>
+          </button>
+
+          {menuOpen && (
+            <div className="absolute left-0 top-12 z-30 w-56 rounded-2xl border border-white/20 bg-[#120e32]/95 p-2 shadow-2xl backdrop-blur-xl">
+              <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
+                VibeArcade.gg
+              </div>
+              {[
+                { href: '/prizes', label: 'Vending, Lotto & Gear Shop', accent: 'text-amber-200' },
+                { href: '/play', label: 'Arcade & All 23 Games', accent: 'text-emerald-200' },
+                { href: '/games', label: 'Full Catalog & Genres', accent: 'text-cyan-200' },
+                { href: '/submit', label: 'Submit a Game', accent: 'text-indigo-100' },
+              ].map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className={`block rounded-xl px-2.5 py-2 text-xs font-bold transition hover:bg-white/10 ${link.accent}`}
+                >
+                  {link.label}
+                </a>
+              ))}
+              <div className="mt-1.5 border-t border-white/10 pt-2">
+                <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
+                  Biome Theme
+                </div>
+                <div className="grid grid-cols-2 gap-1 px-1">
+                  {BIOMES.map((b) => (
                     <button
-                      key={egg.seriesId}
+                      key={b.id}
                       type="button"
-                      onClick={() => handleHatchStarter(egg.seriesId, egg.biome)}
-                      className={`group flex flex-col items-center rounded-2xl border-2 bg-[#100d2a] p-4 transition hover:-translate-y-1 ${egg.ring}`}
+                      onClick={() => { setBiome(b.id); setMenuOpen(false); }}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-bold ${biome === b.id ? 'bg-white/20 text-white' : 'text-indigo-200/80 hover:bg-white/10'}`}
                     >
-                      <span className="font-display text-sm font-extrabold text-white">{egg.title}</span>
-                      <span className="btn-arcade-mint mt-3 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase">Hatch</span>
+                      {b.name}
                     </button>
                   ))}
                 </div>
@@ -2031,76 +1620,307 @@ export default function SpriteWorldHabitat({ heroMode = false }: SpriteWorldHabi
             </div>
           )}
         </div>
+      </div>
 
-        {/* Slim Bottom Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-300/20 bg-[#17143c]/95 px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={seriesFilter}
-              onChange={(e) => {
-                const val = e.target.value as SpriteSeriesId | 'all';
-                setSeriesFilter(val);
-                if (val !== 'all') setBiome(getSeriesMeta(val).biome);
-              }}
-              aria-label="Filter by series"
-              className="rounded-xl border border-indigo-300/25 bg-[#100d2a] px-3 py-1.5 text-xs font-bold text-white outline-none"
-            >
-              <option value="all">All Sprites ({roster.length})</option>
-              {SPRITE_SERIES.map((s) => (
-                <option key={s.id} value={s.id}>{s.shortName}</option>
-              ))}
-            </select>
+      {isFreeStarterEligible && (
+        <button
+          type="button"
+          onClick={() => setShowStarterModal(true)}
+          className="btn-arcade btn-arcade-mint absolute left-3 top-[66px] z-20 rounded-2xl px-3 py-1.5 text-xs shadow-xl"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Hatch Starter</span>
+        </button>
+      )}
 
-            <div className="flex items-center gap-1">
-              {BIOMES.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setBiome(b.id)}
-                  className={`rounded-lg px-2 py-1 text-[10.5px] font-bold ${
-                    biome === b.id ? 'bg-white/18 text-white' : 'text-indigo-200/70 hover:text-white'
-                  }`}
-                >
-                  {b.name}
-                </button>
-              ))}
+      {/* ========== TOP-RIGHT TRANSLUCENT GLASS HUD (TIME + WEATHER + MINIMAP + CRATES/BOUNTIES) ========== */}
+      <div className="absolute right-3 top-3 z-20 flex items-center justify-end gap-1.5">
+        <div className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/75 px-2.5 py-2 text-[11px] font-extrabold text-white shadow-xl backdrop-blur-xl sm:px-3">
+          {timePhase === 'night' ? <Moon className="h-3.5 w-3.5 text-indigo-300" /> : timePhase === 'sunset' ? <Sunset className="h-3.5 w-3.5 text-orange-300" /> : timePhase === 'dawn' ? <Sunrise className="h-3.5 w-3.5 text-pink-300" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
+          <span className="hidden capitalize sm:inline">{timePhase}</span>
+          <span className="text-white/30">·</span>
+          {weatherState === 'rain' ? <CloudRain className="h-3.5 w-3.5 text-sky-300" /> : weatherState === 'blizzard' ? <Snowflake className="h-3.5 w-3.5 text-cyan-200" /> : weatherState === 'heatwave' ? <Sun className="h-3.5 w-3.5 text-orange-300" /> : <Sparkles className="h-3 w-3 text-emerald-300" />}
+          <span className="hidden capitalize md:inline">{weatherState}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMinimapOpen((v) => !v)}
+          aria-label="Toggle Minimap"
+          className={`inline-flex items-center gap-1 rounded-2xl border px-2.5 py-2 text-xs font-extrabold shadow-xl backdrop-blur-xl transition ${
+            minimapOpen ? 'border-cyan-300/60 bg-cyan-500/25 text-white' : 'border-white/20 bg-[#120e32]/75 text-indigo-100'
+          }`}
+        >
+          <MapIcon className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setBountiesOpen(true)}
+          className="relative inline-flex items-center gap-1.5 rounded-2xl border border-amber-300/50 bg-[#18133a]/82 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-xl backdrop-blur-xl transition hover:border-amber-200"
+        >
+          {(totalUnopenedBoxes > 0 || hasClaimableBounty) && (
+            <span className="absolute -right-1 -top-1 flex h-3 w-3">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-80" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400" />
+            </span>
+          )}
+          <Target className="h-3.5 w-3.5 text-emerald-300" />
+          <span className="hidden sm:inline">Hunts</span>
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] text-amber-200">
+            <Gift className="h-3 w-3" />{totalUnopenedBoxes}
+          </span>
+        </button>
+      </div>
+
+      {/* TOGGLEABLE INTERACTIVE MINIMAP (BELOW TOP-RIGHT!) */}
+      {minimapOpen && (
+        <div className="absolute right-3 top-16 z-20 overflow-hidden rounded-2xl border border-white/20 bg-[#0e0b28]/82 p-1.5 shadow-2xl backdrop-blur-xl">
+          <canvas
+            ref={minimapRef}
+            onClick={handleMinimapClick}
+            className="block h-[38px] w-[210px] cursor-pointer rounded-xl sm:w-[260px]"
+            title="Click anywhere on the minimap to pan camera"
+            aria-label="Interactive World Minimap"
+          />
+        </div>
+      )}
+
+      {/* CLICK INSPECT CARD (BELOW MINIMAP / TOP-RIGHT!) */}
+      {selectedSprite && (
+        <div className="absolute right-3 top-32 z-20 w-[282px] max-w-[calc(100%-1.5rem)] rounded-2xl border border-white/25 bg-[#120e32]/92 p-3 shadow-2xl backdrop-blur-xl">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-[#1c184c]">
+                <SpriteAvatar sprite={selectedSprite} className="h-8 w-8" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate font-display text-sm font-extrabold text-white">{selectedSprite.name}</span>
+                  <span className="shrink-0 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-200">{inspectSnap.coins}🪙</span>
+                </div>
+                <div className="truncate text-[11px] font-bold text-emerald-300">{inspectSnap.activity}</div>
+              </div>
             </div>
-
-            {!heroMode && (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setShowNeighbors((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-xl border border-indigo-300/25 bg-[#100d2a] px-2.5 py-1 text-xs font-bold text-cyan-200"
+                onClick={() => setFollowSelected((v) => !v)}
+                title="Follow camera"
+                className={`rounded-lg p-1 text-xs ${followSelected ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-cyan-200'}`}
               >
-                <Users className="h-3.5 w-3.5" />
-                <span>{showNeighbors ? 'Neighbors On' : 'Mine Only'}</span>
+                <Eye className="h-3.5 w-3.5" />
               </button>
+              <button type="button" onClick={() => { setSelectedSprite(null); setFollowSelected(false); }} aria-label="Close" className="rounded-lg p-1 text-indigo-200/75 hover:bg-white/10 hover:text-white">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1 text-[10px] font-bold">
+            {[
+              { label: '🍖 Food', val: inspectSnap.hunger, col: 'bg-amber-400' },
+              { label: '💧 Water', val: inspectSnap.thirst, col: 'bg-sky-400' },
+              { label: '🔥 Warm', val: inspectSnap.warmth, col: 'bg-orange-400' },
+              { label: '❤️ HP', val: inspectSnap.health, col: 'bg-emerald-400' },
+            ].map((bar) => (
+              <div key={bar.label}>
+                <div className="flex justify-between text-indigo-100/85"><span>{bar.label}</span><span className="tabular-nums">{bar.val}%</span></div>
+                <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${bar.col}`} style={{ width: `${bar.val}%` }} /></div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-1">
+            {selectedSprite.traits.map((t) => (
+              <span key={t} className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${TRAIT_META[t].badgeClass}`}>{TRAIT_META[t].label}</span>
+            ))}
+            {selectedStats && selectedStats.equippedCount > 0 && (
+              <span className="rounded-full border border-amber-300/45 bg-amber-400/15 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-200">{selectedStats.equippedCount}/5 Gear</span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <a href="/play/crt-overload" className="btn-arcade btn-arcade-indigo rounded-xl px-3 py-1.5 text-xs">
-              CRT Overload
-            </a>
-            <a href="/play/turf-blitz" className="btn-arcade btn-arcade-indigo rounded-xl px-3 py-1.5 text-xs">
-              Turf Blitz
-            </a>
-            <a href="/prizes#gear-shop" className="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-1.5 text-xs">
-              <Gift className="h-3.5 w-3.5" />
-              <span>Gear &amp; Vending &rarr;</span>
-            </a>
+          <div className="mt-2 flex items-center gap-1">
+            <button type="button" onClick={() => handleGiftSupply('snack_ration')} className="flex-1 rounded-lg bg-amber-400/15 py-1 text-[10px] font-bold text-amber-100 hover:bg-amber-400/25">🍖 ({economy?.supplies.snack_ration ?? 0})</button>
+            <button type="button" onClick={() => handleGiftSupply('water_canteen')} className="flex-1 rounded-lg bg-sky-400/15 py-1 text-[10px] font-bold text-sky-100 hover:bg-sky-400/25">💧 ({economy?.supplies.water_canteen ?? 0})</button>
+            <button type="button" onClick={() => handleGiftSupply('medkit')} className="flex-1 rounded-lg bg-emerald-400/15 py-1 text-[10px] font-bold text-emerald-100 hover:bg-emerald-400/25">🩹 ({economy?.supplies.medkit ?? 0})</button>
+          </div>
+
+          <div className="mt-2 flex items-center gap-1.5 border-t border-white/10 pt-2">
+            <button type="button" onClick={() => { setWardrobeSpriteId(selectedSprite.id); setWardrobeOpen(true); }} className="btn-arcade btn-arcade-cyan flex-1 justify-center rounded-xl py-1.5 text-[11px]">
+              <Shirt className="h-3.5 w-3.5" /><span>Deck Out</span>
+            </button>
+            {!selectedIsNeighbor && (
+              <button type="button" onClick={() => setWallet(equipSprite(selectedSprite.id))} disabled={wallet?.equippedSpriteId === selectedSprite.id} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px] disabled:opacity-55">
+                <Check className="h-3 w-3" /><span>{wallet?.equippedSpriteId === selectedSprite.id ? 'Active' : 'Co-Pilot'}</span>
+              </button>
+            )}
           </div>
         </div>
-      </section>
+      )}
 
-      {/* Modals */}
-      <SpriteWardrobeModal
-        open={wardrobeOpen}
-        onClose={() => setWardrobeOpen(false)}
-        initialSpriteId={wardrobeSpriteId}
-        onOpenLootBoxes={() => setLootBoxOpen(true)}
-      />
+      {/* SLIM COLLAPSIBLE 1-LINE LIVE TICKER (ABOVE BOTTOM DOCK!) */}
+      <div className="absolute bottom-[74px] left-3 z-20 max-w-[calc(100%-1.5rem)] sm:bottom-20">
+        {tickerCollapsed ? (
+          <button type="button" onClick={() => setTickerCollapsed(false)} className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#120e32]/82 px-3 py-1 text-[11px] font-extrabold text-cyan-200 backdrop-blur-xl">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            <span>Live</span>
+            <ChevronUp className="h-3 w-3" />
+          </button>
+        ) : (
+          <div role="status" aria-live="polite" className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/20 bg-[#120e32]/82 py-1 pl-3 pr-2 text-[11.5px] font-bold text-white shadow-lg backdrop-blur-xl">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+            <span className="truncate">{liveTicker}</span>
+            <button type="button" onClick={() => setTickerCollapsed(true)} aria-label="Collapse ticker" className="rounded-full p-0.5 text-indigo-200/75 hover:bg-white/10 hover:text-white">
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ========== BOTTOM FLOATING GLASS DOCK (TOYS · CAMPFIRE · WARDROBE · EXPEDITIONS · ZONES) ========== */}
+      <div className="absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-white/20 bg-[#110d2e]/84 p-1.5 shadow-2xl backdrop-blur-xl">
+        {/* Expeditions Launcher Popover */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => { setExpeditionsOpen((v) => !v); setToysOpen(false); }}
+            className="btn-arcade btn-arcade-gold rounded-xl px-3 py-2 text-xs"
+          >
+            <Swords className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Play Games</span>
+          </button>
+          {expeditionsOpen && (
+            <div className="absolute bottom-12 left-0 z-30 w-64 rounded-2xl border border-white/20 bg-[#120e32]/96 p-2 shadow-2xl backdrop-blur-xl">
+              <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                World Portals · Launch in Theater
+              </div>
+              {WORLD_PORTALS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => { setExpeditionsOpen(false); setTheaterGame(p.id); }}
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
+                >
+                  <span>{p.minimapIcon} {p.subtitle.split(' · ')[0]}</span>
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] font-extrabold text-cyan-200">{p.badge}</span>
+                </button>
+              ))}
+              <a href="/play" className="mt-1 block rounded-xl border-t border-white/10 px-2.5 py-2 text-center text-[11px] font-extrabold text-emerald-300 hover:bg-white/10">
+                All 23 Arcade Games &rarr;
+              </a>
+            </div>
+          )}
+        </div>
+
+        {/* Deck Out Wardrobe */}
+        <button
+          type="button"
+          onClick={() => { setWardrobeSpriteId(selectedSprite?.id ?? equippedSprite.id); setWardrobeOpen(true); }}
+          className="btn-arcade btn-arcade-cyan rounded-xl px-3 py-2 text-xs"
+        >
+          <Shirt className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Deck Out</span>
+        </button>
+
+        {/* Place Campfire */}
+        <button
+          type="button"
+          onClick={handlePlaceCampfire}
+          title="Place Campfire"
+          className="btn-arcade btn-arcade-pink rounded-xl px-2.5 py-2 text-xs"
+        >
+          <Flame className="h-3.5 w-3.5" />
+          <span className="hidden md:inline">Fire ({economy?.supplies.campfire_kit ?? 0})</span>
+        </button>
+
+        {/* World Toys Popover */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => { setToysOpen((v) => !v); setExpeditionsOpen(false); }}
+            className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-2 text-xs"
+          >
+            <Cookie className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Toys</span>
+          </button>
+          {toysOpen && (
+            <div className="absolute bottom-12 left-1/2 z-30 flex -translate-x-1/2 flex-wrap justify-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/96 p-2.5 shadow-2xl backdrop-blur-xl w-[240px]">
+              <button type="button" onClick={handleDropTreatsButton} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px]"><Cookie className="h-3 w-3" /><span>{feedClaimed ? 'Treats' : 'Feed +15'}</span></button>
+              <button type="button" onClick={handleTossBeachBall} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'}`}><CircleDot className="h-3 w-3" /><span>Ball</span></button>
+              <button type="button" onClick={handleToggleLaser} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${laserMode ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><Crosshair className="h-3 w-3" /><span>Laser</span></button>
+              <button type="button" onClick={handleToggleBoombox} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${boomboxOn ? 'btn-arcade-gold' : 'btn-arcade-indigo'}`}><Music className="h-3 w-3" /><span>Jam</span></button>
+              <button type="button" onClick={handleBlowBubbles} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Wind className="h-3 w-3 text-cyan-300" /><span>Bubbles</span></button>
+              <button type="button" onClick={handleWhistleGather} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Megaphone className="h-3 w-3 text-amber-300" /><span>Call</span></button>
+              <button type="button" onClick={handleDanceParty} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><PartyPopper className="h-3 w-3" /><span>Party</span></button>
+              <button type="button" onClick={() => setMuted((m) => !m)} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]">{muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3 text-emerald-300" />}<span>{muted ? 'Muted' : 'SFX'}</span></button>
+            </div>
+          )}
+        </div>
+
+        {/* Divider */}
+        <span className="mx-0.5 h-6 w-px bg-white/15" aria-hidden="true" />
+
+        {/* Zone Quick-Jump Strip */}
+        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+          {WORLD_ZONES.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              onClick={() => jumpToZone(z.id)}
+              className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+                activeZone === z.id ? 'bg-white/22 text-white shadow' : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {z.short}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* FREE STARTER EGG MODAL */}
+      {showStarterModal && isFreeStarterEligible && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#0a0820]/78 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl border-2 border-amber-300/55 bg-[#181442]/96 p-5 text-center shadow-2xl">
+            <button type="button" onClick={() => setShowStarterModal(false)} aria-label="Close" className="absolute right-3.5 top-3.5 rounded-lg p-1.5 text-indigo-200/75 hover:bg-white/10 hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
+            <span className="inline-flex rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-extrabold uppercase text-emerald-300">Free Welcome Starter</span>
+            <h2 className="mt-2 font-display text-2xl font-extrabold text-white">Pick Your First Sprite!</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {STARTER_EGGS.map((egg) => (
+                <button key={egg.seriesId} type="button" onClick={() => handleHatchStarter(egg.seriesId, egg.biome)} className={`flex flex-col items-center rounded-2xl border-2 bg-[#100d2a] p-4 transition hover:-translate-y-1 ${egg.ring}`}>
+                  <span className="font-display text-sm font-extrabold text-white">{egg.title}</span>
+                  <span className="btn-arcade-mint mt-3 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase">Hatch</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HUNT BOUNTIES & AWARDS FROSTED OVERLAY */}
+      {bountiesOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070516]/82 p-3 backdrop-blur-md sm:p-5" role="dialog" aria-modal="true" aria-label="Hunt Bounties and Awards">
+          <div className="relative max-h-[90dvh] w-full max-w-4xl overflow-y-auto rounded-3xl">
+            <button type="button" onClick={() => setBountiesOpen(false)} aria-label="Close Hunts" className="absolute right-4 top-4 z-10 rounded-xl border border-white/15 bg-[#120e32] p-1.5 text-white hover:bg-white/15">
+              <X className="h-4 w-4" />
+            </button>
+            <HuntBountyPanel
+              compact
+              onOpenLootBoxes={() => {
+                setBountiesOpen(false);
+                setLootBoxOpen(true);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* WARDROBE, LOOT BOX & GAME THEATER OVERLAYS */}
+      <SpriteWardrobeModal open={wardrobeOpen} onClose={() => setWardrobeOpen(false)} initialSpriteId={wardrobeSpriteId} onOpenLootBoxes={() => setLootBoxOpen(true)} />
       <LootBoxModal open={lootBoxOpen} onClose={() => setLootBoxOpen(false)} />
+      <GameTheaterModal gameId={theaterGame} onClose={() => setTheaterGame(null)} onSwitchGame={(id) => setTheaterGame(id)} />
     </div>
   );
 }

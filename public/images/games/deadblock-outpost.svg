@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="55%" stop-color="#1f1829"/>
+      <stop offset="100%" stop-color="#1c1512"/>
+    </linearGradient>
+    <radialGradient id="campGlow" cx="0.5" cy="0.62" r="0.38">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.65"/>
+      <stop offset="55%" stop-color="#ea580c" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky)"/>
+  <rect width="800" height="450" fill="url(#campGlow)"/>
+  <!-- Moon & Ruined Skyline -->
+  <circle cx="670" cy="86" r="34" fill="#fef3c7" opacity="0.9"/>
+  <path d="M0 290 H85 V200 H135 V260 H185 V175 H255 V290 H540 V190 H610 V245 H680 V160 H740 V290 H800 V450 H0 Z" fill="#111521"/>
+  <!-- Quarantine Watchtower -->
+  <rect x="132" y="135" width="76" height="42" rx="6" fill="#292524" stroke="#f59e0b" stroke-width="3"/>
+  <line x1="148" y1="177" x2="132" y2="308" stroke="#78716c" stroke-width="7"/>
+  <line x1="192" y1="177" x2="208" y2="308" stroke="#78716c" stroke-width="7"/>
+  <polygon points="208,154 490,235 455,310 208,168" fill="url(#beam)"/>
+  <!-- Hazard Barricade -->
+  <rect x="255" y="290" width="290" height="24" rx="5" fill="#b45309" stroke="#fbbf24" stroke-width="3"/>
+  <path d="M275 290 L295 314 M325 290 L345 314 M375 290 L395 314 M425 290 L445 314 M475 290 L495 314" stroke="#1c1917" stroke-width="8"/>
+  <!-- Central Campfire -->
+  <path d="M376 286 Q400 220 424 286 Z" fill="#f97316"/>
+  <path d="M386 286 Q400 242 414 286 Z" fill="#fef08a"/>
+  <!-- Survivor Sprite & Squad -->
+  <circle cx="330" cy="256" r="28" fill="#38bdf8" stroke="#fef08a" stroke-width="4"/>
+  <circle cx="321" cy="250" r="4" fill="#0f172a"/>
+  <circle cx="339" cy="250" r="4" fill="#0f172a"/>
+  <circle cx="470" cy="258" r="24" fill="#a78bfa" stroke="#fef08a" stroke-width="3.5"/>
+  <circle cx="463" cy="253" r="3.5" fill="#0f172a"/>
+  <circle cx="477" cy="253" r="3.5" fill="#0f172a"/>
+  <!-- Incoming Zombies Right -->
+  <circle cx="645" cy="276" r="24" fill="#4ade80" stroke="#14532d" stroke-width="4"/>
+  <circle cx="638" cy="272" r="4" fill="#ef4444"/>
+  <circle cx="652" cy="272" r="4" fill="#ef4444"/>
+  <circle cx="712" cy="284" r="22" fill="#22c55e" stroke="#14532d" stroke-width="4"/>
+  <circle cx="706" cy="280" r="3.5" fill="#ef4444"/>
+  <!-- Title Banner -->
+  <rect x="100" y="348" width="600" height="58" rx="14" fill="#120f14" fill-opacity="0.9" stroke="#f59e0b" stroke-width="2.5"/>
+  <text x="400" y="387" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="31" fill="#fde68a" letter-spacing="4">DEADBLOCK OUTPOST</text>
+</svg>

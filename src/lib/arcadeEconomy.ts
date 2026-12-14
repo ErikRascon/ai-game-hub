@@ -258,10 +258,58 @@ export const AWARDS_CATALOG: readonly AwardDef[] = [
   {
     id: 'arcade_regular',
     title: 'Arcade Regular',
-    description: 'Complete 3 runs across CRT Overload or Turf Blitz.',
+    description: 'Complete 3 runs across any embedded Sprite Game.',
     icon: '🕹️',
     rewardGearId: 'retro_headphones',
     rewardTokens: 30,
+  },
+  {
+    id: 'crypt_delver',
+    title: 'Crypt Delver',
+    description: 'Clear Floor 1 of Crypt of Sparks.',
+    icon: '⚔️',
+    rewardGearId: 'knight_visor',
+    rewardBox: 'rare',
+  },
+  {
+    id: 'spark_slayer',
+    title: 'Boss Slayer',
+    description: 'Defeat 2 Dungeon Floor Bosses in Crypt of Sparks.',
+    icon: '🔥',
+    rewardGearId: 'dungeon_torch_cape',
+    rewardTokens: 45,
+  },
+  {
+    id: 'arcane_master',
+    title: 'Deep Extractor',
+    description: 'Extract from Floor 3+ in Crypt of Sparks.',
+    icon: '🔮',
+    rewardGearId: 'arcane_rune_gauntlet',
+    rewardBox: 'holo_gold',
+  },
+  {
+    id: 'night_3_survivor',
+    title: 'Night 3 Survivor',
+    description: 'Hold the line through Night 3 in Deadblock Outpost.',
+    icon: '🗼',
+    rewardGearId: 'survivor_vest',
+    rewardBox: 'rare',
+  },
+  {
+    id: 'squad_leader',
+    title: 'Squad Leader',
+    description: 'Rescue 5 stranded sprites in Deadblock Outpost.',
+    icon: '🆘',
+    rewardGearId: 'outpost_radio_pack',
+    rewardTokens: 50,
+  },
+  {
+    id: 'master_builder',
+    title: 'Master Builder',
+    description: 'Build 6 defenses or beacons in Deadblock Outpost.',
+    icon: '🔨',
+    rewardGearId: 'scavenger_pants',
+    rewardBox: 'rare',
   },
 ];
 
@@ -274,7 +322,12 @@ export type BountyMetric =
   | 'crt_combo'
   | 'crt_score'
   | 'turf_goals'
-  | 'turf_fever';
+  | 'turf_fever'
+  | 'crypt_floor'
+  | 'crypt_boss'
+  | 'deadblock_night'
+  | 'deadblock_rescue'
+  | 'deadblock_build';
 
 export interface BountyDef {
   id: string;
@@ -400,6 +453,54 @@ export const BOUNTY_POOL: readonly BountyDef[] = [
     rewardTokens: 48,
     rewardBox: 'common',
   },
+  {
+    id: 'b_crypt_floor1',
+    category: 'arcade',
+    title: 'Delve the Crypt',
+    description: 'Clear Floor 1 of Crypt of Sparks.',
+    metric: 'crypt_floor',
+    target: 1,
+    jumpHref: '/play/crypt-of-sparks',
+    jumpLabel: 'Play Crypt of Sparks',
+    rewardTokens: 60,
+    rewardBox: 'rare',
+  },
+  {
+    id: 'b_crypt_boss',
+    category: 'arcade',
+    title: 'Topple a Floor Boss',
+    description: 'Defeat a Dungeon Boss in Crypt of Sparks.',
+    metric: 'crypt_boss',
+    target: 1,
+    jumpHref: '/play/crypt-of-sparks',
+    jumpLabel: 'Play Crypt of Sparks',
+    rewardTokens: 70,
+    rewardBox: 'rare',
+  },
+  {
+    id: 'b_deadblock_night2',
+    category: 'arcade',
+    title: 'Hold Deadblock Outpost',
+    description: 'Survive Night 2 in Deadblock Outpost.',
+    metric: 'deadblock_night',
+    target: 2,
+    jumpHref: '/play/deadblock-outpost',
+    jumpLabel: 'Play Deadblock Outpost',
+    rewardTokens: 65,
+    rewardBox: 'rare',
+  },
+  {
+    id: 'b_deadblock_rescue2',
+    category: 'arcade',
+    title: 'Rescue Stranded Squad',
+    description: 'Rescue 2 stranded sprites in Deadblock Outpost.',
+    metric: 'deadblock_rescue',
+    target: 2,
+    jumpHref: '/play/deadblock-outpost',
+    jumpLabel: 'Play Deadblock Outpost',
+    rewardTokens: 55,
+    rewardBox: 'common',
+  },
 ];
 
 export interface ActiveBounty {
@@ -428,6 +529,11 @@ export interface ArcadeEconomyState {
     blizzardsSurvived: number;
     crtBestCombo: number;
     turfTotalGoals: number;
+    cryptBossesDefeated: number;
+    cryptMaxFloor: number;
+    deadblockMaxNight: number;
+    deadblockRescues: number;
+    deadblockBuilds: number;
   };
 }
 
@@ -435,6 +541,20 @@ const ECONOMY_KEY = 'vibearcade_economy_v1';
 export const ECONOMY_EVENT = 'vibearcade:economy-updated';
 export const OPEN_LOOTBOX_EVENT = 'vibearcade:open-lootbox';
 export const OPEN_WARDROBE_EVENT = 'vibearcade:open-wardrobe';
+export const WORLD_TICKER_EVENT = 'vibearcade:world-ticker';
+
+export function emitWorldTicker(message: string) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(WORLD_TICKER_EVENT, { detail: { message } }));
+}
+
+export function getPlayerLevel(points: number): { level: number; nextLevelPts: number; pct: number } {
+  const level = Math.max(1, Math.floor(Math.sqrt(Math.max(0, points) / 120)) + 1);
+  const currFloor = (level - 1) * (level - 1) * 120;
+  const nextLevelPts = level * level * 120;
+  const pct = Math.min(100, Math.round(((points - currFloor) / Math.max(1, nextLevelPts - currFloor)) * 100));
+  return { level, nextLevelPts, pct };
+}
 
 function defaultEconomy(): ArcadeEconomyState {
   return {
@@ -461,8 +581,8 @@ function defaultEconomy(): ArcadeEconomyState {
     awards: {},
     activeBounties: [
       { defId: 'b_equip_3', progress: 0, claimed: false },
-      { defId: 'b_mine_3', progress: 0, claimed: false },
-      { defId: 'b_crt_combo_5', progress: 0, claimed: false },
+      { defId: 'b_crypt_floor1', progress: 0, claimed: false },
+      { defId: 'b_deadblock_night2', progress: 0, claimed: false },
       { defId: 'b_turf_goals_5', progress: 0, claimed: false },
     ],
     bestScores: {},
@@ -476,6 +596,11 @@ function defaultEconomy(): ArcadeEconomyState {
       blizzardsSurvived: 0,
       crtBestCombo: 0,
       turfTotalGoals: 0,
+      cryptBossesDefeated: 0,
+      cryptMaxFloor: 0,
+      deadblockMaxNight: 0,
+      deadblockRescues: 0,
+      deadblockBuilds: 0,
     },
   };
 }
@@ -711,37 +836,54 @@ export function recordWorldMilestone(
   return { economy: saveEconomy(state), unlockedAwards, grantedBox, grantedGear };
 }
 
+export type EmbeddedGameId =
+  | 'crt-overload'
+  | 'turf-blitz'
+  | 'crypt-of-sparks'
+  | 'deadblock-outpost';
+
 export interface GameRunSummary {
-  gameId: 'crt-overload' | 'turf-blitz';
+  gameId: EmbeddedGameId;
   score: number;
   pointsEarned: number;
   tokensEarned: number;
   isNewBest: boolean;
   boxEarned: LootBoxTier | null;
+  suppliesEarned: Array<{ id: SupplyItemId; qty: number }>;
+  rescuedNames?: string[];
   unlockedAwards: AwardDef[];
   economy: ArcadeEconomyState;
 }
 
 export function recordArcadeRun(input: {
-  gameId: 'crt-overload' | 'turf-blitz';
+  gameId: EmbeddedGameId;
   score: number;
   maxCombo?: number;
   goals?: number;
   feverTriggered?: boolean;
   bossWaveCleared?: boolean;
+  floorsCleared?: number;
+  bossesDefeated?: number;
+  extracted?: boolean;
+  nightsSurvived?: number;
+  spritesRescued?: number;
+  rescuedNames?: string[];
+  structuresBuilt?: number;
 }): GameRunSummary {
   const state = readEconomy();
   const prevBest = state.bestScores[input.gameId] || 0;
   const isNewBest = input.score > prevBest;
   if (isNewBest) state.bestScores[input.gameId] = Math.floor(input.score);
 
-  const pointsEarned = Math.max(25, Math.floor(input.score * 0.5));
-  const tokensEarned = Math.max(8, Math.min(85, Math.floor(10 + input.score / 28)));
+  const pointsEarned = Math.max(30, Math.floor(input.score * 0.55));
+  const tokensEarned = Math.max(10, Math.min(120, Math.floor(12 + input.score / 24)));
   state.points += pointsEarned;
   state.stats.gamesPlayed += 1;
   awardVibeTokens(tokensEarned);
 
   const extraAwards: AwardDef[] = [];
+  const suppliesEarned: Array<{ id: SupplyItemId; qty: number }> = [];
+
   if (input.gameId === 'crt-overload') {
     const combo = input.maxCombo || 0;
     if (combo > state.stats.crtBestCombo) state.stats.crtBestCombo = combo;
@@ -751,7 +893,7 @@ export function recordArcadeRun(input: {
       const a = grantAward(state, 'boss_dodger');
       if (a) extraAwards.push(a);
     }
-  } else {
+  } else if (input.gameId === 'turf-blitz') {
     const goals = input.goals || 0;
     state.stats.turfTotalGoals += goals;
     bumpBountyMetric(state, 'turf_goals', goals, 'add');
@@ -764,13 +906,83 @@ export function recordArcadeRun(input: {
       const a = grantAward(state, 'fever_striker');
       if (a) extraAwards.push(a);
     }
+  } else if (input.gameId === 'crypt-of-sparks') {
+    const floors = input.floorsCleared || 0;
+    const bosses = input.bossesDefeated || 0;
+    state.stats.cryptBossesDefeated += bosses;
+    if (floors > state.stats.cryptMaxFloor) state.stats.cryptMaxFloor = floors;
+    bumpBountyMetric(state, 'crypt_floor', floors, 'max');
+    bumpBountyMetric(state, 'crypt_boss', bosses, 'add');
+    if (floors >= 1) {
+      const a = grantAward(state, 'crypt_delver');
+      if (a) extraAwards.push(a);
+    }
+    if (state.stats.cryptBossesDefeated >= 2) {
+      const a = grantAward(state, 'spark_slayer');
+      if (a) extraAwards.push(a);
+    }
+    if (floors >= 3 && input.extracted) {
+      const a = grantAward(state, 'arcane_master');
+      if (a) extraAwards.push(a);
+    }
+    if (floors >= 1) {
+      state.supplies.medkit = (state.supplies.medkit || 0) + 1;
+      suppliesEarned.push({ id: 'medkit', qty: 1 });
+    }
+    emitWorldTicker(
+      floors >= 1
+        ? `⚔️ Returned from Crypt of Sparks (Floor ${floors}) with +${tokensEarned}T & dungeon loot!`
+        : `⚔️ Delved into Crypt of Sparks for +${tokensEarned}T!`
+    );
+  } else if (input.gameId === 'deadblock-outpost') {
+    const nights = input.nightsSurvived || 0;
+    const rescued = input.spritesRescued || 0;
+    const built = input.structuresBuilt || 0;
+    if (nights > state.stats.deadblockMaxNight) state.stats.deadblockMaxNight = nights;
+    state.stats.deadblockRescues += rescued;
+    state.stats.deadblockBuilds += built;
+    bumpBountyMetric(state, 'deadblock_night', nights, 'max');
+    bumpBountyMetric(state, 'deadblock_rescue', rescued, 'add');
+    bumpBountyMetric(state, 'deadblock_build', built, 'add');
+    if (nights >= 3) {
+      const a = grantAward(state, 'night_3_survivor');
+      if (a) extraAwards.push(a);
+    }
+    if (state.stats.deadblockRescues >= 5) {
+      const a = grantAward(state, 'squad_leader');
+      if (a) extraAwards.push(a);
+    }
+    if (state.stats.deadblockBuilds >= 6) {
+      const a = grantAward(state, 'master_builder');
+      if (a) extraAwards.push(a);
+    }
+    // Feed Survival Supplies directly back into Vibe Park Stash!
+    const snackQty = Math.max(1, nights + 1);
+    state.supplies.snack_ration = (state.supplies.snack_ration || 0) + snackQty;
+    suppliesEarned.push({ id: 'snack_ration', qty: snackQty });
+    if (nights >= 1) {
+      state.supplies.campfire_kit = (state.supplies.campfire_kit || 0) + 1;
+      suppliesEarned.push({ id: 'campfire_kit', qty: 1 });
+    }
+    if (nights >= 2) {
+      state.supplies.medkit = (state.supplies.medkit || 0) + 1;
+      suppliesEarned.push({ id: 'medkit', qty: 1 });
+    }
+    const rescueText =
+      input.rescuedNames && input.rescuedNames.length > 0
+        ? ` Rescued ${input.rescuedNames.slice(0, 3).join(', ')}!`
+        : '';
+    emitWorldTicker(`🗼 Survived Night ${nights} at Deadblock Outpost!${rescueText}`);
   }
 
   let boxEarned: LootBoxTier | null = null;
-  if (input.score >= 900) {
+  if ((input.floorsCleared ?? 0) >= 3 || (input.nightsSurvived ?? 0) >= 4 || input.score >= 1800) {
+    boxEarned = 'holo_gold';
+    state.lootBoxes.holo_gold += 1;
+  } else if ((input.floorsCleared ?? 0) >= 1 || (input.nightsSurvived ?? 0) >= 2 || input.score >= 850) {
     boxEarned = 'rare';
     state.lootBoxes.rare += 1;
-  } else if (input.score >= 220 || state.stats.gamesPlayed === 1) {
+  } else if (input.score >= 200 || state.stats.gamesPlayed === 1) {
     boxEarned = 'common';
     state.lootBoxes.common += 1;
   }
@@ -784,6 +996,8 @@ export function recordArcadeRun(input: {
     tokensEarned,
     isNewBest,
     boxEarned,
+    suppliesEarned,
+    rescuedNames: input.rescuedNames,
     unlockedAwards,
     economy: saved,
   };

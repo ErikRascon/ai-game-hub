@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b081a"/>
+      <stop offset="55%" stop-color="#1e1538"/>
+      <stop offset="100%" stop-color="#0f0a21"/>
+    </linearGradient>
+    <radialGradient id="torchL" cx="0.22" cy="0.48" r="0.32">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.55"/>
+      <stop offset="60%" stop-color="#f97316" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0b081a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="torchR" cx="0.78" cy="0.48" r="0.32">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.55"/>
+      <stop offset="60%" stop-color="#f97316" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0b081a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="portalGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85"/>
+      <stop offset="55%" stop-color="#a855f7" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#1e1538" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect width="800" height="450" fill="url(#torchL)"/>
+  <rect width="800" height="450" fill="url(#torchR)"/>
+  <!-- Stone Dungeon Arch -->
+  <path d="M235 400 V190 C235 90 565 90 565 190 V400 Z" fill="#18122d" stroke="#f59e0b" stroke-width="6"/>
+  <path d="M270 400 V200 C270 125 530 125 530 200 V400 Z" fill="#090714" stroke="#64748b" stroke-width="4"/>
+  <ellipse cx="400" cy="240" rx="115" ry="125" fill="url(#portalGlow)"/>
+  <!-- Orbiting Spark Runes -->
+  <polygon points="325,215 339,198 353,215 339,232" fill="#fbbf24" stroke="#fef08a" stroke-width="2"/>
+  <polygon points="447,205 461,188 475,205 461,222" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>
+  <polygon points="390,145 400,126 410,145 400,164" fill="#c084fc" stroke="#f5d0fe" stroke-width="2"/>
+  <!-- Left & Right Brazier Torches -->
+  <rect x="165" y="218" width="24" height="90" rx="4" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+  <path d="M161 218 Q177 166 193 218 Z" fill="#f97316"/>
+  <path d="M168 216 Q177 182 186 216 Z" fill="#fef08a"/>
+  <rect x="611" y="218" width="24" height="90" rx="4" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+  <path d="M607 218 Q623 166 639 218 Z" fill="#f97316"/>
+  <path d="M614 216 Q623 182 632 216 Z" fill="#fef08a"/>
+  <!-- Geared Hero Sprite Silhouette -->
+  <path d="M362 292 L344 334 L456 334 L438 292 Z" fill="#7c2d12" stroke="#f59e0b" stroke-width="2"/>
+  <circle cx="400" cy="256" r="34" fill="#34d399" stroke="#fef08a" stroke-width="4"/>
+  <!-- Knight Visor -->
+  <path d="M370 245 C370 218 430 218 430 245 Z" fill="#94a3b8" stroke="#e2e8f0" stroke-width="3"/>
+  <rect x="378" y="236" width="44" height="8" rx="3" fill="#0f172a"/>
+  <circle cx="390" cy="240" r="2.5" fill="#38bdf8"/>
+  <circle cx="410" cy="240" r="2.5" fill="#38bdf8"/>
+  <!-- Spark Blade Slash -->
+  <path d="M442 268 Q492 246 472 204" fill="none" stroke="#fef08a" stroke-width="7" stroke-linecap="round"/>
+  <path d="M442 268 Q492 246 472 204" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <!-- Floor Line -->
+  <rect x="110" y="348" width="580" height="58" rx="14" fill="#0c081c" fill-opacity="0.88" stroke="#f59e0b" stroke-width="2.5"/>
+  <text x="400" y="387" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="32" fill="#fef08a" letter-spacing="4">CRYPT OF SPARKS</text>
+</svg>

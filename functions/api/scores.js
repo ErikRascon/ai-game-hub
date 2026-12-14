@@ -1,4 +1,6 @@
 const ALLOWED_GAMES = new Set([
+  'crypt-of-sparks',
+  'deadblock-outpost',
   'crt-overload',
   'turf-blitz',
   'stacker-tower',
@@ -23,6 +25,8 @@ const ALLOWED_GAMES = new Set([
 ]);
 
 const MAX_SCORE_BY_GAME = {
+  'crypt-of-sparks': 10000000,
+  'deadblock-outpost': 10000000,
   'crt-overload': 5000000,
   'turf-blitz': 5000000,
   'stacker-tower': 500000,

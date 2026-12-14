@@ -6,7 +6,7 @@ import HuntBountyPanel from '../../components/HuntBountyPanel';
 import Icon from '../../components/Icon.astro';
 
 const games = await getCollection('games');
-const GEAR_ARENA_SLUGS = ['crt-overload', 'turf-blitz'];
+const GEAR_ARENA_SLUGS = ['crypt-of-sparks', 'deadblock-outpost', 'crt-overload', 'turf-blitz'];
 const CARNIVAL_SLUGS = ['stacker-tower', 'neon-claw', 'coin-dozer'];
 
 const gearArenaGames = GEAR_ARENA_SLUGS.map((slug) => games.find((g) => g.id === slug)).filter(
@@ -37,7 +37,7 @@ const CARNIVAL_COST: Record<string, { cost: string; prize: string }> = {
 
 <BaseLayout
   title={`Arcade & Carnival Midway — ${totalPlayable} Games`}
-  description="Play 16 free VibeArcade Originals and 3 Carnival Midway booths with your living sprites."
+  description="Play Crypt of Sparks, Deadblock Outpost, CRT Overload, Turf Blitz, 16 free Originals, and 3 Carnival Midway booths with your living sprites."
 >
   <section class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">

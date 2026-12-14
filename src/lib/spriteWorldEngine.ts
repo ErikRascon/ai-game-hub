@@ -13,6 +13,99 @@ export type WorldBiomeId = 'meadow' | 'arcade' | 'reef' | 'space';
 export type FaceMood = 'normal' | 'happy' | 'sleepy' | 'surprised';
 export type WeatherKind = 'clear' | 'rain' | 'blizzard' | 'heatwave';
 export type ZoneId = 'woods' | 'mine' | 'town' | 'camp' | 'turf';
+export type TimeOfDayPhase = 'day' | 'sunset' | 'night' | 'dawn';
+export type WorldPortalId =
+  | 'crypt-of-sparks'
+  | 'deadblock-outpost'
+  | 'crt-overload'
+  | 'turf-blitz';
+
+export interface WorldPortalDef {
+  id: WorldPortalId;
+  name: string;
+  subtitle: string;
+  badge: string;
+  x: number;
+  ny: number; // fraction of canvas height
+  zone: ZoneId;
+  accent: string;
+  glow: string;
+  minimapIcon: string;
+}
+
+export const WORLD_PORTALS: readonly WorldPortalDef[] = [
+  {
+    id: 'crypt-of-sparks',
+    name: 'Crypt Gate',
+    subtitle: 'Crypt of Sparks · RPG',
+    badge: 'DUNGEON RPG',
+    x: 565,
+    ny: 0.43,
+    zone: 'mine',
+    accent: '#fbbf24',
+    glow: 'rgba(168, 85, 247, 0.55)',
+    minimapIcon: '⚔️',
+  },
+  {
+    id: 'deadblock-outpost',
+    name: 'Quarantine Tower',
+    subtitle: 'Deadblock Outpost · Survival',
+    badge: 'ZOMBIE SURVIVAL',
+    x: 1110,
+    ny: 0.41,
+    zone: 'town',
+    accent: '#f59e0b',
+    glow: 'rgba(245, 158, 11, 0.52)',
+    minimapIcon: '🗼',
+  },
+  {
+    id: 'crt-overload',
+    name: 'Neon Arcade',
+    subtitle: 'CRT Overload · Dodger',
+    badge: 'ARCADE',
+    x: 1515,
+    ny: 0.44,
+    zone: 'town',
+    accent: '#22d3ee',
+    glow: 'rgba(34, 211, 238, 0.55)',
+    minimapIcon: '📺',
+  },
+  {
+    id: 'turf-blitz',
+    name: 'Turf Stadium',
+    subtitle: 'Turf Blitz · Street Soccer',
+    badge: 'SPORTS',
+    x: 2458,
+    ny: 0.42,
+    zone: 'turf',
+    accent: '#34d399',
+    glow: 'rgba(52, 211, 153, 0.52)',
+    minimapIcon: '⚽',
+  },
+];
+
+export function getTimeOfDayInfo(timeOfDay: number): {
+  phase: TimeOfDayPhase;
+  label: string;
+  darkness: number; // 0 = bright day, 1 = deep night
+  starAlpha: number;
+  skyTop: string;
+  skyMid: string;
+} {
+  const t = ((timeOfDay % 1) + 1) % 1;
+  if (t < 0.42) {
+    return { phase: 'day', label: 'Day', darkness: 0.06, starAlpha: 0, skyTop: '#1d4ed8', skyMid: '#38bdf8' };
+  }
+  if (t < 0.58) {
+    const f = (t - 0.42) / 0.16;
+    return { phase: 'sunset', label: 'Sunset', darkness: 0.12 + f * 0.48, starAlpha: f * 0.45, skyTop: '#4c1d95', skyMid: '#f97316' };
+  }
+  if (t < 0.86) {
+    return { phase: 'night', label: 'Night', darkness: 0.72, starAlpha: 0.95, skyTop: '#0b0824', skyMid: '#1e1b4b' };
+  }
+  const f = (t - 0.86) / 0.14;
+  return { phase: 'dawn', label: 'Dawn', darkness: 0.65 * (1 - f), starAlpha: (1 - f) * 0.6, skyTop: '#312e81', skyMid: '#fb7185' };
+}
 
 export interface ZoneDef {
   id: ZoneId;
@@ -393,6 +486,7 @@ export interface WorldSimState {
   events: WorldEvent[];
   hopscotch: HopscotchGrid | null;
   campfires: CampfireProp[];
+  timeOfDay: number; // 0..1 gentle Day -> Sunset -> Night -> Dawn cycle
   weather: WeatherKind;
   weatherTimer: number;
   wildAnimal: WildAnimal | null;
@@ -413,6 +507,7 @@ export function createWorldSimState(): WorldSimState {
     campfires: [
       { id: 'camp-starter', x: 1850, y: 318, life: 0, maxLife: 180, byPlayer: false },
     ],
+    timeOfDay: 0.52, // Start at atmospheric golden Sunset transitioning into glowing Night!
     weather: 'clear',
     weatherTimer: 42,
     wildAnimal: null,
@@ -1404,6 +1499,9 @@ export function stepWorldSimulation(
   externalToyActive: boolean
 ) {
   const actorMap = new Map<string, SimActor>(actors.map((a) => [a.sprite.id, a]));
+
+  // Gentle ~160-second Day -> Sunset -> Night -> Dawn cycle
+  sim.timeOfDay = (sim.timeOfDay + dt / 160) % 1;
 
   for (const key of Object.keys(sim.treeShake)) {
     sim.treeShake[key] = Math.max(0, sim.treeShake[key] - dt);

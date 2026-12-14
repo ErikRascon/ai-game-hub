@@ -1,4 +1,5 @@
 ﻿---
+import { ClientRouter } from 'astro:transitions';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/plus-jakarta-sans';
 import '../styles/global.css';
@@ -12,6 +13,7 @@ interface Props {
   ogType?: 'website' | 'article';
   ogImage?: string;
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  gameClientMode?: boolean;
 }
 
 const {
@@ -20,6 +22,7 @@ const {
   ogType = 'website',
   ogImage = '/images/hero-arcade.jpg',
   jsonLd,
+  gameClientMode = false,
 } = Astro.props;
 
 const siteBase = Astro.site ?? new URL('https://ai-game-hub.pages.dev');
@@ -56,11 +59,21 @@ const navItems = [
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={resolvedOgImage} />
     <title>{title} | VibeArcade</title>
+    <ClientRouter />
     {jsonLd && (
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     )}
   </head>
-  <body class="min-h-screen text-slate-100 antialiased selection:bg-pink-500/35 selection:text-white">
+  <body class:list={[
+    'text-slate-100 antialiased selection:bg-pink-500/35 selection:text-white',
+    gameClientMode ? 'h-[100dvh] overflow-hidden bg-[#0b0824]' : 'min-h-screen',
+  ]}>
+    {gameClientMode ? (
+      <main id="main-content" class="h-[100dvh] w-full overflow-hidden">
+        <slot />
+      </main>
+    ) : (
+      <>
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950"
@@ -200,6 +213,8 @@ const navItems = [
         </div>
       </div>
     </footer>
+      </>
+    )}
 
     <VibeRewardListener client:load />
 

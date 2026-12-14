@@ -7,6 +7,8 @@ import GameThumbnail from '../../components/GameThumbnail.astro';
 import GameSpriteSidekick from '../../components/GameSpriteSidekick';
 import CrtOverloadGame from '../../components/games/CrtOverloadGame';
 import TurfBlitzGame from '../../components/games/TurfBlitzGame';
+import CryptOfSparksGame from '../../components/CryptOfSparksGame';
+import DeadblockOutpostGame from '../../components/DeadblockOutpostGame';
 import Icon from '../../components/Icon.astro';
 import { genreToSlug } from '../../lib/genres';
 import {
@@ -30,7 +32,11 @@ export async function getStaticPaths() {
 }
 
 const { game, otherPlayables } = Astro.props;
-const isReactCanvasGame = game.id === 'crt-overload' || game.id === 'turf-blitz';
+const isReactCanvasGame =
+  game.id === 'crypt-of-sparks' ||
+  game.id === 'deadblock-outpost' ||
+  game.id === 'crt-overload' ||
+  game.id === 'turf-blitz';
 const safeIframeSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
 const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
 const tournamentSponsorName = (import.meta.env.PUBLIC_TOURNAMENT_SPONSOR_NAME || '').trim();
@@ -62,7 +68,11 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
     </a>
   </div>
 
-  {game.id === 'crt-overload' ? (
+  {game.id === 'crypt-of-sparks' ? (
+    <CryptOfSparksGame client:load />
+  ) : game.id === 'deadblock-outpost' ? (
+    <DeadblockOutpostGame client:load />
+  ) : game.id === 'crt-overload' ? (
     <CrtOverloadGame client:load />
   ) : game.id === 'turf-blitz' ? (
     <TurfBlitzGame client:load />
@@ -180,34 +190,41 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
   )}
 
   <script>
-    const container = document.getElementById('arcadeFrameContainer');
-    const iframe = document.getElementById('arcadeIframe') as HTMLIFrameElement | null;
-    const loadingEl = document.getElementById('arcadeLoadingState');
-    const fullscreenBtn = document.getElementById('fullscreenBtn');
-    const restartBtn = document.getElementById('restartGameBtn');
+    function bindArcadeFrameControls() {
+      const container = document.getElementById('arcadeFrameContainer');
+      const iframe = document.getElementById('arcadeIframe') as HTMLIFrameElement | null;
+      const loadingEl = document.getElementById('arcadeLoadingState');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const restartBtn = document.getElementById('restartGameBtn');
 
-    iframe?.addEventListener('load', () => {
-      loadingEl?.classList.add('hidden');
-    });
+      if (!iframe || iframe.dataset.bound === '1') return;
+      iframe.dataset.bound = '1';
 
-    fullscreenBtn?.addEventListener('click', async () => {
-      if (!container) return;
-      try {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else {
-          await container.requestFullscreen();
+      iframe.addEventListener('load', () => {
+        loadingEl?.classList.add('hidden');
+      });
+
+      fullscreenBtn?.addEventListener('click', async () => {
+        if (!container) return;
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await container.requestFullscreen();
+          }
+        } catch {}
+      });
+
+      restartBtn?.addEventListener('click', () => {
+        const src = iframe.getAttribute('src');
+        if (src) {
+          loadingEl?.classList.remove('hidden');
+          iframe.setAttribute('src', src);
         }
-      } catch {}
-    });
+      });
+    }
 
-    restartBtn?.addEventListener('click', () => {
-      if (!iframe) return;
-      const src = iframe.getAttribute('src');
-      if (src) {
-        loadingEl?.classList.remove('hidden');
-        iframe.setAttribute('src', src);
-      }
-    });
+    bindArcadeFrameControls();
+    document.addEventListener('astro:page-load', bindArcadeFrameControls);
   </script>
 </BaseLayout>

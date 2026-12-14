@@ -10,6 +10,8 @@ import GameThumbnail from '../../components/GameThumbnail.astro';
 import GameLeaderboard from '../../components/GameLeaderboard';
 import CrtOverloadGame from '../../components/games/CrtOverloadGame';
 import TurfBlitzGame from '../../components/games/TurfBlitzGame';
+import CryptOfSparksGame from '../../components/CryptOfSparksGame';
+import DeadblockOutpostGame from '../../components/DeadblockOutpostGame';
 import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
@@ -114,7 +116,11 @@ const gameJsonLd = {
       <span class="text-slate-200">{game.data.title}</span>
     </nav>
 
-    {game.id === 'crt-overload' ? (
+    {game.id === 'crypt-of-sparks' ? (
+      <div class="mb-6"><CryptOfSparksGame client:load /></div>
+    ) : game.id === 'deadblock-outpost' ? (
+      <div class="mb-6"><DeadblockOutpostGame client:load /></div>
+    ) : game.id === 'crt-overload' ? (
       <div class="mb-6"><CrtOverloadGame client:load /></div>
     ) : game.id === 'turf-blitz' ? (
       <div class="mb-6"><TurfBlitzGame client:load /></div>
@@ -351,43 +357,50 @@ const gameJsonLd = {
 
   {isSelfHosted && (
     <script>
-      const container = document.getElementById('embeddedGameContainer');
-      const articleEl = document.getElementById('gameDetailArticle');
-      const iframe = document.getElementById('embeddedGameIframe') as HTMLIFrameElement | null;
-      const loadingEl = document.getElementById('embeddedLoadingState');
-      const fsBtn = document.getElementById('embeddedFullscreenBtn');
-      const theaterBtn = document.getElementById('embeddedTheaterBtn');
-      const restartBtn = document.getElementById('embeddedRestartBtn');
+      function bindEmbeddedDetailControls() {
+        const container = document.getElementById('embeddedGameContainer');
+        const articleEl = document.getElementById('gameDetailArticle');
+        const iframe = document.getElementById('embeddedGameIframe') as HTMLIFrameElement | null;
+        const loadingEl = document.getElementById('embeddedLoadingState');
+        const fsBtn = document.getElementById('embeddedFullscreenBtn');
+        const theaterBtn = document.getElementById('embeddedTheaterBtn');
+        const restartBtn = document.getElementById('embeddedRestartBtn');
 
-      theaterBtn?.addEventListener('click', () => {
-        if (!articleEl) return;
-        const expanded = articleEl.classList.toggle('max-w-none');
-        articleEl.classList.toggle('max-w-4xl', !expanded);
-      });
+        if (!iframe || iframe.dataset.bound === '1') return;
+        iframe.dataset.bound = '1';
 
-      iframe?.addEventListener('load', () => {
-        loadingEl?.classList.add('hidden');
-      });
+        theaterBtn?.addEventListener('click', () => {
+          if (!articleEl) return;
+          const expanded = articleEl.classList.toggle('max-w-none');
+          articleEl.classList.toggle('max-w-4xl', !expanded);
+        });
 
-      fsBtn?.addEventListener('click', async () => {
-        if (!container) return;
-        try {
-          if (document.fullscreenElement) {
-            await document.exitFullscreen();
-          } else {
-            await container.requestFullscreen();
+        iframe.addEventListener('load', () => {
+          loadingEl?.classList.add('hidden');
+        });
+
+        fsBtn?.addEventListener('click', async () => {
+          if (!container) return;
+          try {
+            if (document.fullscreenElement) {
+              await document.exitFullscreen();
+            } else {
+              await container.requestFullscreen();
+            }
+          } catch {}
+        });
+
+        restartBtn?.addEventListener('click', () => {
+          const src = iframe.getAttribute('src');
+          if (src) {
+            loadingEl?.classList.remove('hidden');
+            iframe.setAttribute('src', src);
           }
-        } catch {}
-      });
+        });
+      }
 
-      restartBtn?.addEventListener('click', () => {
-        if (!iframe) return;
-        const src = iframe.getAttribute('src');
-        if (src) {
-          loadingEl?.classList.remove('hidden');
-          iframe.setAttribute('src', src);
-        }
-      });
+      bindEmbeddedDetailControls();
+      document.addEventListener('astro:page-load', bindEmbeddedDetailControls);
     </script>
   )}
 </BaseLayout>

@@ -157,6 +157,19 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     exclusiveSource: 'Alien Repeller Award & UFO Drops',
   },
   {
+    id: 'knight_visor',
+    name: 'Knight Visor',
+    slot: 'head',
+    rarity: 'rare',
+    description: 'Forged steel dungeon helm with a glowing amber eye slit.',
+    primaryColor: '#94a3b8',
+    secondaryColor: '#334155',
+    accentColor: '#fbbf24',
+    shopCost: 85,
+    perks: { warmth: 10, defense: 26, speedPct: 4, miningPct: 5, carryBonus: 0 },
+    exclusiveSource: 'Crypt of Sparks Floor 1 Clear',
+  },
+  {
     id: 'holo_crown',
     name: 'Holo Crown',
     slot: 'head',
@@ -217,6 +230,19 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#22d3ee',
     shopCost: 75,
     perks: { warmth: 6, defense: 22, speedPct: 12, miningPct: 10, carryBonus: 0 },
+  },
+  {
+    id: 'survivor_vest',
+    name: 'Survivor Tactical Vest',
+    slot: 'shoulders',
+    rarity: 'rare',
+    description: 'Reinforced outpost shoulder rig packed with utility straps.',
+    primaryColor: '#4d7c0f',
+    secondaryColor: '#1e293b',
+    accentColor: '#f59e0b',
+    shopCost: 85,
+    perks: { warmth: 16, defense: 24, speedPct: 6, miningPct: 12, carryBonus: 1 },
+    exclusiveSource: 'Deadblock Outpost Night 3 Survivor',
   },
   {
     id: 'spike_pauldrons',
@@ -318,6 +344,32 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     perks: { warmth: 12, defense: 14, speedPct: 32, miningPct: 15, carryBonus: 0 },
   },
   {
+    id: 'dungeon_torch_cape',
+    name: 'Dungeon Torch Cape',
+    slot: 'back',
+    rarity: 'epic',
+    description: 'Ember-lined delve cloak carrying a flickering warm torch.',
+    primaryColor: '#991b1b',
+    secondaryColor: '#450a0a',
+    accentColor: '#fb923c',
+    shopCost: 145,
+    perks: { warmth: 32, defense: 18, speedPct: 12, miningPct: 10, carryBonus: 0 },
+    exclusiveSource: 'Crypt of Sparks Boss Slayer',
+  },
+  {
+    id: 'outpost_radio_pack',
+    name: 'Outpost Radio Pack',
+    slot: 'back',
+    rarity: 'epic',
+    description: 'Survivor squad comms pack with a live blinking radar beacon.',
+    primaryColor: '#3f6212',
+    secondaryColor: '#1e293b',
+    accentColor: '#4ade80',
+    shopCost: 150,
+    perks: { warmth: 14, defense: 22, speedPct: 16, miningPct: 26, carryBonus: 2 },
+    exclusiveSource: 'Deadblock Outpost Squad Leader',
+  },
+  {
     id: 'dragon_wings',
     name: 'Dragon Wings',
     slot: 'back',
@@ -379,6 +431,19 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#818cf8',
     shopCost: 75,
     perks: { warmth: 36, defense: 16, speedPct: 4, miningPct: 0, carryBonus: 0 },
+  },
+  {
+    id: 'scavenger_pants',
+    name: 'Scavenger Utility Pants',
+    slot: 'pants',
+    rarity: 'rare',
+    description: 'Armored cargo trousers with knee guards & deep salvage pockets.',
+    primaryColor: '#57534e',
+    secondaryColor: '#292524',
+    accentColor: '#f59e0b',
+    shopCost: 78,
+    perks: { warmth: 14, defense: 18, speedPct: 8, miningPct: 28, carryBonus: 1 },
+    exclusiveSource: 'Deadblock Outpost Master Builder',
   },
   {
     id: 'gold_trim_denim',
@@ -465,6 +530,19 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#fde047',
     shopCost: 135,
     perks: { warmth: 6, defense: 36, speedPct: 8, miningPct: 20, carryBonus: 0 },
+  },
+  {
+    id: 'arcane_rune_gauntlet',
+    name: 'Arcane Rune Gauntlet',
+    slot: 'wrist',
+    rarity: 'holo_gold',
+    description: 'Ancient golden-violet rune fist crackling with dungeon lightning.',
+    primaryColor: '#a855f7',
+    secondaryColor: '#fbbf24',
+    accentColor: '#38bdf8',
+    shopCost: 245,
+    perks: { warmth: 14, defense: 40, speedPct: 20, miningPct: 20, carryBonus: 0 },
+    exclusiveSource: 'Crypt of Sparks Deep Extraction',
   },
   {
     id: 'ray_wrist_blaster',
@@ -567,7 +645,7 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.fillRect(-24, -27, 11, 5);
     ctx.fillStyle = gear.accentColor;
     ctx.fillRect(-20, -25, 4, 3);
-  } else if (gear.id === 'thermal_cloak' || gear.id === 'neon_cape') {
+  } else if (gear.id === 'thermal_cloak' || gear.id === 'neon_cape' || gear.id === 'dungeon_torch_cape') {
     ctx.fillStyle = gear.primaryColor;
     ctx.strokeStyle = gear.accentColor;
     ctx.lineWidth = 1.8;
@@ -583,7 +661,42 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
       ctx.beginPath();
       ctx.ellipse(-12, -33, 9, 4, 0, 0, Math.PI * 2);
       ctx.fill();
+    } else if (gear.id === 'dungeon_torch_cape') {
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-18, -32);
+      ctx.lineTo(-24, -48);
+      ctx.stroke();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(-24, -50, 4.5 + Math.sin(t * 16) * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-24, -50, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     }
+  } else if (gear.id === 'outpost_radio_pack') {
+    ctx.fillStyle = gear.primaryColor;
+    ctx.strokeStyle = '#09071a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-27, -34, 15, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = gear.secondaryColor;
+    ctx.fillRect(-24, -29, 9, 8);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-22, -34);
+    ctx.lineTo(-24, -54);
+    ctx.stroke();
+    ctx.fillStyle = Math.sin(t * 7) > 0 ? gear.accentColor : '#166534';
+    ctx.beginPath();
+    ctx.arc(-24, -55, 2.8, 0, Math.PI * 2);
+    ctx.fill();
   } else if (gear.id === 'pixel_jetpack') {
     ctx.fillStyle = gear.primaryColor;
     ctx.strokeStyle = '#09071a';
@@ -758,16 +871,18 @@ function drawWristGear(
   ctx.scale(scale, scale);
   ctx.translate(armEndX, armEndY);
 
-  if (gear.id === 'power_gauntlet') {
+  if (gear.id === 'power_gauntlet' || gear.id === 'arcane_rune_gauntlet') {
     ctx.fillStyle = gear.primaryColor;
-    ctx.strokeStyle = '#09071a';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = gear.id === 'arcane_rune_gauntlet' ? gear.secondaryColor : '#09071a';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.roundRect(-5, -5, 11, 10, 3.5);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = gear.accentColor;
-    ctx.fillRect(-1, -2.5, 4, 4);
+    ctx.beginPath();
+    ctx.arc(1, 0, gear.id === 'arcane_rune_gauntlet' ? 2.8 + Math.sin(t * 14) * 0.8 : 2, 0, Math.PI * 2);
+    ctx.fill();
   } else if (gear.id === 'ray_wrist_blaster') {
     ctx.fillStyle = gear.primaryColor;
     ctx.strokeStyle = '#09071a';
@@ -910,6 +1025,29 @@ function drawHeadGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.beginPath();
     ctx.arc(-14 + sway, -70, 4, 0, Math.PI * 2);
     ctx.arc(14 + sway, -70, 4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (gear.id === 'knight_visor') {
+    ctx.fillStyle = gear.primaryColor;
+    ctx.strokeStyle = '#09071a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, -49, 15.5, Math.PI, 0);
+    ctx.lineTo(15.5, -40);
+    ctx.lineTo(-15.5, -40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = gear.secondaryColor;
+    ctx.fillRect(-12, -46, 24, 4.5);
+    ctx.fillStyle = gear.accentColor;
+    ctx.fillRect(-8, -45, 5, 2.5);
+    ctx.fillRect(3, -45, 5, 2.5);
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath();
+    ctx.moveTo(-3, -64);
+    ctx.quadraticCurveTo(6, -71, 10, -61);
+    ctx.lineTo(-3, -60);
+    ctx.closePath();
     ctx.fill();
   } else if (gear.id === 'holo_crown') {
     const floatY = Math.sin(t * 5) * 2.2;
