@@ -14,8 +14,8 @@ const rawGames = await getCollection('games');
 const totalGames = rawGames.length;
 const allOriginals = rawGames.filter((g) => g.data.hostingType === 'self-hosted');
 
-// Top 5 Originals for the live playable homepage switcher
-const STAGE_SLUGS = ['vibe-jokers', 'prism-blocks', 'neon-turf', 'pulse-dash', 'vibe-beatbox'];
+// Top 5 Originals for the live playable homepage switcher (blending Flagship + Carnival Midway!)
+const STAGE_SLUGS = ['vibe-jokers', 'stacker-tower', 'neon-claw', 'coin-dozer', 'prism-blocks'];
 const stageGames = STAGE_SLUGS.map((slug) => {
   const g = rawGames.find((item) => item.id === slug);
   if (!g) return null;
@@ -181,12 +181,75 @@ const runnerUps = RUNNER_UP_SLUGS
               class="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
             >
               <Icon name="gift" class="h-3.5 w-3.5" />
-              <span>3,600 Living Sprites &rarr;</span>
+              <span>Vibe Vending Machine &rarr;</span>
             </a>
           </div>
         </div>
       </div>
     )}
+
+    <!-- CONNECTED ARCADE FLOOR LOOP: CARNIVAL -> VENDING -> EARNED SPRITE WORLD -->
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <a
+        href="/play#carnival"
+        class="group flex items-center justify-between gap-3 rounded-2xl border border-amber-400/20 bg-gradient-to-r from-[#13192c] to-[#0d1322] p-4 transition hover:-translate-y-0.5 hover:border-amber-400/50"
+      >
+        <div class="min-w-0">
+          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300">
+            Step 1 &middot; Carnival Midway
+          </div>
+          <div class="mt-0.5 truncate font-display text-sm font-bold text-white group-hover:text-amber-200">
+            Stacker, Neon Claw &amp; Coin Dozer
+          </div>
+          <p class="mt-0.5 truncate text-xs text-slate-400">
+            Play 19 free originals to stack Vibe Tokens
+          </p>
+        </div>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/12 text-amber-300 transition group-hover:bg-amber-400 group-hover:text-slate-950">
+          <Icon name="play-filled" class="h-3.5 w-3.5" />
+        </span>
+      </a>
+
+      <a
+        href="/prizes"
+        class="group flex items-center justify-between gap-3 rounded-2xl border border-cyan-400/20 bg-gradient-to-r from-[#0e1a2b] to-[#0d1322] p-4 transition hover:-translate-y-0.5 hover:border-cyan-400/50"
+      >
+        <div class="min-w-0">
+          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-cyan-300">
+            Step 2 &middot; Vibe Vending 3600
+          </div>
+          <div class="mt-0.5 truncate font-display text-sm font-bold text-white group-hover:text-cyan-200">
+            Drop a Quarter or Tap Your Card
+          </div>
+          <p class="mt-0.5 truncate text-xs text-slate-400">
+            Spiral coils, robotic arm &amp; Free Welcome Starter
+          </p>
+        </div>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-400/12 text-cyan-300 transition group-hover:bg-cyan-400 group-hover:text-slate-950">
+          <Icon name="gift" class="h-4 w-4" />
+        </span>
+      </a>
+
+      <a
+        href="/world"
+        class="group flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-[#0d1f21] to-[#0d1322] p-4 transition hover:-translate-y-0.5 hover:border-emerald-400/50"
+      >
+        <div class="min-w-0">
+          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300">
+            Step 3 &middot; Earned Sprite World
+          </div>
+          <div class="mt-0.5 truncate font-display text-sm font-bold text-white group-hover:text-emerald-200">
+            4 Living Interactive Biomes
+          </div>
+          <p class="mt-0.5 truncate text-xs text-slate-400">
+            DJ decks, clam trampolines, beach ball &amp; gifts
+          </p>
+        </div>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/12 text-emerald-300 transition group-hover:bg-emerald-500 group-hover:text-slate-950">
+          <Icon name="sparkles" class="h-4 w-4" />
+        </span>
+      </a>
+    </div>
   </section>
 
   <!-- 2. FRESH DROP SPOTLIGHT (ATTENTION-GRABBING NEW BROWSER GAME FEATURE) -->

@@ -1,4 +1,7 @@
 const ALLOWED_GAMES = new Set([
+  'stacker-tower',
+  'neon-claw',
+  'coin-dozer',
   'vibe-jokers',
   'prism-blocks',
   'neon-turf',
@@ -18,6 +21,9 @@ const ALLOWED_GAMES = new Set([
 ]);
 
 const MAX_SCORE_BY_GAME = {
+  'stacker-tower': 500000,
+  'neon-claw': 500000,
+  'coin-dozer': 5000000,
   'vibe-jokers': 50000000,
   'prism-blocks': 10000000,
   'neon-turf': 500000,

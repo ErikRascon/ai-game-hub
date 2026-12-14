@@ -5,65 +5,188 @@ import GameThumbnail from '../../components/GameThumbnail.astro';
 import Icon from '../../components/Icon.astro';
 
 const games = await getCollection('games');
-const playableGames = games
-  .filter((g) => g.data.hostingType === 'self-hosted' || Boolean(g.data.embedUrl))
+const CARNIVAL_SLUGS = ['stacker-tower', 'neon-claw', 'coin-dozer'];
+
+const carnivalGames = CARNIVAL_SLUGS.map((slug) => games.find((g) => g.id === slug)).filter(
+  (g): g is NonNullable<typeof g> => Boolean(g)
+);
+
+const arcadeOriginals = games
+  .filter(
+    (g) =>
+      (g.data.hostingType === 'self-hosted' || Boolean(g.data.embedUrl)) &&
+      !CARNIVAL_SLUGS.includes(g.id)
+  )
   .sort((a, b) => b.data.editorScore - a.data.editorScore);
+
+const totalPlayable = carnivalGames.length + arcadeOriginals.length;
 ---
 
 <BaseLayout
-  title="VibeArcade Originals — Instant-Play Arcade"
-  description="Play VibeArcade Originals directly inside your browser with zero downloads, live leaderboards, and free collectible sprite tokens."
+  title={`Arcade & Carnival Midway — ${totalPlayable} Instant-Play Originals`}
+  description="Play VibeArcade Originals and Carnival Midway booths (Stacker Tower, Neon Claw, Neon Coin Dozer) live in your browser to earn free Vibe Tokens for the Vending Machine and Sprite World."
 >
-  <section class="mb-7">
-    <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-      VibeArcade <span class="text-emerald-400">Originals</span>
-    </h1>
-    <p class="mt-2 text-sm text-slate-400">
-      Instant-play browser games built for this site &mdash; zero redirects, live leaderboards, and free Vibe Tokens every run.
-    </p>
+  <section class="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+        <Icon name="gamepad" class="h-3 w-3" />
+        <span>{totalPlayable} Instant-Play Originals &middot; Free Vibe Tokens</span>
+      </div>
+      <h1 class="mt-2 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        Arcade &amp; <span class="text-emerald-400">Carnival Midway</span>
+      </h1>
+      <p class="mt-1.5 text-sm text-slate-400">
+        Win tokens on boardwalk booths &amp; arcade cabinets, feed the glass-front Vending Machine, and bring sprites home to Sprite World.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a
+        href="/prizes"
+        class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+      >
+        <Icon name="gift" class="h-3.5 w-3.5" />
+        <span>Vibe Vending Machine</span>
+      </a>
+      <a
+        href="/world"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-4 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+      >
+        <Icon name="sparkles" class="h-3.5 w-3.5" />
+        <span>Sprite World</span>
+      </a>
+    </div>
   </section>
 
-  <section class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-    {playableGames.map((game) => (
-      <article class="arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl">
+  <!-- CARNIVAL MIDWAY FEATURED BOOTHS -->
+  {carnivalGames.length > 0 && (
+    <section
+      id="carnival"
+      aria-label="Carnival Midway Booths"
+      class="mb-10 rounded-2xl border border-amber-400/25 bg-gradient-to-br from-[#13192b] via-[#0e1422] to-[#0a0f1c] p-5 shadow-2xl shadow-black/40"
+    >
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <a href={`/play/${game.id}`} class="block">
-            <GameThumbnail
-              id={game.id}
-              title={game.data.title}
-              genre={game.data.genre}
-              hostingType={game.data.hostingType}
-              editorScore={game.data.editorScore}
-              coverImage={game.data.coverImage}
-            />
-          </a>
-          <div class="p-4">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-semibold text-emerald-400">{game.data.genre}</span>
-              <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                <Icon name="gift" class="h-2.5 w-2.5 text-amber-300" />
-                <span>Earns Tokens</span>
-              </span>
-            </div>
-            <h2 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-emerald-300">
-              <a href={`/play/${game.id}`}>{game.data.title}</a>
-            </h2>
-            <p class="mt-1 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
+          <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/12 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-amber-200">
+            <Icon name="flame" class="h-3 w-3 text-amber-300" />
+            <span>New &middot; Carnival Midway Token Booths</span>
           </div>
+          <h2 class="mt-1.5 font-display text-xl font-extrabold text-white sm:text-2xl">
+            Stack, Grab &amp; Push for Big Token Jackpots
+          </h2>
         </div>
-        <div class="flex items-center justify-between border-t border-white/[0.07] px-4 py-3">
-          <a href={`/games/${game.id}`} class="text-xs font-medium text-slate-400 transition hover:text-emerald-300">
-            Leaderboard &amp; Tips
-          </a>
-          <a
-            href={`/play/${game.id}`}
-            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
-          >
-            <Icon name="play-filled" class="h-2.5 w-2.5" />
-            <span>Play</span>
-          </a>
-        </div>
-      </article>
-    ))}
+        <a
+          href="/prizes"
+          class="inline-flex items-center gap-1 text-xs font-bold text-amber-300 transition hover:text-amber-200"
+        >
+          <span>Spend Tokens at Vending</span>
+          <Icon name="arrow-right" class="h-3.5 w-3.5" />
+        </a>
+      </div>
+
+      <div class="grid gap-5 md:grid-cols-3">
+        {carnivalGames.map((game) => (
+          <article class="arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-400/20">
+            <div>
+              <a href={`/play/${game.id}`} class="block">
+                <GameThumbnail
+                  id={game.id}
+                  title={game.data.title}
+                  genre={game.data.genre}
+                  hostingType={game.data.hostingType}
+                  editorScore={game.data.editorScore}
+                  coverImage={game.data.coverImage}
+                />
+              </a>
+              <div class="p-4">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-semibold text-amber-300">Carnival Midway</span>
+                  <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                    <Icon name="gift" class="h-2.5 w-2.5 text-amber-300" />
+                    <span>Big Token Payouts</span>
+                  </span>
+                </div>
+                <h3 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-amber-200">
+                  <a href={`/play/${game.id}`}>{game.data.title}</a>
+                </h3>
+                <p class="mt-1 line-clamp-2 text-xs text-slate-400">{game.data.tagline}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between border-t border-white/[0.07] px-4 py-3">
+              <a href={`/games/${game.id}`} class="text-xs font-medium text-slate-400 transition hover:text-amber-200">
+                Leaderboard &amp; Tips
+              </a>
+              <a
+                href={`/play/${game.id}`}
+                class="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300"
+              >
+                <Icon name="play-filled" class="h-2.5 w-2.5" />
+                <span>Play Booth</span>
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <!-- ALL 16 ARCADE ORIGINALS -->
+  <section aria-label="VibeArcade Originals">
+    <div class="mb-4 flex items-center justify-between gap-2">
+      <h2 class="font-display text-xl font-extrabold text-white">
+        VibeArcade Originals ({arcadeOriginals.length})
+      </h2>
+      <a
+        href="/games"
+        class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+      >
+        <span>Full Web Catalog</span>
+        <Icon name="arrow-right" class="h-3.5 w-3.5" />
+      </a>
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {arcadeOriginals.map((game) => (
+        <article class="arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl">
+          <div>
+            <a href={`/play/${game.id}`} class="block">
+              <GameThumbnail
+                id={game.id}
+                title={game.data.title}
+                genre={game.data.genre}
+                hostingType={game.data.hostingType}
+                editorScore={game.data.editorScore}
+                coverImage={game.data.coverImage}
+              />
+            </a>
+            <div class="p-4">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-emerald-400">{game.data.genre}</span>
+                <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                  <Icon name="gift" class="h-2.5 w-2.5 text-amber-300" />
+                  <span>Earns Tokens</span>
+                </span>
+              </div>
+              <h3 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-emerald-300">
+                <a href={`/play/${game.id}`}>{game.data.title}</a>
+              </h3>
+              <p class="mt-1 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between border-t border-white/[0.07] px-4 py-3">
+            <a href={`/games/${game.id}`} class="text-xs font-medium text-slate-400 transition hover:text-emerald-300">
+              Leaderboard &amp; Tips
+            </a>
+            <a
+              href={`/play/${game.id}`}
+              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+            >
+              <Icon name="play-filled" class="h-2.5 w-2.5" />
+              <span>Play</span>
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
   </section>
 </BaseLayout>

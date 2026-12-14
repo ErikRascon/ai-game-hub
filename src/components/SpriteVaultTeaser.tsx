@@ -76,7 +76,7 @@ export default function SpriteVaultTeaser() {
             Collect <span className="text-amber-300">{ARCADE_SPRITES.length.toLocaleString()}</span> Living Sprites
           </h2>
           <p className="mt-1 max-w-xl text-xs text-slate-400 sm:text-sm">
-            Earn free Vibe Tokens playing any game, crank 12 themed capsules with custom gear &amp; rare prism editions, and watch them live &amp; play inside Sprite World.
+            Win free Vibe Tokens at the Carnival Midway &amp; Arcade, vend any A1&ndash;D3 coil on the Vibe Vending Machine, and watch your unlocked companions hang out in Sprite World.
           </p>
         </div>
 
@@ -98,7 +98,7 @@ export default function SpriteVaultTeaser() {
             href="/prizes"
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-amber-400/50 hover:text-amber-200"
           >
-            <span>Full Vault</span>
+            <span>Vibe Vending</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
@@ -144,7 +144,7 @@ export default function SpriteVaultTeaser() {
             className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Spin {seriesMeta.shortName} Capsule</span>
+            <span>Vend {seriesMeta.shortName} Slot</span>
           </a>
         </div>
 

@@ -7,6 +7,7 @@ export const WELCOME_TOKENS = 60;
 
 const WALLET_KEY = 'vibearcade_wallet_v1';
 export const WALLET_EVENT = 'vibearcade:wallet-updated';
+export const NEW_SPRITE_ARRIVAL_KEY = 'vibearcade_new_arrival_v1';
 
 export interface VibeWallet {
   version: 1;
@@ -42,11 +43,18 @@ export function readWallet(): VibeWallet {
     const parsed = JSON.parse(raw) as Partial<VibeWallet>;
     return {
       version: 1,
-      tokens: typeof parsed.tokens === 'number' && parsed.tokens >= 0 ? Math.floor(parsed.tokens) : WELCOME_TOKENS,
-      lifetimeTokens: typeof parsed.lifetimeTokens === 'number' ? Math.floor(parsed.lifetimeTokens) : WELCOME_TOKENS,
+      tokens:
+        typeof parsed.tokens === 'number' && parsed.tokens >= 0
+          ? Math.floor(parsed.tokens)
+          : WELCOME_TOKENS,
+      lifetimeTokens:
+        typeof parsed.lifetimeTokens === 'number'
+          ? Math.floor(parsed.lifetimeTokens)
+          : WELCOME_TOKENS,
       lastDailyClaim: typeof parsed.lastDailyClaim === 'string' ? parsed.lastDailyClaim : null,
       unlocked: parsed.unlocked && typeof parsed.unlocked === 'object' ? parsed.unlocked : {},
-      equippedSpriteId: typeof parsed.equippedSpriteId === 'string' ? parsed.equippedSpriteId : null,
+      equippedSpriteId:
+        typeof parsed.equippedSpriteId === 'string' ? parsed.equippedSpriteId : null,
       totalSpins: typeof parsed.totalSpins === 'number' ? Math.floor(parsed.totalSpins) : 0,
     };
   } catch {
@@ -65,7 +73,7 @@ export function saveWallet(wallet: VibeWallet): VibeWallet {
 }
 
 export function awardVibeTokens(amount: number): VibeWallet {
-  const safeAmount = Math.max(1, Math.min(50, Math.floor(amount)));
+  const safeAmount = Math.max(1, Math.min(100, Math.floor(amount)));
   const wallet = readWallet();
   wallet.tokens += safeAmount;
   wallet.lifetimeTokens += safeAmount;
@@ -89,7 +97,15 @@ export function claimDailyBonus(): { claimed: boolean; wallet: VibeWallet } {
   return { claimed: true, wallet: saveWallet(wallet) };
 }
 
-export function spinCapsule(seriesId: SpriteSeriesId | 'all' = 'all'): {
+export function canClaimFreeStarter(wallet: VibeWallet | null): boolean {
+  if (!wallet) return false;
+  return Object.keys(wallet.unlocked).length === 0;
+}
+
+export function spinCapsule(
+  seriesId: SpriteSeriesId | 'all' = 'all',
+  options?: { freeStarter?: boolean }
+): {
   ok: boolean;
   sprite?: ArcadeSprite;
   isNew?: boolean;
@@ -97,11 +113,15 @@ export function spinCapsule(seriesId: SpriteSeriesId | 'all' = 'all'): {
   wallet: VibeWallet;
 } {
   const wallet = readWallet();
-  if (wallet.tokens < CAPSULE_COST) {
+  const isStarter = Boolean(options?.freeStarter) && Object.keys(wallet.unlocked).length === 0;
+
+  if (!isStarter && wallet.tokens < CAPSULE_COST) {
     return { ok: false, wallet };
   }
 
-  wallet.tokens -= CAPSULE_COST;
+  if (!isStarter) {
+    wallet.tokens -= CAPSULE_COST;
+  }
   wallet.totalSpins += 1;
 
   const sprite = rollCapsuleSprite(seriesId);
@@ -113,8 +133,13 @@ export function spinCapsule(seriesId: SpriteSeriesId | 'all' = 'all'): {
   if (!isNew) {
     refund = DUPLICATE_REFUND;
     wallet.tokens += refund;
-  } else if (!wallet.equippedSpriteId) {
-    wallet.equippedSpriteId = sprite.id;
+  } else {
+    if (!wallet.equippedSpriteId) {
+      wallet.equippedSpriteId = sprite.id;
+    }
+    try {
+      window.localStorage.setItem(NEW_SPRITE_ARRIVAL_KEY, sprite.id);
+    } catch {}
   }
 
   return {

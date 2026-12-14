@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  CircleDot,
+  Coins,
   Cookie,
-  Crown,
+  Compass,
+  Gift,
   Heart,
   Maximize2,
   PartyPopper,
-  Shuffle,
   Sparkles,
   Volume2,
   VolumeX,
@@ -22,10 +24,13 @@ import {
   type SpriteSeriesId,
 } from '../lib/sprites';
 import {
+  NEW_SPRITE_ARRIVAL_KEY,
   WALLET_EVENT,
   awardVibeTokens,
+  canClaimFreeStarter,
   equipSprite,
   readWallet,
+  spinCapsule,
   type VibeWallet,
 } from '../lib/vibeTokens';
 import SpriteAvatar from './SpriteAvatar';
@@ -40,15 +45,65 @@ interface BiomeMeta {
 }
 
 const BIOMES: readonly BiomeMeta[] = [
-  { id: 'arcade', name: 'Arcade Lounge', tagline: 'Neon synth floor & glowing cabinets', accent: '#34d399' },
-  { id: 'reef', name: 'Coral Lagoon', tagline: 'Underwater sunbeams & drifting bubbles', accent: '#22d3ee' },
-  { id: 'space', name: 'Starlight Station', tagline: 'Low-gravity nebula & twinkling stars', accent: '#a855f7' },
-  { id: 'meadow', name: 'Cozy Meadow', tagline: 'Twilight hills, campfire & fireflies', accent: '#fbbf24' },
+  { id: 'arcade', name: 'Arcade Lounge', tagline: 'Mini cabinets, DJ booth & plush beanbags', accent: '#34d399' },
+  { id: 'reef', name: 'Coral Lagoon', tagline: 'Clam trampoline, bubble geyser & sunken chest', accent: '#22d3ee' },
+  { id: 'space', name: 'Starlight Station', tagline: 'Zero-G pads, observatory & shooting stars', accent: '#a855f7' },
+  { id: 'meadow', name: 'Cozy Meadow', tagline: 'Campfire marshmallows, giant shrooms & koi pond', accent: '#fbbf24' },
 ];
+
+type StationKind =
+  | 'arcade-cab'
+  | 'dj-booth'
+  | 'beanbag'
+  | 'clam-tramp'
+  | 'bubble-geyser'
+  | 'sunken-chest'
+  | 'jump-pad'
+  | 'telescope'
+  | 'campfire'
+  | 'shroom'
+  | 'pond';
+
+interface BiomeStation {
+  id: string;
+  kind: StationKind;
+  label: string;
+  nx: number;
+  ny: number;
+  radius: number;
+}
+
+const BIOME_STATIONS: Record<BiomeId, readonly BiomeStation[]> = {
+  arcade: [
+    { id: 'cab-1', kind: 'arcade-cab', label: 'Arcade Cab', nx: 0.2, ny: 0.42, radius: 40 },
+    { id: 'cab-2', kind: 'arcade-cab', label: 'Arcade Cab', nx: 0.5, ny: 0.42, radius: 40 },
+    { id: 'cab-3', kind: 'arcade-cab', label: 'Arcade Cab', nx: 0.8, ny: 0.42, radius: 40 },
+    { id: 'dj-1', kind: 'dj-booth', label: 'DJ Decks', nx: 0.5, ny: 0.64, radius: 52 },
+    { id: 'bag-1', kind: 'beanbag', label: 'Beanbag', nx: 0.16, ny: 0.8, radius: 38 },
+    { id: 'bag-2', kind: 'beanbag', label: 'Beanbag', nx: 0.84, ny: 0.8, radius: 38 },
+  ],
+  reef: [
+    { id: 'clam-1', kind: 'clam-tramp', label: 'Clam Trampoline', nx: 0.24, ny: 0.8, radius: 46 },
+    { id: 'geyser-1', kind: 'bubble-geyser', label: 'Bubble Geyser', nx: 0.53, ny: 0.84, radius: 44 },
+    { id: 'chest-1', kind: 'sunken-chest', label: 'Treasure Chest', nx: 0.81, ny: 0.78, radius: 42 },
+  ],
+  space: [
+    { id: 'pad-1', kind: 'jump-pad', label: 'Zero-G Pad', nx: 0.22, ny: 0.8, radius: 44 },
+    { id: 'scope-1', kind: 'telescope', label: 'Telescope', nx: 0.5, ny: 0.72, radius: 44 },
+    { id: 'pad-2', kind: 'jump-pad', label: 'Zero-G Pad', nx: 0.78, ny: 0.8, radius: 44 },
+  ],
+  meadow: [
+    { id: 'shroom-1', kind: 'shroom', label: 'Bouncy Shroom', nx: 0.2, ny: 0.76, radius: 42 },
+    { id: 'fire-1', kind: 'campfire', label: 'Campfire', nx: 0.5, ny: 0.66, radius: 56 },
+    { id: 'shroom-2', kind: 'shroom', label: 'Bouncy Shroom', nx: 0.78, ny: 0.79, radius: 42 },
+    { id: 'pond-1', kind: 'pond', label: 'Koi Pond', nx: 0.84, ny: 0.56, radius: 46 },
+  ],
+};
+
+type ActorState = 'wander' | 'rest' | 'happy' | 'station' | 'tag-chase' | 'stacked';
 
 interface WorldActor {
   sprite: ArcadeSprite;
-  owned: boolean;
   x: number;
   y: number;
   vx: number;
@@ -57,8 +112,12 @@ interface WorldActor {
   phase: number;
   hopHeight: number;
   hopVel: number;
-  state: 'wander' | 'rest' | 'chase' | 'happy';
+  state: ActorState;
   stateTimer: number;
+  stationId: string | null;
+  targetActorId: string | null;
+  stackedOnId: string | null;
+  welcomeTimer: number;
   emote: string;
   emoteTimer: number;
   size: number;
@@ -72,6 +131,35 @@ interface Treat {
   age: number;
 }
 
+interface BeachBall {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  z: number;
+  vz: number;
+  rot: number;
+  active: boolean;
+}
+
+interface GiftCoin {
+  id: number;
+  x: number;
+  y: number;
+  age: number;
+  bobPhase: number;
+}
+
+interface ShootingStar {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
 interface Particle {
   x: number;
   y: number;
@@ -82,49 +170,137 @@ interface Particle {
   maxLife: number;
   size: number;
   text?: string;
-}
-
-interface Props {
-  clubUrl?: string;
+  confetti?: boolean;
+  rot?: number;
 }
 
 const FEED_BONUS_KEY = 'vibearcade_world_feed_day';
+const COIN_BONUS_KEY = 'vibearcade_world_coin_day_v1';
+const MAX_DAILY_WORLD_COINS = 10;
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 
-function sampleRandomSprites(pool: readonly ArcadeSprite[], count: number): ArcadeSprite[] {
-  const copy = [...pool];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+const STARTER_EGGS: ReadonlyArray<{
+  seriesId: SpriteSeriesId;
+  title: string;
+  subtitle: string;
+  biome: BiomeId;
+  colorA: string;
+  colorB: string;
+  ring: string;
+}> = [
+  {
+    seriesId: 'ocean',
+    title: 'Ocean Reef Egg',
+    subtitle: 'Sea critters & reef explorers',
+    biome: 'reef',
+    colorA: '#22d3ee',
+    colorB: '#0ea5e9',
+    ring: 'border-cyan-400/45 hover:border-cyan-300',
+  },
+  {
+    seriesId: 'pets',
+    title: 'Cozy Pets Egg',
+    subtitle: 'Playful pups, cats & pals',
+    biome: 'meadow',
+    colorA: '#f59e0b',
+    colorB: '#fb7185',
+    ring: 'border-amber-400/45 hover:border-amber-300',
+  },
+  {
+    seriesId: 'snacks',
+    title: 'Snack Squad Egg',
+    subtitle: 'Arcade treats & sweet mascots',
+    biome: 'arcade',
+    colorA: '#ec4899',
+    colorB: '#a855f7',
+    ring: 'border-pink-400/45 hover:border-pink-300',
+  },
+];
+
+function readDailyWorldCoins(): number {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const raw = localStorage.getItem(COIN_BONUS_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { day?: string; count?: number };
+    return parsed.day === today && typeof parsed.count === 'number' ? parsed.count : 0;
+  } catch {
+    return 0;
   }
-  return copy.slice(0, count);
 }
 
-export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }: Props) {
+function recordDailyWorldCoin(): boolean {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const current = readDailyWorldCoins();
+    if (current >= MAX_DAILY_WORLD_COINS) return false;
+    localStorage.setItem(COIN_BONUS_KEY, JSON.stringify({ day: today, count: current + 1 }));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export default function SpriteWorldHabitat() {
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [biome, setBiome] = useState<BiomeId>('arcade');
-  const [mode, setMode] = useState<'mine' | 'tour'>('mine');
   const [seriesFilter, setSeriesFilter] = useState<SpriteSeriesId | 'all'>('all');
-  const [shuffleSeed, setShuffleSeed] = useState(0);
   const [muted, setMuted] = useState(false);
-  const [selectedActor, setSelectedActor] = useState<{ sprite: ArcadeSprite; owned: boolean } | null>(null);
+  const [selectedSprite, setSelectedSprite] = useState<ArcadeSprite | null>(null);
   const [partyTimer, setPartyTimer] = useState(0);
   const [feedClaimed, setFeedClaimed] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('Click any sprite to pet it, or click anywhere in the habitat to drop treats!');
+  const [ballActive, setBallActive] = useState(false);
   const [petCount, setPetCount] = useState(0);
+  const [coinsFound, setCoinsFound] = useState(0);
+  const [statusMsg, setStatusMsg] = useState(
+    'Drag sprites onto play stations, toss a beach ball, or click empty space to drop treats!'
+  );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const actorsRef = useRef<WorldActor[]>([]);
   const treatsRef = useRef<Treat[]>([]);
   const particlesRef = useRef<Particle[]>([]);
+  const coinsRef = useRef<GiftCoin[]>([]);
+  const starsRef = useRef<ShootingStar[]>([]);
+  const ballRef = useRef<BeachBall>({
+    x: 200,
+    y: 260,
+    vx: 0,
+    vy: 0,
+    z: 0,
+    vz: 0,
+    rot: 0,
+    active: false,
+  });
+
+  // Pointer drag state
+  const dragRef = useRef<{
+    actorId: string | null;
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+    moved: boolean;
+  }>({
+    actorId: null,
+    startX: 0,
+    startY: 0,
+    curX: 0,
+    curY: 0,
+    moved: false,
+  });
+
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const audioCtxRef = useRef<AudioContext | null>(null);
   const biomeRef = useRef<BiomeId>(biome);
   const partyRef = useRef<number>(0);
   const mutedRef = useRef<boolean>(muted);
   const feedClaimedRef = useRef<boolean>(feedClaimed);
+  const pendingWelcomeIdRef = useRef<string | null>(null);
+  const coinSpawnTimerRef = useRef<number>(9.5);
+  const starSpawnTimerRef = useRef<number>(4.5);
 
   biomeRef.current = biome;
   mutedRef.current = muted;
@@ -132,12 +308,30 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
 
   useEffect(() => {
     setHydrated(true);
-    setWallet(readWallet());
+    const initialWallet = readWallet();
+    setWallet(initialWallet);
+    setCoinsFound(readDailyWorldCoins());
     try {
       const todayKey = new Date().toISOString().slice(0, 10);
       setFeedClaimed(localStorage.getItem(FEED_BONUS_KEY) === todayKey);
+      const arrival = localStorage.getItem(NEW_SPRITE_ARRIVAL_KEY);
+      if (arrival && initialWallet.unlocked[arrival]) {
+        pendingWelcomeIdRef.current = arrival;
+        localStorage.removeItem(NEW_SPRITE_ARRIVAL_KEY);
+      }
     } catch {}
-    const sync = () => setWallet(readWallet());
+
+    const sync = () => {
+      const next = readWallet();
+      setWallet(next);
+      try {
+        const arrival = localStorage.getItem(NEW_SPRITE_ARRIVAL_KEY);
+        if (arrival && next.unlocked[arrival]) {
+          pendingWelcomeIdRef.current = arrival;
+          localStorage.removeItem(NEW_SPRITE_ARRIVAL_KEY);
+        }
+      } catch {}
+    };
     window.addEventListener(WALLET_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -147,112 +341,24 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
     };
   }, []);
 
-  // Build active population for the habitat
-  const { activeList, ownedInWorldCount, guestCount } = useMemo(() => {
-    const ownedIds = wallet ? Object.keys(wallet.unlocked) : [];
-    const ownedSprites: ArcadeSprite[] = [];
+  // Strictly EARNED-ONLY population: ONLY unlocked sprites appear in Sprite World!
+  const activeSprites = useMemo<ArcadeSprite[]>(() => {
+    if (!hydrated || !wallet) return [];
+    const ownedIds = Object.keys(wallet.unlocked);
+    const owned: ArcadeSprite[] = [];
     for (const id of ownedIds) {
       const sp = getSpriteById(id);
       if (sp && (seriesFilter === 'all' || sp.series === seriesFilter)) {
-        if (!ownedSprites.some((x) => x.id === sp.id)) ownedSprites.push(sp);
+        if (!owned.some((x) => x.id === sp.id)) owned.push(sp);
       }
     }
+    return owned.slice(0, 60);
+  }, [wallet, hydrated, seriesFilter]);
 
-    const pool =
-      seriesFilter === 'all'
-        ? ARCADE_SPRITES
-        : ARCADE_SPRITES.filter((s) => s.series === seriesFilter);
+  const totalUnlocked = hydrated && wallet ? Object.keys(wallet.unlocked).length : 0;
+  const isFreeStarterEligible = hydrated && canClaimFreeStarter(wallet);
 
-    // Keep initial SSR & first client hydration pass 100% deterministic (zero React #418 mismatch)
-    if (!hydrated) {
-      const deterministic = pool.filter((_, idx) => idx % 20 === 0).slice(0, 14);
-      return {
-        activeList: deterministic.map((sprite) => ({ sprite, owned: false })),
-        ownedInWorldCount: 0,
-        guestCount: deterministic.length,
-      };
-    }
-
-    if (mode === 'tour') {
-      const sampled = sampleRandomSprites(pool, 26);
-      const list = sampled.map((sprite) => ({
-        sprite,
-        owned: Boolean(wallet?.unlocked[sprite.id]),
-      }));
-      return {
-        activeList: list,
-        ownedInWorldCount: list.filter((i) => i.owned).length,
-        guestCount: list.filter((i) => !i.owned).length,
-      };
-    }
-
-  // "My Collection" mode: up to 60 unlocked sprites for free (if < 14 unlocked, invite friendly guests so the world is always lively!)
-    const mine = ownedSprites.slice(0, 60).map((sprite) => ({ sprite, owned: true }));
-    const neededGuests = Math.max(0, 14 - mine.length);
-    const guestPool = pool.filter((s) => !ownedSprites.some((o) => o.id === s.id));
-    const guests = sampleRandomSprites(guestPool, neededGuests).map((sprite) => ({
-      sprite,
-      owned: false,
-    }));
-    return {
-      activeList: [...mine, ...guests],
-      ownedInWorldCount: mine.length,
-      guestCount: guests.length,
-    };
-  }, [wallet, hydrated, mode, seriesFilter, shuffleSeed]);
-
-  // Synchronize canvas actors whenever activeList changes
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const width = canvas ? canvas.clientWidth || 960 : 960;
-    const height = canvas ? canvas.clientHeight || 520 : 520;
-
-    // Preload high-DPI vector images
-    for (const entry of activeList) {
-      if (!imgCacheRef.current.has(entry.sprite.id)) {
-        const img = new Image();
-        img.src = getSpriteSvgDataUri(entry.sprite);
-        imgCacheRef.current.set(entry.sprite.id, img);
-      }
-    }
-
-    const existing = new Map(actorsRef.current.map((a) => [a.sprite.id, a]));
-    actorsRef.current = activeList.map((entry, idx) => {
-      const prev = existing.get(entry.sprite.id);
-      if (prev) {
-        prev.owned = entry.owned;
-        return prev;
-      }
-      const cols = Math.max(4, Math.ceil(Math.sqrt(activeList.length)));
-      const x = 70 + ((idx % cols) + 0.3 + Math.random() * 0.4) * ((width - 140) / cols);
-      const y = height * 0.36 + Math.random() * (height * 0.5);
-      const speed = 18 + Math.random() * 24;
-      const angle = Math.random() * Math.PI * 2;
-      return {
-        sprite: entry.sprite,
-        owned: entry.owned,
-        x: Math.max(48, Math.min(width - 48, x)),
-        y: Math.max(height * 0.25, Math.min(height - 46, y)),
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed * 0.5,
-        facing: Math.cos(angle) >= 0 ? 1 : -1,
-        phase: Math.random() * Math.PI * 2,
-        hopHeight: 0,
-        hopVel: 0,
-        state: 'wander',
-        stateTimer: 1.5 + Math.random() * 3.5,
-        emote: '',
-        emoteTimer: 0,
-        size: entry.sprite.rarity === 'mythic' ? 68 : entry.sprite.rarity === 'legendary' ? 64 : 58,
-      };
-    });
-
-    if (!selectedActor && activeList.length > 0) {
-      setSelectedActor(activeList[0]);
-    }
-  }, [activeList]);
-
-  function playChirp(pitchIndex?: number) {
+  function playChirp(pitchIndex?: number, type: OscillatorType = 'sine', duration = 0.14) {
     if (mutedRef.current || typeof window === 'undefined') return;
     try {
       let ctx = audioCtxRef.current;
@@ -268,52 +374,162 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
       const freq =
         PENTATONIC[
           typeof pitchIndex === 'number'
-            ? pitchIndex % PENTATONIC.length
+            ? ((pitchIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length
             : Math.floor(Math.random() * PENTATONIC.length)
         ];
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.08);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.24, now + duration * 0.65);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.16);
+      osc.stop(now + duration + 0.02);
     } catch {}
   }
 
-  function spawnBurst(x: number, y: number, color: string, symbol?: string) {
-    for (let i = 0; i < 10; i++) {
-      const a = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
-      const spd = 40 + Math.random() * 90;
+  function playCoinChime() {
+    playChirp(3, 'triangle', 0.1);
+    window.setTimeout(() => playChirp(5, 'triangle', 0.18), 85);
+  }
+
+  function spawnBurst(x: number, y: number, color: string, symbol?: string, confetti = false) {
+    const count = confetti ? 32 : 10;
+    const palette = ['#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a855f7', color];
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.45;
+      const spd = (confetti ? 80 : 40) + Math.random() * (confetti ? 140 : 85);
       particlesRef.current.push({
         x,
         y,
         vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 30,
-        color: i % 2 === 0 ? color : '#fde047',
+        vy: Math.sin(a) * spd - (confetti ? 95 : 30),
+        color: confetti ? palette[i % palette.length] : i % 2 === 0 ? color : '#fde047',
         life: 0,
-        maxLife: 0.55 + Math.random() * 0.35,
-        size: 3 + Math.random() * 3,
+        maxLife: (confetti ? 1.15 : 0.55) + Math.random() * 0.45,
+        size: confetti ? 5 + Math.random() * 4 : 3 + Math.random() * 3,
+        confetti,
+        rot: Math.random() * Math.PI * 2,
       });
     }
     if (symbol) {
       particlesRef.current.push({
         x,
         y: y - 24,
-        vx: (Math.random() - 0.5) * 16,
-        vy: -38,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -42,
         color,
         life: 0,
-        maxLife: 1.0,
-        size: 16,
+        maxLife: 1.15,
+        size: 15,
         text: symbol,
       });
     }
+  }
+
+  // Synchronize canvas actors with strictly unlocked activeSprites
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const width = canvas ? canvas.clientWidth || 960 : 960;
+    const height = canvas ? canvas.clientHeight || 520 : 520;
+
+    for (const sp of activeSprites) {
+      if (!imgCacheRef.current.has(sp.id)) {
+        const img = new Image();
+        img.src = getSpriteSvgDataUri(sp);
+        imgCacheRef.current.set(sp.id, img);
+      }
+    }
+
+    const existing = new Map(actorsRef.current.map((a) => [a.sprite.id, a]));
+    const nextActors: WorldActor[] = activeSprites.map((sp, idx) => {
+      const prev = existing.get(sp.id);
+      if (prev) return prev;
+      const cols = Math.max(3, Math.ceil(Math.sqrt(Math.max(1, activeSprites.length))));
+      const x =
+        activeSprites.length === 1
+          ? width * 0.5
+          : 76 + ((idx % cols) + 0.3 + Math.random() * 0.4) * ((width - 152) / cols);
+      const y = height * 0.48 + Math.random() * (height * 0.36);
+      const speed = 22 + Math.random() * 24;
+      const angle = Math.random() * Math.PI * 2;
+      return {
+        sprite: sp,
+        x: Math.max(54, Math.min(width - 54, x)),
+        y: Math.max(height * 0.36, Math.min(height - 42, y)),
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed * 0.48,
+        facing: Math.cos(angle) >= 0 ? 1 : -1,
+        phase: Math.random() * Math.PI * 2,
+        hopHeight: 0,
+        hopVel: 0,
+        state: 'wander',
+        stateTimer: 1.4 + Math.random() * 2.6,
+        stationId: null,
+        targetActorId: null,
+        stackedOnId: null,
+        welcomeTimer: 0,
+        emote: '',
+        emoteTimer: 0,
+        size: sp.rarity === 'mythic' ? 72 : sp.rarity === 'legendary' ? 67 : 62,
+      };
+    });
+
+    actorsRef.current = nextActors;
+
+    // Trigger Welcome Party if a brand-new sprite just arrived from Vending or Hatch!
+    const arrivalId = pendingWelcomeIdRef.current;
+    if (arrivalId) {
+      const newcomer = nextActors.find((a) => a.sprite.id === arrivalId);
+      if (newcomer) {
+        pendingWelcomeIdRef.current = null;
+        newcomer.x = width * 0.5;
+        newcomer.y = height * 0.6;
+        newcomer.hopVel = 240;
+        newcomer.welcomeTimer = 8.0;
+        newcomer.emote = 'NEW!';
+        newcomer.emoteTimer = 4.5;
+        setSelectedSprite(newcomer.sprite);
+        setStatusMsg(
+          `Welcome Party! ${newcomer.sprite.name} (#${String(newcomer.sprite.number).padStart(4, '0')}) just moved into your Sprite World!`
+        );
+        spawnBurst(newcomer.x, newcomer.y - 36, newcomer.sprite.color, 'WELCOME!', true);
+        playChirp(0);
+        window.setTimeout(() => playChirp(2), 95);
+        window.setTimeout(() => playChirp(4), 190);
+        window.setTimeout(() => playChirp(5), 290);
+        for (const other of nextActors) {
+          if (other.sprite.id !== newcomer.sprite.id) {
+            other.hopVel = 150 + Math.random() * 70;
+            other.emote = '★';
+            other.emoteTimer = 2.6;
+          }
+        }
+      }
+    }
+
+    if (activeSprites.length === 0) {
+      setSelectedSprite(null);
+    } else if (!selectedSprite || !activeSprites.some((s) => s.id === selectedSprite.id)) {
+      setSelectedSprite(activeSprites[0]);
+    }
+  }, [activeSprites]);
+
+  function handleHatchStarter(seriesId: SpriteSeriesId, homeBiome: BiomeId) {
+    const result = spinCapsule(seriesId, { freeStarter: true });
+    if (!result.ok || !result.sprite) return;
+    pendingWelcomeIdRef.current = result.sprite.id;
+    try {
+      localStorage.removeItem(NEW_SPRITE_ARRIVAL_KEY);
+    } catch {}
+    setBiome(homeBiome);
+    setSeriesFilter('all');
+    setWallet(result.wallet);
+    setSelectedSprite(result.sprite);
   }
 
   function dropTreatAt(x: number, y: number) {
@@ -329,7 +545,7 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
     spawnBurst(x, y, '#fbbf24');
     playChirp(2);
 
-    if (!feedClaimedRef.current) {
+    if (!feedClaimedRef.current && actorsRef.current.length > 0) {
       const updated = awardVibeTokens(15);
       setWallet(updated);
       setFeedClaimed(true);
@@ -346,53 +562,270 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
     const w = canvas ? canvas.clientWidth || 900 : 900;
     const h = canvas ? canvas.clientHeight || 500 : 500;
     for (let i = 0; i < 4; i++) {
-      dropTreatAt(110 + Math.random() * (w - 220), h * 0.42 + Math.random() * (h * 0.42));
+      dropTreatAt(110 + Math.random() * (w - 220), h * 0.45 + Math.random() * (h * 0.4));
     }
   }
 
+  function handleTossBeachBall() {
+    const canvas = canvasRef.current;
+    const w = canvas ? canvas.clientWidth || 900 : 900;
+    const h = canvas ? canvas.clientHeight || 500 : 500;
+    ballRef.current = {
+      x: w * 0.5 + (Math.random() - 0.5) * 140,
+      y: h * 0.56,
+      vx: (Math.random() > 0.5 ? 1 : -1) * (150 + Math.random() * 110),
+      vy: (Math.random() - 0.5) * 90,
+      z: 95,
+      vz: 120,
+      rot: 0,
+      active: true,
+    };
+    setBallActive(true);
+    playChirp(4, 'triangle');
+    setStatusMsg('Beach ball tossed! Watch your sprites chase and kick it around!');
+  }
+
   function handleDanceParty() {
-    partyRef.current = 6.0;
-    setPartyTimer(6);
-    setStatusMsg('Dance Party started! Every sprite is grooving!');
+    partyRef.current = 6.5;
+    setPartyTimer(6.5);
+    setStatusMsg('Dance Party! Every unlocked sprite is grooving to the beat!');
     playChirp(0);
     window.setTimeout(() => playChirp(2), 110);
     window.setTimeout(() => playChirp(4), 220);
     for (const actor of actorsRef.current) {
-      actor.hopVel = 160 + Math.random() * 80;
+      actor.hopVel = 175 + Math.random() * 85;
       actor.emote = Math.random() > 0.5 ? '♪' : '★';
-      actor.emoteTimer = 2.8;
+      actor.emoteTimer = 3.0;
     }
   }
 
-  function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
+  function assignActorToStation(actor: WorldActor, station: BiomeStation, w: number, h: number) {
+    actor.state = 'station';
+    actor.stationId = station.id;
+    actor.stackedOnId = null;
+    actor.targetActorId = null;
+    actor.vx = 0;
+    actor.vy = 0;
+    actor.x = station.nx * w + (Math.random() - 0.5) * 16;
+    actor.y = station.ny * h + (station.kind === 'arcade-cab' ? 28 : 8);
+    actor.stateTimer = 4.5 + Math.random() * 3.5;
+
+    if (station.kind === 'clam-tramp' || station.kind === 'shroom' || station.kind === 'jump-pad') {
+      actor.hopVel = station.kind === 'jump-pad' ? 290 : 255;
+      actor.emote = station.kind === 'jump-pad' ? '0G!' : 'WHEE!';
+      actor.emoteTimer = 2.0;
+      actor.state = 'happy';
+      actor.stateTimer = 1.8;
+      actor.stationId = null;
+      spawnBurst(actor.x, actor.y - 16, '#38bdf8', '★');
+      playChirp(5, 'triangle');
+    } else if (station.kind === 'dj-booth') {
+      actor.emote = 'DJ ♪';
+      actor.emoteTimer = 4.0;
+      playChirp(4);
+      setStatusMsg(`${actor.sprite.name} hopped on the DJ decks!`);
+    } else if (station.kind === 'arcade-cab') {
+      actor.emote = 'GG!';
+      actor.emoteTimer = 3.2;
+      playChirp(3);
+      setStatusMsg(`${actor.sprite.name} is chasing a high score on the mini cabinet!`);
+    } else if (station.kind === 'campfire') {
+      actor.emote = 'YUM';
+      actor.emoteTimer = 3.6;
+      playChirp(2);
+      setStatusMsg(`${actor.sprite.name} is toasting marshmallows by the campfire!`);
+    } else if (station.kind === 'sunken-chest') {
+      actor.emote = 'LOOT!';
+      actor.emoteTimer = 2.8;
+      spawnBurst(actor.x, actor.y - 24, '#fbbf24', '★');
+      playCoinChime();
+    } else if (station.kind === 'beanbag') {
+      actor.emote = 'Zzz';
+      actor.emoteTimer = 4.0;
+    } else if (station.kind === 'telescope') {
+      actor.emote = '★';
+      actor.emoteTimer = 3.4;
+    } else if (station.kind === 'pond') {
+      actor.emote = 'FISH!';
+      actor.emoteTimer = 3.5;
+    } else if (station.kind === 'bubble-geyser') {
+      actor.hopVel = 210;
+      actor.emote = 'oOo';
+      actor.emoteTimer = 2.2;
+      playChirp(4);
+    }
+  }
+
+  function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
 
-    // Hit-test sprites from front to back (largest y is closest to viewer)
-    const sorted = [...actorsRef.current].sort((a, b) => b.y - a.y);
-    for (const actor of sorted) {
-      const dx = clickX - actor.x;
-      const dy = clickY - (actor.y - actor.hopHeight - actor.size * 0.35);
-      if (Math.hypot(dx, dy) <= actor.size * 0.55) {
-        actor.hopVel = 220;
-        actor.state = 'happy';
-        actor.stateTimer = 1.6;
-        actor.emote = '♥';
-        actor.emoteTimer = 2.0;
-        spawnBurst(actor.x, actor.y - actor.size * 0.45, actor.sprite.color, '♥');
-        playChirp();
-        setPetCount((c) => c + 1);
-        setSelectedActor({ sprite: actor.sprite, owned: actor.owned });
-        setStatusMsg(`Petted ${actor.sprite.name} (#${String(actor.sprite.number).padStart(4, '0')})!`);
+    // 1. Check clickable Thank-You Gift Coins first!
+    for (let i = coinsRef.current.length - 1; i >= 0; i--) {
+      const c = coinsRef.current[i];
+      if (Math.hypot(px - c.x, py - c.y) <= 24) {
+        coinsRef.current.splice(i, 1);
+        const eligible = recordDailyWorldCoin();
+        if (eligible) {
+          const updated = awardVibeTokens(5);
+          setWallet(updated);
+          setCoinsFound(readDailyWorldCoins());
+          spawnBurst(c.x, c.y, '#fbbf24', '+5 TOKENS!', true);
+          setStatusMsg('+5 Vibe Tokens collected from a happy sprite gift coin!');
+        } else {
+          spawnBurst(c.x, c.y, '#fbbf24', 'SPARKLE!');
+          setStatusMsg('Sparkly gift collected! (Daily +50 world coin bonus maxed for today!)');
+        }
+        playCoinChime();
         return;
       }
     }
 
-    // Empty ground click drops a Vibe Treat!
-    dropTreatAt(clickX, Math.max(rect.height * 0.25, Math.min(rect.height - 30, clickY)));
+    // 2. Check clickable Shooting Stars in Starlight Station!
+    if (biomeRef.current === 'space') {
+      for (let i = starsRef.current.length - 1; i >= 0; i--) {
+        const st = starsRef.current[i];
+        if (Math.hypot(px - st.x, py - st.y) <= 34) {
+          starsRef.current.splice(i, 1);
+          const eligible = recordDailyWorldCoin();
+          if (eligible) {
+            const updated = awardVibeTokens(5);
+            setWallet(updated);
+            setCoinsFound(readDailyWorldCoins());
+            spawnBurst(st.x, st.y, '#fde047', '+5 WISH!', true);
+            setStatusMsg('You caught a Shooting Star! +5 Vibe Tokens!');
+          } else {
+            spawnBurst(st.x, st.y, '#fde047', 'WISH ★', true);
+            setStatusMsg('Wish made on a shooting star!');
+          }
+          playCoinChime();
+          return;
+        }
+      }
+    }
+
+    // 3. Check clickable Beach Ball boop!
+    if (ballRef.current.active) {
+      const b = ballRef.current;
+      if (Math.hypot(px - b.x, py - (b.y - b.z)) <= 28) {
+        b.vx = (Math.random() - 0.5) * 320;
+        b.vy = (Math.random() - 0.5) * 180;
+        b.vz = 210;
+        spawnBurst(b.x, b.y - b.z, '#38bdf8', 'BOOP!');
+        playChirp(5, 'triangle');
+        return;
+      }
+    }
+
+    // 4. Hit-test sprites from front to back for grab / pet
+    const sorted = [...actorsRef.current].sort((a, b) => b.y - a.y);
+    for (const actor of sorted) {
+      const dx = px - actor.x;
+      const dy = py - (actor.y - actor.hopHeight - actor.size * 0.36);
+      if (Math.hypot(dx, dy) <= actor.size * 0.56) {
+        canvas.setPointerCapture?.(e.pointerId);
+        dragRef.current = {
+          actorId: actor.sprite.id,
+          startX: px,
+          startY: py,
+          curX: px,
+          curY: py,
+          moved: false,
+        };
+        actor.stackedOnId = null;
+        actor.stationId = null;
+        return;
+      }
+    }
+
+    // 5. Empty space click drops a Vibe Treat!
+    if (actorsRef.current.length > 0) {
+      dropTreatAt(px, Math.max(rect.height * 0.34, Math.min(rect.height - 28, py)));
+    }
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    const drag = dragRef.current;
+    if (!drag.actorId) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    drag.curX = px;
+    drag.curY = py;
+    if (!drag.moved && Math.hypot(px - drag.startX, py - drag.startY) > 7) {
+      drag.moved = true;
+      const actor = actorsRef.current.find((a) => a.sprite.id === drag.actorId);
+      if (actor) {
+        actor.emote = '?!';
+        actor.emoteTimer = 1.2;
+        playChirp(3);
+      }
+    }
+  }
+
+  function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    const drag = dragRef.current;
+    if (!drag.actorId) return;
+    const canvas = canvasRef.current;
+    if (canvas) {
+      try {
+        canvas.releasePointerCapture?.(e.pointerId);
+      } catch {}
+    }
+    const actor = actorsRef.current.find((a) => a.sprite.id === drag.actorId);
+    const wasMoved = drag.moved;
+    const dropX = drag.curX;
+    const dropY = drag.curY;
+    dragRef.current.actorId = null;
+    dragRef.current.moved = false;
+
+    if (!actor || !canvas) return;
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 520;
+
+    if (!wasMoved) {
+      // Short click = Pet sprite!
+      actor.hopVel = 220;
+      actor.state = 'happy';
+      actor.stateTimer = 1.6;
+      actor.emote = '♥';
+      actor.emoteTimer = 2.0;
+      spawnBurst(actor.x, actor.y - actor.size * 0.45, actor.sprite.color, '♥');
+      playChirp();
+      setPetCount((c) => c + 1);
+      setSelectedSprite(actor.sprite);
+      setStatusMsg(`Petted ${actor.sprite.name} (#${String(actor.sprite.number).padStart(4, '0')})!`);
+      return;
+    }
+
+    // Drag-and-drop release: check if dropped onto a Biome Play-Station!
+    setSelectedSprite(actor.sprite);
+    const stations = BIOME_STATIONS[biomeRef.current];
+    for (const st of stations) {
+      const sx = st.nx * w;
+      const sy = st.ny * h;
+      if (Math.hypot(dropX - sx, dropY - sy) <= st.radius + 26) {
+        assignActorToStation(actor, st, w, h);
+        return;
+      }
+    }
+
+    // Otherwise drop gently in the habitat with a joyful bounce
+    actor.x = Math.max(46, Math.min(w - 46, dropX));
+    actor.y = Math.max(h * 0.34, Math.min(h - 28, dropY));
+    actor.hopHeight = 16;
+    actor.hopVel = 120;
+    actor.state = 'wander';
+    actor.stateTimer = 1.8;
+    actor.emote = '★';
+    actor.emoteTimer = 1.4;
+    spawnBurst(actor.x, actor.y - 16, actor.sprite.color);
+    playChirp(4);
   }
 
   function handleFullscreen() {
@@ -406,10 +839,10 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
   }
 
   function handleEquipSelected() {
-    if (!selectedActor || !selectedActor.owned) return;
-    const updated = equipSprite(selectedActor.sprite.id);
+    if (!selectedSprite) return;
+    const updated = equipSprite(selectedSprite.id);
     setWallet(updated);
-    setStatusMsg(`Equipped ${selectedActor.sprite.name} as your header avatar!`);
+    setStatusMsg(`Equipped ${selectedSprite.name} as your header avatar!`);
   }
 
   // Main 60fps Canvas World Engine
@@ -423,7 +856,6 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
     let lastTime = performance.now();
     let elapsed = 0;
 
-    // Pre-generate background stars/bubbles/fireflies
     const ambients = Array.from({ length: 44 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
@@ -432,7 +864,16 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
       phase: Math.random() * Math.PI * 2,
     }));
 
-    function drawBiomeBackground(w: number, h: number, t: number, activeBiome: BiomeId, party: number) {
+    function drawBiomeAndStations(
+      w: number,
+      h: number,
+      t: number,
+      activeBiome: BiomeId,
+      party: number,
+      isDragging: boolean
+    ) {
+      const stations = BIOME_STATIONS[activeBiome];
+
       if (activeBiome === 'arcade') {
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#070b15');
@@ -441,43 +882,16 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        // Glowing horizon bar
-        const horizon = h * 0.34;
-        const glow = ctx!.createLinearGradient(0, horizon - 40, 0, horizon + 50);
+        const horizon = h * 0.36;
+        const glow = ctx!.createLinearGradient(0, horizon - 45, 0, horizon + 55);
         glow.addColorStop(0, 'rgba(16, 185, 129, 0)');
-        glow.addColorStop(0.5, party > 0 ? 'rgba(236, 72, 153, 0.25)' : 'rgba(16, 185, 129, 0.16)');
+        glow.addColorStop(0.5, party > 0 ? 'rgba(236, 72, 153, 0.28)' : 'rgba(16, 185, 129, 0.16)');
         glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
         ctx!.fillStyle = glow;
-        ctx!.fillRect(0, horizon - 40, w, 90);
-
-        // Stylized retro arcade cabinets along back wall
-        const cabCount = Math.max(4, Math.floor(w / 210));
-        for (let i = 0; i < cabCount; i++) {
-          const cx = ((i + 0.5) * w) / cabCount;
-          const cw = 48;
-          const ch = 76;
-          const cy = horizon - ch + 8;
-          ctx!.fillStyle = '#11192e';
-          ctx!.strokeStyle = 'rgba(255,255,255,0.08)';
-          ctx!.lineWidth = 1.5;
-          ctx!.beginPath();
-          ctx!.roundRect(cx - cw / 2, cy, cw, ch, 6);
-          ctx!.fill();
-          ctx!.stroke();
-
-          // Glowing screen
-          const screenColors = ['#34d399', '#38bdf8', '#f472b6', '#fbbf24', '#a855f7'];
-          const sc = screenColors[(i + (party > 0 ? Math.floor(t * 4) : 0)) % screenColors.length];
-          ctx!.fillStyle = sc;
-          ctx!.globalAlpha = 0.22 + 0.1 * Math.sin(t * 2.5 + i);
-          ctx!.fillRect(cx - 17, cy + 16, 34, 24);
-          ctx!.globalAlpha = 0.85;
-          ctx!.fillRect(cx - 18, cy + 5, 36, 6);
-          ctx!.globalAlpha = 1;
-        }
+        ctx!.fillRect(0, horizon - 45, w, 100);
 
         // Perspective synth floor grid
-        ctx!.strokeStyle = party > 0 ? 'rgba(244, 114, 182, 0.22)' : 'rgba(52, 211, 153, 0.13)';
+        ctx!.strokeStyle = party > 0 ? 'rgba(244, 114, 182, 0.24)' : 'rgba(52, 211, 153, 0.13)';
         ctx!.lineWidth = 1;
         for (let row = 0; row <= 8; row++) {
           const frac = row / 8;
@@ -494,6 +908,99 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.lineTo(w / 2 + c * 155, h);
           ctx!.stroke();
         }
+
+        // Interactive Stations: 3 Mini Arcade Cabinets, DJ Turntable Booth, 2 Plush Beanbags
+        const screenColors = ['#34d399', '#38bdf8', '#f472b6'];
+        stations.forEach((st, idx) => {
+          const sx = st.nx * w;
+          const sy = st.ny * h;
+          if (st.kind === 'arcade-cab') {
+            const cw = 54;
+            const ch = 84;
+            const topY = sy - ch + 18;
+            ctx!.fillStyle = '#111a30';
+            ctx!.strokeStyle = 'rgba(255,255,255,0.14)';
+            ctx!.lineWidth = 1.5;
+            ctx!.beginPath();
+            ctx!.roundRect(sx - cw / 2, topY, cw, ch, 7);
+            ctx!.fill();
+            ctx!.stroke();
+            const sc = screenColors[(idx + (party > 0 ? Math.floor(t * 5) : 0)) % screenColors.length];
+            // Marquee header
+            ctx!.fillStyle = sc;
+            ctx!.fillRect(sx - 21, topY + 6, 42, 8);
+            // Animated gameplay CRT screen
+            ctx!.fillStyle = '#060c18';
+            ctx!.fillRect(sx - 20, topY + 18, 40, 28);
+            ctx!.fillStyle = sc;
+            ctx!.globalAlpha = 0.7;
+            const barY = topY + 24 + Math.sin(t * 5 + idx) * 6;
+            ctx!.fillRect(sx - 14, barY, 10, 4);
+            ctx!.fillRect(sx + 4, topY + 34 - Math.cos(t * 4 + idx) * 5, 10, 4);
+            ctx!.globalAlpha = 1;
+            // Control deck joystick
+            ctx!.fillStyle = '#1e293b';
+            ctx!.fillRect(sx - 22, topY + 49, 44, 10);
+            ctx!.fillStyle = '#f43f5e';
+            ctx!.beginPath();
+            ctx!.arc(sx - 11, topY + 52, 3, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.fillStyle = '#34d399';
+            ctx!.beginPath();
+            ctx!.arc(sx + 8, topY + 54, 2.3, 0, Math.PI * 2);
+            ctx!.arc(sx + 15, topY + 54, 2.3, 0, Math.PI * 2);
+            ctx!.fill();
+          } else if (st.kind === 'dj-booth') {
+            const hasDj = actorsRef.current.some((a) => a.stationId === st.id);
+            // Neon pulse ring when DJing
+            if (hasDj || party > 0) {
+              const pulseR = 44 + ((t * 48) % 34);
+              ctx!.strokeStyle = `rgba(236, 72, 153, ${Math.max(0, 0.55 - ((t * 48) % 34) / 62)})`;
+              ctx!.lineWidth = 2;
+              ctx!.beginPath();
+              ctx!.ellipse(sx, sy + 14, pulseR, pulseR * 0.36, 0, 0, Math.PI * 2);
+              ctx!.stroke();
+            }
+            // Booth table
+            ctx!.fillStyle = '#10182b';
+            ctx!.strokeStyle = hasDj ? '#ec4899' : 'rgba(56, 189, 248, 0.4)';
+            ctx!.lineWidth = 2;
+            ctx!.beginPath();
+            ctx!.roundRect(sx - 44, sy - 10, 88, 28, 7);
+            ctx!.fill();
+            ctx!.stroke();
+            // Twin spinning vinyl decks
+            [-22, 22].forEach((ox, dIdx) => {
+              ctx!.fillStyle = '#050810';
+              ctx!.beginPath();
+              ctx!.arc(sx + ox, sy + 1, 10, 0, Math.PI * 2);
+              ctx!.fill();
+              ctx!.strokeStyle = dIdx === 0 ? '#38bdf8' : '#f472b6';
+              ctx!.lineWidth = 1.5;
+              ctx!.beginPath();
+              ctx!.arc(sx + ox, sy + 1, 6, t * (hasDj ? 8 : 2), t * (hasDj ? 8 : 2) + 2.2);
+              ctx!.stroke();
+            });
+            // Mini EQ bars
+            for (let b = 0; b < 5; b++) {
+              const bh = 4 + Math.abs(Math.sin(t * (hasDj ? 10 : 3) + b * 1.1)) * (hasDj ? 12 : 5);
+              ctx!.fillStyle = b % 2 === 0 ? '#34d399' : '#fbbf24';
+              ctx!.fillRect(sx - 9 + b * 4, sy + 13 - bh, 2.8, bh);
+            }
+          } else if (st.kind === 'beanbag') {
+            ctx!.fillStyle = '#1e1b4b';
+            ctx!.strokeStyle = 'rgba(168, 85, 247, 0.5)';
+            ctx!.lineWidth = 1.8;
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy + 4, 28, 15, 0, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.stroke();
+            ctx!.fillStyle = 'rgba(192, 132, 252, 0.25)';
+            ctx!.beginPath();
+            ctx!.ellipse(sx - 6, sy, 12, 6, -0.2, 0, Math.PI * 2);
+            ctx!.fill();
+          }
+        });
       } else if (activeBiome === 'reef') {
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#04253a');
@@ -502,7 +1009,6 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        // Volumetric sunbeams
         for (let i = 0; i < 5; i++) {
           const bx = w * (0.12 + i * 0.2) + Math.sin(t * 0.6 + i) * 18;
           const beam = ctx!.createLinearGradient(bx, 0, bx + 40, h * 0.78);
@@ -518,20 +1024,19 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.fill();
         }
 
-        // Sandy ocean floor
+        // Sandy floor
         ctx!.fillStyle = '#0f283b';
         ctx!.beginPath();
-        ctx!.moveTo(0, h * 0.82);
-        ctx!.quadraticCurveTo(w * 0.35, h * 0.76, w * 0.7, h * 0.84);
-        ctx!.quadraticCurveTo(w * 0.88, h * 0.88, w, h * 0.81);
+        ctx!.moveTo(0, h * 0.8);
+        ctx!.quadraticCurveTo(w * 0.35, h * 0.74, w * 0.7, h * 0.82);
+        ctx!.quadraticCurveTo(w * 0.88, h * 0.86, w, h * 0.79);
         ctx!.lineTo(w, h);
         ctx!.lineTo(0, h);
         ctx!.closePath();
         ctx!.fill();
 
-        // Swaying kelp fronds
         for (let i = 0; i < 9; i++) {
-          const kx = w * (0.06 + i * 0.11);
+          const kx = w * (0.05 + i * 0.115);
           const sway = Math.sin(t * 1.6 + i * 0.9) * 12;
           ctx!.strokeStyle = i % 2 === 0 ? 'rgba(52, 211, 153, 0.32)' : 'rgba(34, 211, 238, 0.25)';
           ctx!.lineWidth = 6;
@@ -542,16 +1047,84 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.stroke();
         }
 
-        // Rising bubbles
         for (const b of ambients) {
-          const by = ((1 - ((b.y + t * b.speed) % 1)) * h);
+          const by = (1 - ((b.y + t * b.speed) % 1)) * h;
           const bx = b.x * w + Math.sin(t * 2 + b.phase) * 8;
-          ctx!.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+          ctx!.strokeStyle = 'rgba(186, 230, 253, 0.34)';
           ctx!.lineWidth = 1.2;
           ctx!.beginPath();
           ctx!.arc(bx, by, b.r * 1.7, 0, Math.PI * 2);
           ctx!.stroke();
         }
+
+        // Interactive Coral Lagoon Stations
+        stations.forEach((st) => {
+          const sx = st.nx * w;
+          const sy = st.ny * h;
+          if (st.kind === 'clam-tramp') {
+            // Giant Clam Trampoline
+            ctx!.fillStyle = '#db2777';
+            ctx!.strokeStyle = '#f9a8d4';
+            ctx!.lineWidth = 2;
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy + 6, 36, 14, 0, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.stroke();
+            ctx!.fillStyle = '#fbcfe8';
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy + 2, 24, 8, 0, 0, Math.PI * 2);
+            ctx!.fill();
+            // Glowing pearl
+            ctx!.fillStyle = '#fff';
+            ctx!.beginPath();
+            ctx!.arc(sx, sy - 2 + Math.sin(t * 3) * 1.5, 7, 0, Math.PI * 2);
+            ctx!.fill();
+          } else if (st.kind === 'bubble-geyser') {
+            ctx!.fillStyle = '#1e3a5f';
+            ctx!.beginPath();
+            ctx!.moveTo(sx - 24, sy + 16);
+            ctx!.lineTo(sx - 12, sy - 6);
+            ctx!.lineTo(sx + 12, sy - 6);
+            ctx!.lineTo(sx + 24, sy + 16);
+            ctx!.closePath();
+            ctx!.fill();
+            // Rising geyser bubble stream
+            for (let b = 0; b < 7; b++) {
+              const frac = (t * 0.9 + b / 7) % 1;
+              const by = sy - 8 - frac * 170;
+              const bx = sx + Math.sin(t * 4 + b * 2) * (6 + frac * 12);
+              ctx!.strokeStyle = `rgba(125, 211, 252, ${(1 - frac) * 0.7})`;
+              ctx!.lineWidth = 1.6;
+              ctx!.beginPath();
+              ctx!.arc(bx, by, 4 + frac * 6, 0, Math.PI * 2);
+              ctx!.stroke();
+            }
+          } else if (st.kind === 'sunken-chest') {
+            const inspected = actorsRef.current.some((a) => a.stationId === st.id);
+            ctx!.fillStyle = '#92400e';
+            ctx!.strokeStyle = '#fbbf24';
+            ctx!.lineWidth = 2;
+            ctx!.beginPath();
+            ctx!.roundRect(sx - 24, sy - 8, 48, 26, 4);
+            ctx!.fill();
+            ctx!.stroke();
+            // Lid
+            ctx!.fillStyle = '#b45309';
+            ctx!.beginPath();
+            ctx!.roundRect(sx - 25, sy - (inspected ? 22 : 16), 50, 11, 4);
+            ctx!.fill();
+            ctx!.stroke();
+            if (inspected) {
+              const g = ctx!.createRadialGradient(sx, sy - 10, 2, sx, sy - 10, 34);
+              g.addColorStop(0, 'rgba(253, 224, 71, 0.7)');
+              g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+              ctx!.fillStyle = g;
+              ctx!.beginPath();
+              ctx!.arc(sx, sy - 10, 34, 0, Math.PI * 2);
+              ctx!.fill();
+            }
+          }
+        });
       } else if (activeBiome === 'space') {
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#060714');
@@ -560,26 +1133,24 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        // Nebula cloud
-        const neb = ctx!.createRadialGradient(w * 0.72, h * 0.28, 10, w * 0.72, h * 0.28, 210);
-        neb.addColorStop(0, 'rgba(168, 85, 247, 0.22)');
+        const neb = ctx!.createRadialGradient(w * 0.72, h * 0.28, 10, w * 0.72, h * 0.28, 220);
+        neb.addColorStop(0, 'rgba(168, 85, 247, 0.24)');
         neb.addColorStop(0.5, 'rgba(56, 189, 248, 0.08)');
         neb.addColorStop(1, 'rgba(0,0,0,0)');
         ctx!.fillStyle = neb;
         ctx!.fillRect(0, 0, w, h);
 
-        // Twinkling stars
         for (const st of ambients) {
           const alpha = 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.4 + st.phase));
           ctx!.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
           ctx!.beginPath();
-          ctx!.arc(st.x * w, st.y * h * 0.78, st.r * 0.85, 0, Math.PI * 2);
+          ctx!.arc(st.x * w, st.y * h * 0.74, st.r * 0.85, 0, Math.PI * 2);
           ctx!.fill();
         }
 
         // Ringed planet
         const px = w * 0.78;
-        const py = h * 0.24;
+        const py = h * 0.23;
         ctx!.fillStyle = '#4f46e5';
         ctx!.beginPath();
         ctx!.arc(px, py, 28, 0, Math.PI * 2);
@@ -592,15 +1163,52 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
 
         // Lunar station glass deck
         ctx!.fillStyle = 'rgba(30, 41, 59, 0.45)';
-        ctx!.fillRect(0, h * 0.74, w, h * 0.26);
+        ctx!.fillRect(0, h * 0.72, w, h * 0.28);
         ctx!.strokeStyle = 'rgba(168, 85, 247, 0.35)';
         ctx!.lineWidth = 1.5;
         ctx!.beginPath();
-        ctx!.moveTo(0, h * 0.74);
-        ctx!.lineTo(w, h * 0.74);
+        ctx!.moveTo(0, h * 0.72);
+        ctx!.lineTo(w, h * 0.72);
         ctx!.stroke();
+
+        // Interactive Space Stations
+        stations.forEach((st) => {
+          const sx = st.nx * w;
+          const sy = st.ny * h;
+          if (st.kind === 'jump-pad') {
+            ctx!.fillStyle = '#1e1b4b';
+            ctx!.strokeStyle = '#38bdf8';
+            ctx!.lineWidth = 2;
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy + 6, 30, 10, 0, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.stroke();
+            const lift = (t * 28) % 24;
+            ctx!.strokeStyle = `rgba(56, 189, 248, ${1 - lift / 24})`;
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy + 4 - lift, 22 - lift * 0.3, 7, 0, 0, Math.PI * 2);
+            ctx!.stroke();
+          } else if (st.kind === 'telescope') {
+            ctx!.strokeStyle = '#94a3b8';
+            ctx!.lineWidth = 3;
+            ctx!.beginPath();
+            ctx!.moveTo(sx, sy - 6);
+            ctx!.lineTo(sx - 12, sy + 14);
+            ctx!.moveTo(sx, sy - 6);
+            ctx!.lineTo(sx + 12, sy + 14);
+            ctx!.stroke();
+            ctx!.save();
+            ctx!.translate(sx, sy - 10);
+            ctx!.rotate(-0.48 + Math.sin(t * 0.8) * 0.08);
+            ctx!.fillStyle = '#e2e8f0';
+            ctx!.fillRect(-16, -6, 36, 11);
+            ctx!.fillStyle = '#38bdf8';
+            ctx!.fillRect(18, -7, 6, 13);
+            ctx!.restore();
+          }
+        });
       } else {
-        // Cozy Pixel Meadow
+        // Cozy Meadow
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#0a1126');
         bg.addColorStop(0.48, '#112238');
@@ -611,11 +1219,11 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         // Crescent moon
         ctx!.fillStyle = '#fef08a';
         ctx!.beginPath();
-        ctx!.arc(w * 0.82, h * 0.18, 22, 0, Math.PI * 2);
+        ctx!.arc(w * 0.82, h * 0.17, 22, 0, Math.PI * 2);
         ctx!.fill();
         ctx!.fillStyle = '#0c152b';
         ctx!.beginPath();
-        ctx!.arc(w * 0.82 + 8, h * 0.18 - 4, 20, 0, Math.PI * 2);
+        ctx!.arc(w * 0.82 + 8, h * 0.17 - 4, 20, 0, Math.PI * 2);
         ctx!.fill();
 
         // Rolling hills
@@ -639,27 +1247,6 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         ctx!.closePath();
         ctx!.fill();
 
-        // Cozy glowing campfire in the meadow center
-        const fx = w * 0.5;
-        const fy = h * 0.63;
-        const fireGlow = ctx!.createRadialGradient(fx, fy, 4, fx, fy, 68 + Math.sin(t * 7) * 6);
-        fireGlow.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
-        fireGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-        ctx!.fillStyle = fireGlow;
-        ctx!.beginPath();
-        ctx!.arc(fx, fy, 74, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.fillStyle = '#78350f';
-        ctx!.fillRect(fx - 12, fy + 4, 24, 5);
-        ctx!.fillStyle = '#f97316';
-        ctx!.beginPath();
-        ctx!.arc(fx, fy, 7 + Math.sin(t * 10) * 1.5, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.fillStyle = '#fde047';
-        ctx!.beginPath();
-        ctx!.arc(fx, fy + 1, 4, 0, Math.PI * 2);
-        ctx!.fill();
-
         // Floating golden fireflies
         for (const ff of ambients.slice(0, 22)) {
           const fx2 = ((ff.x + Math.sin(t * 0.4 + ff.phase) * 0.06 + 1) % 1) * w;
@@ -670,9 +1257,86 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.arc(fx2, fy2, ff.r, 0, Math.PI * 2);
           ctx!.fill();
         }
+
+        // Interactive Meadow Stations: Campfire, Giant Mushrooms, Pixel Pond
+        stations.forEach((st) => {
+          const sx = st.nx * w;
+          const sy = st.ny * h;
+          if (st.kind === 'campfire') {
+            const fireGlow = ctx!.createRadialGradient(sx, sy, 4, sx, sy, 74 + Math.sin(t * 7) * 7);
+            fireGlow.addColorStop(0, 'rgba(251, 146, 60, 0.44)');
+            fireGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx!.fillStyle = fireGlow;
+            ctx!.beginPath();
+            ctx!.arc(sx, sy, 80, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.fillStyle = '#78350f';
+            ctx!.fillRect(sx - 14, sy + 4, 28, 6);
+            ctx!.fillStyle = '#f97316';
+            ctx!.beginPath();
+            ctx!.arc(sx, sy, 8 + Math.sin(t * 10) * 1.8, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.fillStyle = '#fde047';
+            ctx!.beginPath();
+            ctx!.arc(sx, sy + 1, 4.5, 0, Math.PI * 2);
+            ctx!.fill();
+          } else if (st.kind === 'shroom') {
+            ctx!.fillStyle = '#fde68a';
+            ctx!.fillRect(sx - 7, sy - 2, 14, 18);
+            ctx!.fillStyle = '#ef4444';
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy - 4, 26, 13, 0, Math.PI, 0);
+            ctx!.closePath();
+            ctx!.fill();
+            ctx!.fillStyle = '#fff';
+            ctx!.beginPath();
+            ctx!.arc(sx - 10, sy - 9, 3.2, 0, Math.PI * 2);
+            ctx!.arc(sx + 6, sy - 11, 3.6, 0, Math.PI * 2);
+            ctx!.arc(sx + 15, sy - 6, 2.4, 0, Math.PI * 2);
+            ctx!.fill();
+          } else if (st.kind === 'pond') {
+            ctx!.fillStyle = '#0ea5e9';
+            ctx!.globalAlpha = 0.35;
+            ctx!.beginPath();
+            ctx!.ellipse(sx, sy + 4, 42, 18, 0, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.globalAlpha = 1;
+            ctx!.strokeStyle = 'rgba(186, 230, 253, 0.5)';
+            ctx!.lineWidth = 1.2;
+            const rip = (t * 18) % 20;
+            ctx!.beginPath();
+            ctx!.ellipse(sx - 6, sy + 4, 8 + rip, 3 + rip * 0.4, 0, 0, Math.PI * 2);
+            ctx!.stroke();
+          }
+        });
       }
 
-      // Party disco spotlights overlay
+      // Highlight interactive Play-Station drop targets when dragging a sprite!
+      if (isDragging) {
+        for (const st of stations) {
+          const sx = st.nx * w;
+          const sy = st.ny * h;
+          ctx!.save();
+          ctx!.setLineDash([5, 4]);
+          ctx!.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath();
+          ctx!.arc(sx, sy, st.radius, 0, Math.PI * 2);
+          ctx!.stroke();
+          ctx!.setLineDash([]);
+          ctx!.fillStyle = 'rgba(8, 12, 20, 0.85)';
+          ctx!.beginPath();
+          ctx!.roundRect(sx - 44, sy - st.radius - 20, 88, 18, 6);
+          ctx!.fill();
+          ctx!.fillStyle = '#34d399';
+          ctx!.font = 'bold 10px Inter, sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.textBaseline = 'middle';
+          ctx!.fillText(st.label, sx, sy - st.radius - 11);
+          ctx!.restore();
+        }
+      }
+
       if (party > 0) {
         const spotColors = ['rgba(52,211,153,0.14)', 'rgba(236,72,153,0.14)', 'rgba(56,189,248,0.14)'];
         for (let i = 0; i < 3; i++) {
@@ -709,11 +1373,163 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       const activeBiome = biomeRef.current;
       const isFloatBiome = activeBiome === 'reef' || activeBiome === 'space';
-      drawBiomeBackground(w, h, elapsed, activeBiome, partyRef.current);
+      const isDragging = Boolean(dragRef.current.actorId && dragRef.current.moved);
+      drawBiomeAndStations(w, h, elapsed, activeBiome, partyRef.current, isDragging);
 
-      const minY = isFloatBiome ? h * 0.18 : h * 0.36;
-      const maxY = h - 26;
+      const minY = isFloatBiome ? h * 0.2 : h * 0.38;
+      const maxY = h - 24;
+      const actors = actorsRef.current;
       const treats = treatsRef.current;
+      const stations = BIOME_STATIONS[activeBiome];
+
+      // Shooting stars in Starlight Station
+      if (activeBiome === 'space') {
+        starSpawnTimerRef.current -= dt;
+        if (starSpawnTimerRef.current <= 0 && starsRef.current.length < 2) {
+          starSpawnTimerRef.current = 5.5 + Math.random() * 5;
+          starsRef.current.push({
+            id: Date.now() + Math.random(),
+            x: Math.random() * w * 0.55 + 30,
+            y: 26 + Math.random() * (h * 0.22),
+            vx: 165 + Math.random() * 75,
+            vy: 42 + Math.random() * 30,
+            life: 0,
+            maxLife: 3.4,
+          });
+        }
+        for (let i = starsRef.current.length - 1; i >= 0; i--) {
+          const st = starsRef.current[i];
+          st.life += dt;
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
+          if (st.life >= st.maxLife || st.x > w + 40) {
+            starsRef.current.splice(i, 1);
+            continue;
+          }
+          const grad = ctx!.createLinearGradient(st.x, st.y, st.x - st.vx * 0.28, st.y - st.vy * 0.28);
+          grad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx!.strokeStyle = grad;
+          ctx!.lineWidth = 3;
+          ctx!.beginPath();
+          ctx!.moveTo(st.x, st.y);
+          ctx!.lineTo(st.x - st.vx * 0.28, st.y - st.vy * 0.28);
+          ctx!.stroke();
+          ctx!.fillStyle = '#fef08a';
+          ctx!.beginPath();
+          ctx!.arc(st.x, st.y, 4.5, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+      }
+
+      // Periodic Thank-You Gift Coin dropped by a happy unlocked sprite!
+      if (actors.length > 0 && coinsRef.current.length < 2) {
+        coinSpawnTimerRef.current -= dt;
+        if (coinSpawnTimerRef.current <= 0) {
+          coinSpawnTimerRef.current = 15 + Math.random() * 9;
+          const donor = actors[Math.floor(Math.random() * actors.length)];
+          coinsRef.current.push({
+            id: Date.now() + Math.random(),
+            x: Math.max(56, Math.min(w - 56, donor.x + (Math.random() - 0.5) * 44)),
+            y: Math.max(minY + 14, Math.min(maxY - 12, donor.y + 8)),
+            age: 0,
+            bobPhase: Math.random() * Math.PI * 2,
+          });
+          donor.hopVel = 150;
+          donor.emote = '+5';
+          donor.emoteTimer = 2.0;
+        }
+      }
+
+      // Draw & expire Thank-You Gift Coins
+      for (let i = coinsRef.current.length - 1; i >= 0; i--) {
+        const c = coinsRef.current[i];
+        c.age += dt;
+        if (c.age > 18) {
+          coinsRef.current.splice(i, 1);
+          continue;
+        }
+        const bob = Math.sin(elapsed * 5 + c.bobPhase) * 4;
+        const glow = ctx!.createRadialGradient(c.x, c.y + bob, 2, c.x, c.y + bob, 22);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx!.fillStyle = glow;
+        ctx!.beginPath();
+        ctx!.arc(c.x, c.y + bob, 22, 0, Math.PI * 2);
+        ctx!.fill();
+
+        ctx!.fillStyle = '#fbbf24';
+        ctx!.strokeStyle = '#fef3c7';
+        ctx!.lineWidth = 2;
+        ctx!.beginPath();
+        ctx!.arc(c.x, c.y + bob, 11, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.stroke();
+        ctx!.fillStyle = '#78350f';
+        ctx!.font = 'bold 9.5px Inter, sans-serif';
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'middle';
+        ctx!.fillText('+5', c.x, c.y + bob + 0.5);
+      }
+
+      // Update & Draw Physics Beach Ball
+      const ball = ballRef.current;
+      if (ball.active) {
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        ball.vx *= Math.pow(0.58, dt);
+        ball.vy *= Math.pow(0.58, dt);
+        ball.rot += (ball.vx * dt) / 14;
+        ball.z += ball.vz * dt;
+        ball.vz -= (activeBiome === 'space' ? 210 : 520) * dt;
+        if (ball.z < 0) {
+          ball.z = 0;
+          ball.vz = Math.abs(ball.vz) > 40 ? -ball.vz * 0.62 : 0;
+        }
+        if (ball.x < 28) {
+          ball.x = 28;
+          ball.vx = Math.abs(ball.vx) * 0.85;
+        } else if (ball.x > w - 28) {
+          ball.x = w - 28;
+          ball.vx = -Math.abs(ball.vx) * 0.85;
+        }
+        if (ball.y < minY) {
+          ball.y = minY;
+          ball.vy = Math.abs(ball.vy) * 0.85;
+        } else if (ball.y > maxY) {
+          ball.y = maxY;
+          ball.vy = -Math.abs(ball.vy) * 0.85;
+        }
+        // Shadow
+        ctx!.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx!.beginPath();
+        ctx!.ellipse(ball.x, ball.y + 8, 13, 4.5, 0, 0, Math.PI * 2);
+        ctx!.fill();
+        // Multi-panel beach ball
+        const by = ball.y - ball.z - 8;
+        ctx!.save();
+        ctx!.translate(ball.x, by);
+        ctx!.rotate(ball.rot);
+        const segColors = ['#34d399', '#f8fafc', '#f472b6', '#f8fafc', '#38bdf8', '#fbbf24'];
+        for (let s = 0; s < 6; s++) {
+          ctx!.fillStyle = segColors[s];
+          ctx!.beginPath();
+          ctx!.moveTo(0, 0);
+          ctx!.arc(0, 0, 14, (s * Math.PI) / 3, ((s + 1) * Math.PI) / 3);
+          ctx!.closePath();
+          ctx!.fill();
+        }
+        ctx!.fillStyle = '#fff';
+        ctx!.beginPath();
+        ctx!.arc(0, 0, 3.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx!.lineWidth = 1.5;
+        ctx!.beginPath();
+        ctx!.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx!.stroke();
+        ctx!.restore();
+      }
 
       // Draw & animate treats
       for (const tr of treats) {
@@ -738,26 +1554,53 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
       }
 
       // Update actors
-      const actors = actorsRef.current;
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i];
-        a.phase += dt * (partyRef.current > 0 ? 7.5 : 3.4);
+        a.phase += dt * (partyRef.current > 0 ? 7.8 : 3.6);
         a.stateTimer -= dt;
         if (a.emoteTimer > 0) a.emoteTimer -= dt;
+        if (a.welcomeTimer > 0) a.welcomeTimer -= dt;
+
+        // If currently dragged by player, stick smoothly to pointer!
+        if (dragRef.current.actorId === a.sprite.id && dragRef.current.moved) {
+          a.x = dragRef.current.curX;
+          a.y = dragRef.current.curY + a.size * 0.25;
+          a.hopHeight = 14;
+          a.vx = 0;
+          a.vy = 0;
+          continue;
+        }
+
+        // Stacked totem buddy rides on friend's head!
+        if (a.state === 'stacked' && a.stackedOnId) {
+          const base = actors.find((other) => other.sprite.id === a.stackedOnId);
+          if (!base || a.stateTimer <= 0) {
+            a.state = 'wander';
+            a.stackedOnId = null;
+            a.hopVel = 150;
+            a.stateTimer = 2.0;
+          } else {
+            a.x = base.x + Math.sin(elapsed * 4) * 2;
+            a.y = base.y + 0.5;
+            a.hopHeight = base.hopHeight + base.size * 0.66;
+            a.facing = base.facing;
+            continue;
+          }
+        }
 
         // Gravity for celebratory/hop jumps
         if (a.hopHeight > 0 || a.hopVel > 0) {
           a.hopHeight += a.hopVel * dt;
-          a.hopVel -= 580 * dt;
+          a.hopVel -= (activeBiome === 'space' ? 280 : 580) * dt;
           if (a.hopHeight <= 0) {
             a.hopHeight = 0;
             a.hopVel = 0;
           }
         }
 
-        // Check nearest treat
+        // Priority 1: Chase nearest Treat!
         let targetTreatIdx = -1;
-        let bestDist = 260;
+        let bestDist = 270;
         for (let tIdx = 0; tIdx < treats.length; tIdx++) {
           const d = Math.hypot(treats[tIdx].x - a.x, treats[tIdx].y - a.y);
           if (d < bestDist) {
@@ -767,13 +1610,13 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         }
 
         if (targetTreatIdx !== -1) {
+          a.stationId = null;
           const tr = treats[targetTreatIdx];
           const dx = tr.x - a.x;
           const dy = tr.y - a.y;
           const dist = Math.hypot(dx, dy) || 1;
-          const chaseSpeed = 88;
-          a.vx = (dx / dist) * chaseSpeed;
-          a.vy = (dy / dist) * chaseSpeed;
+          a.vx = (dx / dist) * 95;
+          a.vy = (dy / dist) * 95;
           a.facing = a.vx >= 0 ? 1 : -1;
           if (a.emoteTimer <= 0) {
             a.emote = '!';
@@ -781,35 +1624,163 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           }
           if (dist < 22) {
             treats.splice(targetTreatIdx, 1);
-            a.hopVel = 195;
+            a.hopVel = 205;
             a.emote = '♥';
             a.emoteTimer = 1.8;
             spawnBurst(tr.x, tr.y, tr.color, '♥');
             playChirp(4);
           }
-        } else if (partyRef.current > 0) {
-          if (a.hopHeight === 0 && Math.random() < dt * 2.2) {
-            a.hopVel = 140 + Math.random() * 80;
+        } else if (ball.active && Math.hypot(ball.x - a.x, ball.y - a.y) < 190) {
+          // Priority 2: Chase & Kick the Beach Ball!
+          a.stationId = null;
+          const dx = ball.x - a.x;
+          const dy = ball.y - a.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          a.vx = (dx / dist) * 86;
+          a.vy = (dy / dist) * 86;
+          a.facing = a.vx >= 0 ? 1 : -1;
+          if (dist < 26 && ball.z < 28) {
+            ball.vx = (dx / dist) * (190 + Math.random() * 130) + (Math.random() - 0.5) * 90;
+            ball.vy = (dy / dist) * (110 + Math.random() * 70) + (Math.random() - 0.5) * 60;
+            ball.vz = 155 + Math.random() * 75;
+            a.hopVel = 155;
+            a.emote = 'KICK!';
+            a.emoteTimer = 1.2;
+            spawnBurst(ball.x, ball.y - 10, '#38bdf8');
+            playChirp(5, 'triangle');
           }
-          a.vx += Math.sin(elapsed * 4 + a.phase) * 14 * dt;
+        } else if (partyRef.current > 0) {
+          if (a.hopHeight === 0 && Math.random() < dt * 2.5) {
+            a.hopVel = 155 + Math.random() * 85;
+          }
+          a.vx += Math.sin(elapsed * 4.5 + a.phase) * 18 * dt;
+        } else if (a.state === 'tag-chase' && a.targetActorId) {
+          const target = actors.find((other) => other.sprite.id === a.targetActorId);
+          if (!target || a.stateTimer <= 0) {
+            a.state = 'wander';
+            a.targetActorId = null;
+            a.stateTimer = 2.0;
+          } else {
+            const dx = target.x - a.x;
+            const dy = target.y - a.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            a.vx = (dx / dist) * 76;
+            a.vy = (dy / dist) * 76;
+            a.facing = a.vx >= 0 ? 1 : -1;
+            if (dist < 30) {
+              // Tagged! Swap roles joyfully
+              spawnBurst(target.x, target.y - 24, '#f472b6', 'TAG!');
+              a.state = 'happy';
+              a.targetActorId = null;
+              a.stateTimer = 1.8;
+              a.hopVel = 175;
+              a.emote = 'HAHA';
+              a.emoteTimer = 1.6;
+              target.hopVel = 195;
+              target.emote = 'TAG!';
+              target.emoteTimer = 1.8;
+              playChirp(3);
+            }
+          }
+        } else if (a.state === 'station' && a.stationId) {
+          const st = stations.find((s) => s.id === a.stationId);
+          if (!st || a.stateTimer <= 0) {
+            a.stationId = null;
+            a.state = 'wander';
+            a.stateTimer = 1.6;
+          } else {
+            const tx = st.nx * w;
+            const ty = st.ny * h + (st.kind === 'arcade-cab' ? 28 : 8);
+            const dx = tx - a.x;
+            const dy = ty - a.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 16) {
+              a.vx = (dx / dist) * 58;
+              a.vy = (dy / dist) * 58;
+            } else {
+              a.vx = 0;
+              a.vy = 0;
+              if (
+                (st.kind === 'clam-tramp' || st.kind === 'shroom' || st.kind === 'jump-pad') &&
+                a.hopHeight === 0
+              ) {
+                a.hopVel = st.kind === 'jump-pad' ? 285 : 245;
+                a.emote = st.kind === 'jump-pad' ? '0G!' : 'BOING!';
+                a.emoteTimer = 1.5;
+                spawnBurst(a.x, a.y - 10, '#38bdf8');
+              } else if (st.kind === 'arcade-cab' && a.hopHeight === 0 && Math.random() < dt * 2.2) {
+                a.hopVel = 75;
+                if (a.emoteTimer <= 0) {
+                  a.emote = Math.random() > 0.5 ? 'GG!' : '+100';
+                  a.emoteTimer = 1.4;
+                }
+              } else if (st.kind === 'dj-booth' && a.hopHeight === 0 && Math.random() < dt * 2.4) {
+                a.hopVel = 95;
+                if (a.emoteTimer <= 0) {
+                  a.emote = '♪';
+                  a.emoteTimer = 1.5;
+                }
+              } else if (st.kind === 'campfire' && a.emoteTimer <= 0 && Math.random() < dt * 0.6) {
+                a.emote = 'YUM';
+                a.emoteTimer = 1.8;
+              }
+            }
+          }
         } else if (a.stateTimer <= 0) {
+          a.stationId = null;
           const roll = Math.random();
-          if (roll < 0.16) {
+          if (roll < 0.34 && stations.length > 0) {
+            // Autonomously visit a Biome Play-Station!
+            const pick = stations[Math.floor(Math.random() * stations.length)];
+            a.state = 'station';
+            a.stationId = pick.id;
+            a.stateTimer = 5.5 + Math.random() * 4.0;
+          } else if (roll < 0.45 && actors.length >= 2) {
+            // Start a playful Tag Chase!
+            const others = actors.filter((o) => o.sprite.id !== a.sprite.id && o.state !== 'stacked');
+            if (others.length > 0) {
+              const target = others[Math.floor(Math.random() * others.length)];
+              a.state = 'tag-chase';
+              a.targetActorId = target.sprite.id;
+              a.stateTimer = 4.2;
+              a.emote = 'TAG!';
+              a.emoteTimer = 2.0;
+            }
+          } else if (roll < 0.53 && actors.length >= 2) {
+            // Hop onto a friend's head for a 2-sprite Totem Stack!
+            const near = actors.find(
+              (o) =>
+                o.sprite.id !== a.sprite.id &&
+                o.state !== 'stacked' &&
+                !actors.some((x) => x.stackedOnId === o.sprite.id) &&
+                Math.hypot(o.x - a.x, o.y - a.y) < 120
+            );
+            if (near) {
+              a.state = 'stacked';
+              a.stackedOnId = near.sprite.id;
+              a.stateTimer = 3.8;
+              a.emote = 'STACK!';
+              a.emoteTimer = 1.8;
+              near.emote = '♥';
+              near.emoteTimer = 1.6;
+              playChirp(4);
+            }
+          } else if (roll < 0.64) {
             a.state = 'rest';
             a.vx = 0;
             a.vy = 0;
-            a.stateTimer = 2.0 + Math.random() * 2.5;
+            a.stateTimer = 2.0 + Math.random() * 2.2;
             a.emote = 'Zzz';
             a.emoteTimer = 2.2;
           } else {
             a.state = 'wander';
-            const speed = (a.sprite.motion === 'glide' ? 28 : 22) + Math.random() * 24;
+            const speed = (a.sprite.motion === 'glide' ? 30 : 24) + Math.random() * 24;
             const ang = Math.random() * Math.PI * 2;
             a.vx = Math.cos(ang) * speed;
-            a.vy = Math.sin(ang) * speed * (isFloatBiome ? 0.65 : 0.42);
-            a.stateTimer = 2.0 + Math.random() * 3.2;
-            if (a.sprite.motion === 'hop' && a.hopHeight === 0 && Math.random() < 0.55) {
-              a.hopVel = 110 + Math.random() * 45;
+            a.vy = Math.sin(ang) * speed * (isFloatBiome ? 0.65 : 0.44);
+            a.stateTimer = 2.2 + Math.random() * 3.0;
+            if (a.sprite.motion === 'hop' && a.hopHeight === 0 && Math.random() < 0.6) {
+              a.hopVel = 118 + Math.random() * 48;
             }
           }
         }
@@ -817,12 +1788,12 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         a.x += a.vx * dt;
         a.y += a.vy * dt;
 
-        // Soft arena walls
-        if (a.x < 40) {
-          a.x = 40;
+        // Soft arena boundaries
+        if (a.x < 42) {
+          a.x = 42;
           a.vx = Math.abs(a.vx);
-        } else if (a.x > w - 40) {
-          a.x = w - 40;
+        } else if (a.x > w - 42) {
+          a.x = w - 42;
           a.vx = -Math.abs(a.vx);
         }
         if (a.y < minY) {
@@ -834,12 +1805,12 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         }
         if (Math.abs(a.vx) > 2) a.facing = a.vx >= 0 ? 1 : -1;
 
-        // Occasional friendly chat bubble when passing near another sprite
-        if (a.emoteTimer <= 0 && Math.random() < dt * 0.18) {
+        // Friendly passing chat bubbles
+        if (a.emoteTimer <= 0 && Math.random() < dt * 0.22) {
           for (let j = i + 1; j < actors.length; j++) {
             const b = actors[j];
-            if (Math.hypot(a.x - b.x, a.y - b.y) < 58 && b.emoteTimer <= 0) {
-              const icons = ['♥', '★', '♪', '✨'];
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 62 && b.emoteTimer <= 0) {
+              const icons = ['♥', '★', '♪', 'HI!'];
               const pick = icons[Math.floor(Math.random() * icons.length)];
               a.emote = pick;
               a.emoteTimer = 1.6;
@@ -851,26 +1822,46 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         }
       }
 
-      // Draw depth-sorted sprites (y-sorting gives authentic 2.5D habitat depth!)
+      // Draw depth-sorted unlocked sprites
       const drawOrder = [...actors].sort((a, b) => a.y - b.y);
       for (const a of drawOrder) {
         const img = imgCacheRef.current.get(a.sprite.id);
-        const bobOffset = isFloatBiome
-          ? Math.sin(a.phase) * 7
-          : a.state === 'rest'
-            ? Math.sin(a.phase * 0.6) * 1.2
-            : Math.abs(Math.sin(a.phase)) * (a.sprite.motion === 'hop' ? 6 : 3);
+        const grabbed = dragRef.current.actorId === a.sprite.id && dragRef.current.moved;
+        const bobOffset = grabbed
+          ? 0
+          : isFloatBiome
+            ? Math.sin(a.phase) * 7
+            : a.state === 'rest'
+              ? Math.sin(a.phase * 0.6) * 1.2
+              : Math.abs(Math.sin(a.phase)) * (a.sprite.motion === 'hop' ? 6 : 3);
 
         const drawY = a.y - a.hopHeight - bobOffset;
-        const squash =
-          a.hopHeight > 6
+        const squash = grabbed
+          ? 0.92
+          : a.hopHeight > 6
             ? 0.93
             : a.state === 'rest'
               ? 1.04 + Math.sin(a.phase * 0.6) * 0.02
               : 1 + Math.sin(a.phase * 2) * 0.03;
 
-        // Rarity halo ring on ground for Rare+ sprites
-        if (a.sprite.rarity !== 'common') {
+        // Welcome gold aura or rarity halo on floor
+        if (a.welcomeTimer > 0) {
+          ctx!.save();
+          ctx!.strokeStyle = '#fbbf24';
+          ctx!.lineWidth = 2.8;
+          ctx!.beginPath();
+          ctx!.ellipse(
+            a.x,
+            a.y - 2,
+            a.size * 0.44 + Math.sin(elapsed * 8) * 3,
+            a.size * 0.14,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx!.stroke();
+          ctx!.restore();
+        } else if (a.sprite.rarity !== 'common' && a.state !== 'stacked') {
           ctx!.save();
           ctx!.strokeStyle = RARITY_CONFIG[a.sprite.rarity].glow;
           ctx!.lineWidth = a.sprite.rarity === 'mythic' ? 2.4 : 1.5;
@@ -880,13 +1871,32 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.restore();
         }
 
-        // Draw crisp vector sprite
+        // Draw crisp vector sprite (with cute pendulum wiggle when grabbed!)
         if (img && img.complete && img.naturalWidth > 0) {
           ctx!.save();
           ctx!.translate(a.x, drawY);
+          if (grabbed) {
+            ctx!.rotate(Math.sin(elapsed * 18) * 0.16);
+          }
           ctx!.scale(a.facing * squash, 2 - squash);
           ctx!.drawImage(img, -a.size / 2, -a.size + 6, a.size, a.size);
           ctx!.restore();
+        }
+
+        // Campfire marshmallow stick visual when sprite is at the campfire!
+        if (activeBiome === 'meadow' && a.state === 'station' && a.stationId === 'fire-1') {
+          const fireX = w * 0.5;
+          const dir = fireX >= a.x ? 1 : -1;
+          ctx!.strokeStyle = '#a16207';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath();
+          ctx!.moveTo(a.x + dir * 10, drawY - 18);
+          ctx!.lineTo(a.x + dir * 32, drawY - 26 + Math.sin(elapsed * 4) * 2);
+          ctx!.stroke();
+          ctx!.fillStyle = '#fff';
+          ctx!.beginPath();
+          ctx!.arc(a.x + dir * 33, drawY - 26 + Math.sin(elapsed * 4) * 2, 4, 0, Math.PI * 2);
+          ctx!.fill();
         }
 
         // Floating emote bubble
@@ -895,23 +1905,30 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.globalAlpha = Math.min(1, a.emoteTimer);
           const bx = a.x;
           const by = drawY - a.size + 2;
-          ctx!.fillStyle = 'rgba(8, 12, 20, 0.88)';
-          ctx!.strokeStyle = 'rgba(255,255,255,0.18)';
-          ctx!.lineWidth = 1;
+          const pillW = Math.max(28, a.emote.length * 7 + 14);
+          ctx!.fillStyle = 'rgba(8, 12, 20, 0.9)';
+          ctx!.strokeStyle =
+            a.emote === 'NEW!' ? 'rgba(251, 191, 36, 0.7)' : 'rgba(255,255,255,0.2)';
+          ctx!.lineWidth = 1.2;
           ctx!.beginPath();
-          ctx!.roundRect(bx - 13, by - 14, 26, 18, 9);
+          ctx!.roundRect(bx - pillW / 2, by - 15, pillW, 19, 9);
           ctx!.fill();
           ctx!.stroke();
-          ctx!.fillStyle = a.emote === '♥' ? '#fb7185' : a.emote === '★' ? '#fde047' : '#34d399';
-          ctx!.font = 'bold 11px Inter, sans-serif';
+          ctx!.fillStyle =
+            a.emote === '♥'
+              ? '#fb7185'
+              : a.emote === 'NEW!' || a.emote === '★' || a.emote === '+5'
+                ? '#fde047'
+                : '#34d399';
+          ctx!.font = 'bold 10.5px Inter, sans-serif';
           ctx!.textAlign = 'center';
           ctx!.textBaseline = 'middle';
-          ctx!.fillText(a.emote, bx, by - 5);
+          ctx!.fillText(a.emote, bx, by - 5.5);
           ctx!.restore();
         }
       }
 
-      // Draw & update particles
+      // Draw & update particles & celebration confetti
       for (let i = particlesRef.current.length - 1; i >= 0; i--) {
         const p = particlesRef.current[i];
         p.life += dt;
@@ -921,7 +1938,7 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        if (!p.text) p.vy += 120 * dt;
+        if (!p.text) p.vy += (p.confetti ? 180 : 120) * dt;
         const alpha = 1 - p.life / p.maxLife;
         ctx!.save();
         ctx!.globalAlpha = alpha;
@@ -930,6 +1947,11 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
           ctx!.font = `bold ${p.size}px Inter, sans-serif`;
           ctx!.textAlign = 'center';
           ctx!.fillText(p.text, p.x, p.y);
+        } else if (p.confetti) {
+          ctx!.translate(p.x, p.y);
+          ctx!.rotate((p.rot || 0) + p.life * 8);
+          ctx!.fillStyle = p.color;
+          ctx!.fillRect(-p.size * 0.5, -p.size * 0.25, p.size, p.size * 0.5);
         } else {
           ctx!.fillStyle = p.color;
           ctx!.beginPath();
@@ -946,18 +1968,16 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  const totalUnlocked = wallet ? Object.keys(wallet.unlocked).length : 0;
-
   return (
     <div className="space-y-4">
-      {/* Top Interactive Habitat Sanctuary Stage */}
+      {/* Main Interactive Sanctuary Stage */}
       <section
         ref={stageRef}
         className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#090d16] shadow-2xl shadow-black/60"
       >
-        {/* Top Control Bar */}
+        {/* Top Biome Switcher & Interactive Toy Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#0e1422] px-4 py-3">
-          {/* Biome Switcher */}
+          {/* 4 Interactive Biomes */}
           <div className="flex flex-wrap items-center gap-1.5">
             {BIOMES.map((b) => (
               <button
@@ -980,27 +2000,42 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
             ))}
           </div>
 
-          {/* Sanctuary Action Toys */}
+          {/* Sanctuary Toys */}
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handleDropTreatsButton}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+              disabled={activeSprites.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-45"
             >
               <Cookie className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{feedClaimed ? 'Drop Treats' : 'Feed (+15 Tokens)'}</span>
+              <span>{feedClaimed ? 'Drop Treats' : 'Feed (+15)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleTossBeachBall}
+              disabled={activeSprites.length === 0}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45 ${
+                ballActive
+                  ? 'border-cyan-400/55 bg-cyan-500/18 text-cyan-200'
+                  : 'border-white/[0.09] bg-[#080c14] text-slate-200 hover:border-cyan-400/45 hover:text-cyan-200'
+              }`}
+            >
+              <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Beach Ball</span>
             </button>
             <button
               type="button"
               onClick={handleDanceParty}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              disabled={activeSprites.length === 0}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45 ${
                 partyTimer > 0
                   ? 'border-pink-400/60 bg-pink-500/20 text-pink-200'
                   : 'border-white/[0.09] bg-[#080c14] text-slate-200 hover:border-pink-400/45 hover:text-pink-200'
               }`}
             >
               <PartyPopper className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Dance Party</span>
+              <span>Party</span>
             </button>
             <button
               type="button"
@@ -1008,7 +2043,11 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
               aria-label={muted ? 'Unmute habitat audio' : 'Mute habitat audio'}
               className="inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#080c14] p-1.5 text-slate-300 transition hover:border-emerald-400/40 hover:text-white"
             >
-              {muted ? <VolumeX className="h-3.5 w-3.5 text-slate-500" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-400" />}
+              {muted ? (
+                <VolumeX className="h-3.5 w-3.5 text-slate-500" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+              )}
             </button>
             <button
               type="button"
@@ -1022,61 +2061,147 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         </div>
 
         {/* Live 60fps Canvas World */}
-        <div className="relative h-[440px] w-full cursor-pointer select-none sm:h-[510px]">
+        <div className="relative h-[460px] w-full select-none sm:h-[520px]">
           <canvas
             ref={canvasRef}
-            onClick={handleCanvasClick}
-            className="block h-full w-full"
-            aria-label="Interactive Sprite World Habitat — click sprites to pet them or click empty space to drop treats"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
+            aria-label="Interactive Earned-Only Sprite World — drag sprites onto play stations, pet them, collect gift coins, or drop treats"
           />
 
-          {/* Compact Overlay Status Pill */}
+          {/* Top-Left Hunt Radar & Stats Overlay */}
           <div className="pointer-events-none absolute left-3.5 top-3.5 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-white/15 bg-[#080c14]/82 px-3 py-1 text-[11px] font-semibold tabular-nums text-slate-200 backdrop-blur-md">
-              {activeList.length} Live On Screen{' '}
-              <span className="text-slate-400">
-                ({ownedInWorldCount} Yours{guestCount > 0 ? ` + ${guestCount} Guests` : ''})
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-[#080c14]/88 px-3 py-1 text-[11px] font-bold tabular-nums text-emerald-200 backdrop-blur-md">
+              <Compass className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <span>
+                {totalUnlocked.toLocaleString()} / {ARCADE_SPRITES.length.toLocaleString()} Discovered
               </span>
             </span>
             {petCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-1 text-[11px] font-bold text-rose-200 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/18 px-2.5 py-1 text-[11px] font-bold text-rose-200 backdrop-blur-md">
                 <Heart className="h-3 w-3 fill-rose-400 text-rose-400" aria-hidden="true" />
                 <span>{petCount}</span>
               </span>
             )}
+            {coinsFound > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/18 px-2.5 py-1 text-[11px] font-bold tabular-nums text-amber-200 backdrop-blur-md">
+                <Coins className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                <span>
+                  {coinsFound}/{MAX_DAILY_WORLD_COINS} Gifts
+                </span>
+              </span>
+            )}
           </div>
+
+          {/* DAY-1 FREE STARTER COMPANION HATCH OVERLAY (when 0 unlocked!) */}
+          {isFreeStarterEligible && (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#060912]/72 p-4 backdrop-blur-sm">
+              <div className="w-full max-w-xl rounded-2xl border border-amber-400/35 bg-[#0e1422]/96 p-5 text-center shadow-2xl shadow-black/70 sm:p-6">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Free Welcome Starter &middot; Keep Your 60 Tokens</span>
+                </div>
+                <h2 className="mt-2.5 font-display text-2xl font-extrabold text-white sm:text-3xl">
+                  Hatch Your First Living Sprite!
+                </h2>
+                <p className="mt-1.5 text-xs text-slate-300 sm:text-sm">
+                  Only sprites you discover live in your Sprite World. Pick a free starter egg to hatch right now &mdash; then hunt the other 3,599 at the Carnival &amp; Vibe Vending Machine!
+                </p>
+
+                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                  {STARTER_EGGS.map((egg) => (
+                    <button
+                      key={egg.seriesId}
+                      type="button"
+                      onClick={() => handleHatchStarter(egg.seriesId, egg.biome)}
+                      className={`group flex flex-col items-center rounded-2xl border bg-[#080c14] p-4 text-center transition hover:-translate-y-1 hover:bg-[#0c1322] ${egg.ring}`}
+                    >
+                      <svg
+                        viewBox="0 0 64 76"
+                        className="h-16 w-14 drop-shadow-lg transition group-hover:scale-110"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id={`egg-${egg.seriesId}`} x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor={egg.colorA} />
+                            <stop offset="100%" stopColor={egg.colorB} />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="M32 4 C16 4 8 28 8 46 C8 63 18 72 32 72 C46 72 56 63 56 46 C56 28 48 4 32 4 Z"
+                          fill={`url(#egg-${egg.seriesId})`}
+                          stroke="rgba(255,255,255,0.45)"
+                          strokeWidth="2.5"
+                        />
+                        <path
+                          d="M14 40 L23 32 L32 41 L41 32 L50 40"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.65)"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <ellipse cx="23" cy="22" rx="4.5" ry="7.5" fill="rgba(255,255,255,0.35)" transform="rotate(-18 23 22)" />
+                      </svg>
+                      <span className="mt-2 font-display text-sm font-bold text-white">
+                        {egg.title}
+                      </span>
+                      <span className="mt-0.5 text-[11px] text-slate-400">{egg.subtitle}</span>
+                      <span className="mt-2.5 rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-950 transition group-hover:bg-emerald-400">
+                        Hatch Free
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-4 text-xs text-slate-400">
+                  Prefer picking your own coil?{' '}
+                  <a href="/prizes" className="font-semibold text-amber-300 underline hover:text-amber-200">
+                    Use your Free Starter at the Vibe Vending Machine &rarr;
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* EMPTY SERIES FILTER OVERLAY (unlocked >= 1 overall, but 0 in selected series) */}
+          {hydrated && totalUnlocked > 0 && activeSprites.length === 0 && seriesFilter !== 'all' && (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#060912]/60 p-4 backdrop-blur-[2px]">
+              <div className="max-w-md rounded-2xl border border-white/[0.12] bg-[#0e1422]/95 p-5 text-center shadow-2xl">
+                <p className="font-display text-lg font-bold text-white">
+                  0 {getSeriesMeta(seriesFilter).name} Discovered Yet
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Every sprite in your world is earned through play! Hunt this series at the Vending Machine.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <a
+                    href={`/prizes?series=${seriesFilter}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+                  >
+                    <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Vend {getSeriesMeta(seriesFilter).shortName} Slot</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSeriesFilter('all')}
+                    className="rounded-xl border border-white/[0.12] bg-[#080c14] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:text-white"
+                  >
+                    Show All {totalUnlocked} Unlocked
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Bottom Population Mode, Series Filter & Selected Sprite Inspector */}
+        {/* Bottom Filter, Hunt Bar & Selected Sprite Inspector */}
         <div className="border-t border-white/[0.08] bg-[#0e1422] px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Mode Switcher: My Collection vs Tour All 3,600 */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#080c14] p-0.5 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setMode('mine')}
-                  className={`rounded-md px-2.5 py-1 transition ${
-                    mode === 'mine'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  My Sprites ({totalUnlocked})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('tour')}
-                  className={`rounded-md px-2.5 py-1 transition ${
-                    mode === 'tour'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Tour All 3,600
-                </button>
-              </div>
-
               <select
                 value={seriesFilter}
                 onChange={(e) => {
@@ -1086,25 +2211,26 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
                     setBiome(getSeriesMeta(val).biome);
                   }
                 }}
-                aria-label="Filter sprites in habitat by series"
+                aria-label="Filter your unlocked sprites by series"
                 className="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1.5 text-xs font-medium text-slate-200 outline-none focus:border-emerald-400/50"
               >
-                <option value="all">All 12 Series (3,600)</option>
+                <option value="all">All My Unlocked Sprites ({totalUnlocked})</option>
                 {SPRITE_SERIES.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} (300)
+                    {s.name}
                   </option>
                 ))}
               </select>
 
-              <button
-                type="button"
-                onClick={() => setShuffleSeed((s) => s + 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-[#080c14] px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/45 hover:text-emerald-300"
+              <a
+                href="/prizes"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-400/12 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950"
               >
-                <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Shuffle</span>
-              </button>
+                <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Hunt {(ARCADE_SPRITES.length - totalUnlocked).toLocaleString()} More at Vending &rarr;
+                </span>
+              </a>
             </div>
 
             <p role="status" className="text-xs font-medium text-emerald-300">
@@ -1112,63 +2238,49 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
             </p>
           </div>
 
-          {/* Selected Sprite Live Inspector */}
-          {selectedActor && (
+          {/* Selected Unlocked Sprite Inspector */}
+          {selectedSprite && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080c14] px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0e1422]">
-                  <SpriteAvatar sprite={selectedActor.sprite} className="h-10 w-10" />
+                  <SpriteAvatar sprite={selectedSprite} className="h-10 w-10" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate font-display text-sm font-bold text-white">
-                      {selectedActor.sprite.name}
+                      {selectedSprite.name}
                     </span>
                     <span className="text-[11px] font-semibold tabular-nums text-slate-500">
-                      #{String(selectedActor.sprite.number).padStart(4, '0')}
+                      #{String(selectedSprite.number).padStart(4, '0')}
                     </span>
                     <span
                       className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${
-                        RARITY_CONFIG[selectedActor.sprite.rarity].badgeClass
+                        RARITY_CONFIG[selectedSprite.rarity].badgeClass
                       }`}
                     >
-                      {RARITY_CONFIG[selectedActor.sprite.rarity].label}
+                      {RARITY_CONFIG[selectedSprite.rarity].label}
                     </span>
                     <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                      {selectedActor.sprite.accessoryLabel}
+                      {selectedSprite.accessoryLabel}
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-slate-400">
-                    {getSeriesMeta(selectedActor.sprite.series).name} &middot; {selectedActor.sprite.tagline}
+                    {getSeriesMeta(selectedSprite.series).name} &middot; {selectedSprite.tagline}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedActor.owned ? (
-                  <button
-                    type="button"
-                    onClick={handleEquipSelected}
-                    disabled={wallet?.equippedSpriteId === selectedActor.sprite.id}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-65"
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {wallet?.equippedSpriteId === selectedActor.sprite.id
-                        ? 'Active Avatar'
-                        : 'Equip Avatar'}
-                    </span>
-                  </button>
-                ) : (
-                  <a
-                    href={`/prizes?series=${selectedActor.sprite.series}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Hunt in {getSeriesMeta(selectedActor.sprite.series).shortName} Capsule</span>
-                  </a>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={handleEquipSelected}
+                disabled={wallet?.equippedSpriteId === selectedSprite.id}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-65"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {wallet?.equippedSpriteId === selectedSprite.id ? 'Active Avatar' : 'Equip Avatar'}
+                </span>
+              </button>
             </div>
           )}
         </div>

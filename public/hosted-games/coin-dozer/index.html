@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Neon Coin Dozer — VibeArcade Carnival Machine</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  .wrap { display: flex; flex-direction: column; align-items: center; height: 100%; padding: 10px 12px 12px; gap: 8px; }
+  .hud { width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { background: #0e1628; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  .pill strong { color: #34d399; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .pill.gold strong { color: #fbbf24; }
+  .stage { position: relative; flex: 1; width: 100%; max-width: 520px; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 16px; border: 2px solid rgba(251,191,36,0.3); background: #0b1121; touch-action: none; cursor: crosshair; }
+  button { background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .hint { font-size: 11px; color: #64748b; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="pills">
+      <div class="pill gold">Quarters<strong id="coinsEl">30</strong></div>
+      <div class="pill">Pushed<strong id="pushedEl">0</strong></div>
+      <div class="pill">Score<strong id="scoreEl">0</strong></div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button id="muteBtn" type="button">SFX On</button>
+      <button id="refillBtn" type="button">+15 Quarters</button>
+    </div>
+  </div>
+  <div class="stage"><canvas id="c"></canvas></div>
+  <div class="hint">Click or tap anywhere along the top shelf to drop Vibe Quarters &amp; shove coin stacks + Mystery Cubes over the front lip!</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const coinsEl = document.getElementById('coinsEl');
+  const pushedEl = document.getElementById('pushedEl');
+  const scoreEl = document.getElementById('scoreEl');
+  const muteBtn = document.getElementById('muteBtn');
+
+  let W = 480, H = 440, wallL = 44, wallR = 436, lipY = 390, pushBaseY = 92;
+  let pusherY = 120, prevPusherY = 120, pusherPhase = 0;
+  let quarters = 30, pushedCount = 0, score = 0, tokenBucket = 0, muted = false;
+  let items = [], sparks = [], floaters = [], pointerX = 240, audioCtx = null;
+
+  function clink(f = 1350) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f + Math.random() * 240;
+      g.gain.setValueAtTime(0.04, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.09);
+    } catch {}
+  }
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    W = Math.floor(r.width); H = Math.floor(r.height);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wallL = Math.max(26, Math.floor(W * 0.08));
+    wallR = W - wallL;
+    lipY = H - 46;
+    pushBaseY = Math.floor(H * 0.2);
+  }
+
+  function seedTable() {
+    items = [];
+    for (let i = 0; i < 42; i++) {
+      const isSpecial = i % 11 === 0;
+      items.push({
+        x: wallL + 22 + Math.random() * (wallR - wallL - 44),
+        y: pushBaseY + 55 + Math.random() * (lipY - pushBaseY - 72),
+        vx: 0, vy: 0,
+        r: isSpecial ? 17 : 13,
+        kind: isSpecial ? (i % 22 === 0 ? 'cube' : 'gem') : 'coin',
+        val: isSpecial ? (i % 22 === 0 ? 10 : 5) : 1,
+      });
+    }
+  }
+
+  function dropCoin(x) {
+    if (quarters <= 0) return;
+    quarters--;
+    coinsEl.textContent = quarters;
+    const cx = Math.max(wallL + 16, Math.min(wallR - 16, x));
+    items.push({ x: cx, y: pushBaseY + 14, vx: (Math.random() - 0.5) * 16, vy: 70, r: 13, kind: 'coin', val: 1 });
+    clink(1220);
+  }
+
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointerX = e.clientX - rect.left;
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointerX = e.clientX - rect.left;
+    dropCoin(pointerX);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); dropCoin(pointerX || W / 2); }
+  });
+  document.getElementById('refillBtn').addEventListener('click', () => {
+    quarters = Math.min(40, quarters + 15);
+    coinsEl.textContent = quarters;
+    clink(1600);
+  });
+  muteBtn.addEventListener('click', () => { muted = !muted; muteBtn.textContent = muted ? 'Muted' : 'SFX On'; });
+
+  let last = performance.now(), scoreTimer = 0;
+  function loop(now) {
+    const dt = Math.min(0.035, (now - last) / 1000);
+    last = now;
+
+    // Reciprocating chrome dozer bar
+    pusherPhase += dt * 1.85;
+    prevPusherY = pusherY;
+    pusherY = pushBaseY + 34 + Math.sin(pusherPhase) * 32;
+    const pushDelta = Math.max(0, pusherY - prevPusherY);
+
+    // Move & push items
+    for (const a of items) {
+      if (a.y - a.r < pusherY) {
+        a.y = pusherY + a.r;
+        a.vy = Math.max(a.vy, pushDelta / Math.max(0.008, dt) * 0.9);
+      }
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      a.vx *= 0.86; a.vy *= 0.86;
+      if (a.x < wallL + a.r) { a.x = wallL + a.r; a.vx = Math.abs(a.vx) * 0.4; }
+      if (a.x > wallR - a.r) { a.x = wallR - a.r; a.vx = -Math.abs(a.vx) * 0.4; }
+    }
+
+    // Chain-reaction circle collisions (3 solver passes so dense coin stacks push smoothly!)
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const d = Math.hypot(dx, dy) || 0.01;
+          const minD = a.r + b.r;
+          if (d < minD) {
+            const ov = (minD - d) * 0.52;
+            const nx = dx / d, ny = dy / d;
+            a.x -= nx * ov; a.y -= ny * ov;
+            b.x += nx * ov; b.y += ny * ov;
+            if (b.y > a.y) b.vy += ov * 18;
+            else a.vy += ov * 18;
+          }
+        }
+      }
+    }
+
+    // Collect items pushed over front lip!
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (it.y > lipY + 6) {
+        pushedCount++;
+        const pts = it.kind === 'cube' ? 300 : it.kind === 'gem' ? 150 : 25;
+        score += pts;
+        quarters = Math.min(60, quarters + (it.kind === 'coin' ? 1 : 3));
+        tokenBucket += it.val;
+        pushedEl.textContent = pushedCount;
+        coinsEl.textContent = quarters;
+        scoreEl.textContent = score.toLocaleString();
+        clink(it.kind === 'cube' ? 980 : 1550);
+        floaters.push({ x: it.x, y: lipY - 8, text: it.kind === 'cube' ? 'PRIZE +10!' : '+' + pts, color: it.kind === 'cube' ? '#f472b6' : '#fde047', life: 0 });
+        for (let k = 0; k < 8; k++) {
+          sparks.push({ x: it.x, y: lipY, vx: (Math.random() - 0.5) * 140, vy: -50 - Math.random() * 90, color: it.kind === 'cube' ? '#f472b6' : '#fbbf24', life: 0 });
+        }
+        items.splice(i, 1);
+
+        if (tokenBucket >= 8) {
+          const reward = Math.min(25, tokenBucket);
+          tokenBucket = 0;
+          try { window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: reward, source: 'coin-dozer' }, window.location.origin); } catch {}
+        }
+        // Keep prize cubes cycling onto the shelf
+        if (Math.random() < 0.12) {
+          items.push({ x: wallL + 30 + Math.random() * (wallR - wallL - 60), y: pushBaseY + 42, vx: 0, vy: 20, r: 17, kind: Math.random() < 0.5 ? 'cube' : 'gem', val: 6 });
+        }
+      }
+    }
+
+    scoreTimer += dt;
+    if (scoreTimer >= 4 && score > 0) {
+      scoreTimer = 0;
+      try { window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'coin-dozer', score }, window.location.origin); } catch {}
+    }
+
+    // Draw arcade pusher deck
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#0e172a';
+    ctx.fillRect(wallL, pushBaseY - 24, wallR - wallL, lipY - pushBaseY + 24);
+    ctx.strokeStyle = 'rgba(251,191,36,0.28)'; ctx.lineWidth = 2;
+    ctx.strokeRect(wallL, pushBaseY - 24, wallR - wallL, lipY - pushBaseY + 24);
+
+    // Drop target preview coin
+    const dropX = Math.max(wallL + 16, Math.min(wallR - 16, pointerX || W / 2));
+    ctx.fillStyle = 'rgba(251,191,36,0.35)';
+    ctx.beginPath(); ctx.arc(dropX, pushBaseY - 12, 11, 0, Math.PI * 2); ctx.fill();
+
+    // Glowing front payout chute lip
+    const lipGrad = ctx.createLinearGradient(0, lipY, 0, H);
+    lipGrad.addColorStop(0, '#064e3b');
+    lipGrad.addColorStop(1, '#042f2e');
+    ctx.fillStyle = lipGrad;
+    ctx.fillRect(wallL, lipY, wallR - wallL, H - lipY);
+    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(wallL, lipY); ctx.lineTo(wallR, lipY); ctx.stroke();
+    ctx.fillStyle = '#6ee7b7'; ctx.font = '800 11px Inter, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('PAYOUT CHUTE — PUSH OVER THIS LINE!', W / 2, lipY + 26);
+
+    // Chrome sliding dozer ledge
+    const pg = ctx.createLinearGradient(0, pushBaseY - 24, 0, pusherY);
+    pg.addColorStop(0, '#1e293b'); pg.addColorStop(0.85, '#334155'); pg.addColorStop(1, '#fbbf24');
+    ctx.fillStyle = pg;
+    ctx.fillRect(wallL + 2, pushBaseY - 24, wallR - wallL - 4, pusherY - (pushBaseY - 24));
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(wallL + 2, pusherY - 5, wallR - wallL - 4, 5);
+
+    // Draw coins & prizes
+    for (const it of items) {
+      if (it.kind === 'cube') {
+        ctx.fillStyle = '#ec4899'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.roundRect(it.x - 15, it.y - 15, 30, 30, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '900 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('?', it.x, it.y + 1);
+      } else if (it.kind === 'gem') {
+        ctx.fillStyle = '#22d3ee'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(it.x, it.y - 16); ctx.lineTo(it.x + 15, it.y); ctx.lineTo(it.x, it.y + 16); ctx.lineTo(it.x - 15, it.y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#78350f'; ctx.font = '900 10px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('V', it.x, it.y + 0.5);
+      }
+    }
+
+    // Sparks & floating payouts
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.life += dt;
+      if (s.life > 0.5) { sparks.splice(i, 1); continue; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt;
+      ctx.globalAlpha = 1 - s.life / 0.5;
+      ctx.fillStyle = s.color; ctx.fillRect(s.x, s.y, 4, 4);
+    }
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const fl = floaters[i]; fl.life += dt; fl.y -= 40 * dt;
+      if (fl.life > 0.9) { floaters.splice(i, 1); continue; }
+      ctx.globalAlpha = 1 - fl.life / 0.9;
+      ctx.fillStyle = fl.color; ctx.font = '900 15px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(fl.text, fl.x, fl.y);
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  seedTable();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
