@@ -2079,7 +2079,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
       {/* ========== TOP-RIGHT TRANSLUCENT GLASS HUD (TIME/WEATHER · MINIMAP · 3D VAULT · HUNTS) ========== */}
       <div className="absolute right-3 top-3 z-20 flex items-center justify-end gap-1.5">
-        <div className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/75 px-2.5 py-2 text-[11px] font-extrabold text-white shadow-xl backdrop-blur-xl sm:px-3">
+        <div className="hidden items-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/75 px-2.5 py-2 text-[11px] font-extrabold text-white shadow-xl backdrop-blur-xl sm:inline-flex sm:px-3">
           {biome === 'starship' ? (
             <Rocket className="h-3.5 w-3.5 text-violet-300" />
           ) : timePhase === 'night' ? (
