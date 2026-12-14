@@ -34,7 +34,7 @@ export default function WeeklyDropBanner({
   return (
     <section
       aria-label="Free Weekly Sprite Drop"
-      className="relative overflow-hidden rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-[#11192c] via-[#0e1422] to-[#0a0f1c] p-4 shadow-xl shadow-black/35 sm:p-5"
+      className="studio-card relative overflow-hidden rounded-3xl p-4 sm:p-5"
     >
       <div
         className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl"
@@ -84,25 +84,25 @@ export default function WeeklyDropBanner({
               <button
                 type="button"
                 onClick={onSpinWeekly}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+                className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Spin Weekly Drop</span>
+                <span>Vend Weekly Drop</span>
               </button>
             ) : (
               <a
                 href="/prizes?series=club"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+                className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Spin Weekly Drop</span>
+                <span>Vend Weekly Drop</span>
               </a>
             )}
             <a
               href="/world"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-emerald-400/50 hover:text-emerald-300"
+              className="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2 text-xs"
             >
-              <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Globe2 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
               <span>Visit Sprite World</span>
               <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </a>

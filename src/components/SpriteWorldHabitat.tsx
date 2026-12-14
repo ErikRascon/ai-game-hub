@@ -876,23 +876,44 @@ export default function SpriteWorldHabitat() {
 
       if (activeBiome === 'arcade') {
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
-        bg.addColorStop(0, '#070b15');
-        bg.addColorStop(0.55, '#0d1528');
-        bg.addColorStop(1, '#091020');
+        bg.addColorStop(0, '#160f38');
+        bg.addColorStop(0.5, '#211854');
+        bg.addColorStop(1, '#121238');
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        const horizon = h * 0.36;
-        const glow = ctx!.createLinearGradient(0, horizon - 45, 0, horizon + 55);
-        glow.addColorStop(0, 'rgba(16, 185, 129, 0)');
-        glow.addColorStop(0.5, party > 0 ? 'rgba(236, 72, 153, 0.28)' : 'rgba(16, 185, 129, 0.16)');
-        glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        const horizon = h * 0.37;
+        // Vibrant neon horizon aurora glow
+        const glow = ctx!.createLinearGradient(0, horizon - 55, 0, horizon + 65);
+        glow.addColorStop(0, 'rgba(244, 63, 151, 0)');
+        glow.addColorStop(0.5, party > 0 ? 'rgba(244, 63, 151, 0.42)' : 'rgba(56, 189, 248, 0.28)');
+        glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx!.fillStyle = glow;
-        ctx!.fillRect(0, horizon - 45, w, 100);
+        ctx!.fillRect(0, horizon - 55, w, 120);
 
-        // Perspective synth floor grid
-        ctx!.strokeStyle = party > 0 ? 'rgba(244, 114, 182, 0.24)' : 'rgba(52, 211, 153, 0.13)';
-        ctx!.lineWidth = 1;
+        // Glowing overhead Arcade Lounge Neon Marquee
+        const signW = Math.min(280, w * 0.44);
+        const signX = (w - signW) / 2;
+        const signGrad = ctx!.createLinearGradient(signX, 16, signX + signW, 16);
+        signGrad.addColorStop(0, '#ec4899');
+        signGrad.addColorStop(0.5, '#a855f7');
+        signGrad.addColorStop(1, '#22d3ee');
+        ctx!.fillStyle = 'rgba(17, 13, 46, 0.85)';
+        ctx!.strokeStyle = signGrad;
+        ctx!.lineWidth = 2.5;
+        ctx!.beginPath();
+        ctx!.roundRect(signX, 18, signW, 34, 10);
+        ctx!.fill();
+        ctx!.stroke();
+        ctx!.fillStyle = '#fef08a';
+        ctx!.font = '900 13px "Plus Jakarta Sans", sans-serif';
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'middle';
+        ctx!.fillText('VIBE ARCADE LOUNGE', w / 2, 35);
+
+        // Perspective synth floor grid with warm neon reflection
+        ctx!.strokeStyle = party > 0 ? 'rgba(244, 114, 182, 0.34)' : 'rgba(56, 189, 248, 0.22)';
+        ctx!.lineWidth = 1.2;
         for (let row = 0; row <= 8; row++) {
           const frac = row / 8;
           const y = horizon + Math.pow(frac, 1.45) * (h - horizon);
@@ -1003,37 +1024,56 @@ export default function SpriteWorldHabitat() {
         });
       } else if (activeBiome === 'reef') {
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
-        bg.addColorStop(0, '#04253a');
-        bg.addColorStop(0.65, '#071b2e');
-        bg.addColorStop(1, '#091426');
+        bg.addColorStop(0, '#086788');
+        bg.addColorStop(0.52, '#0a3d6b');
+        bg.addColorStop(1, '#0c234b');
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        for (let i = 0; i < 5; i++) {
-          const bx = w * (0.12 + i * 0.2) + Math.sin(t * 0.6 + i) * 18;
-          const beam = ctx!.createLinearGradient(bx, 0, bx + 40, h * 0.78);
-          beam.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
-          beam.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        for (let i = 0; i < 6; i++) {
+          const bx = w * (0.08 + i * 0.17) + Math.sin(t * 0.6 + i) * 20;
+          const beam = ctx!.createLinearGradient(bx, 0, bx + 45, h * 0.82);
+          beam.addColorStop(0, 'rgba(103, 232, 249, 0.26)');
+          beam.addColorStop(1, 'rgba(103, 232, 249, 0)');
           ctx!.fillStyle = beam;
           ctx!.beginPath();
-          ctx!.moveTo(bx - 16, 0);
-          ctx!.lineTo(bx + 26, 0);
-          ctx!.lineTo(bx + 90, h * 0.85);
-          ctx!.lineTo(bx - 30, h * 0.85);
+          ctx!.moveTo(bx - 18, 0);
+          ctx!.lineTo(bx + 28, 0);
+          ctx!.lineTo(bx + 98, h * 0.86);
+          ctx!.lineTo(bx - 32, h * 0.86);
           ctx!.closePath();
           ctx!.fill();
         }
 
-        // Sandy floor
-        ctx!.fillStyle = '#0f283b';
+        // Bright golden-turquoise coral lagoon sandy seabed
+        const sandG = ctx!.createLinearGradient(0, h * 0.74, 0, h);
+        sandG.addColorStop(0, '#1e587a');
+        sandG.addColorStop(1, '#123756');
+        ctx!.fillStyle = sandG;
         ctx!.beginPath();
-        ctx!.moveTo(0, h * 0.8);
-        ctx!.quadraticCurveTo(w * 0.35, h * 0.74, w * 0.7, h * 0.82);
-        ctx!.quadraticCurveTo(w * 0.88, h * 0.86, w, h * 0.79);
+        ctx!.moveTo(0, h * 0.79);
+        ctx!.quadraticCurveTo(w * 0.35, h * 0.72, w * 0.7, h * 0.81);
+        ctx!.quadraticCurveTo(w * 0.88, h * 0.85, w, h * 0.77);
         ctx!.lineTo(w, h);
         ctx!.lineTo(0, h);
         ctx!.closePath();
         ctx!.fill();
+
+        // Colorful coral reef fans along the edges
+        const corals = [
+          { x: w * 0.08, y: h * 0.84, c: '#fb7185' },
+          { x: w * 0.14, y: h * 0.87, c: '#fb923c' },
+          { x: w * 0.89, y: h * 0.85, c: '#f472b6' },
+          { x: w * 0.94, y: h * 0.88, c: '#34d399' },
+        ];
+        for (const cr of corals) {
+          ctx!.fillStyle = cr.c;
+          ctx!.beginPath();
+          ctx!.arc(cr.x, cr.y, 16, Math.PI, 0);
+          ctx!.arc(cr.x - 12, cr.y + 4, 12, Math.PI, 0);
+          ctx!.arc(cr.x + 12, cr.y + 4, 12, Math.PI, 0);
+          ctx!.fill();
+        }
 
         for (let i = 0; i < 9; i++) {
           const kx = w * (0.05 + i * 0.115);
@@ -1127,17 +1167,23 @@ export default function SpriteWorldHabitat() {
         });
       } else if (activeBiome === 'space') {
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
-        bg.addColorStop(0, '#060714');
-        bg.addColorStop(0.6, '#120d29');
-        bg.addColorStop(1, '#090b18');
+        bg.addColorStop(0, '#100a2c');
+        bg.addColorStop(0.55, '#211352');
+        bg.addColorStop(1, '#121036');
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        const neb = ctx!.createRadialGradient(w * 0.72, h * 0.28, 10, w * 0.72, h * 0.28, 220);
-        neb.addColorStop(0, 'rgba(168, 85, 247, 0.24)');
-        neb.addColorStop(0.5, 'rgba(56, 189, 248, 0.08)');
+        const neb = ctx!.createRadialGradient(w * 0.72, h * 0.26, 12, w * 0.72, h * 0.26, 260);
+        neb.addColorStop(0, 'rgba(236, 72, 153, 0.34)');
+        neb.addColorStop(0.45, 'rgba(139, 92, 246, 0.2)');
         neb.addColorStop(1, 'rgba(0,0,0,0)');
         ctx!.fillStyle = neb;
+        ctx!.fillRect(0, 0, w, h);
+
+        const neb2 = ctx!.createRadialGradient(w * 0.24, h * 0.32, 10, w * 0.24, h * 0.32, 220);
+        neb2.addColorStop(0, 'rgba(34, 211, 238, 0.26)');
+        neb2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = neb2;
         ctx!.fillRect(0, 0, w, h);
 
         for (const st of ambients) {
@@ -1208,26 +1254,64 @@ export default function SpriteWorldHabitat() {
           }
         });
       } else {
-        // Cozy Meadow
+        // Cozy Twilight Meadow with Fairy Lantern String & Lush Painted Hills
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
-        bg.addColorStop(0, '#0a1126');
-        bg.addColorStop(0.48, '#112238');
-        bg.addColorStop(1, '#0b1d1b');
+        bg.addColorStop(0, '#181446');
+        bg.addColorStop(0.45, '#1b355c');
+        bg.addColorStop(1, '#10352d');
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
+
+        // Soft glowing harvest moon halo
+        const moonHalo = ctx!.createRadialGradient(w * 0.82, h * 0.17, 10, w * 0.82, h * 0.17, 78);
+        moonHalo.addColorStop(0, 'rgba(254, 240, 138, 0.35)');
+        moonHalo.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx!.fillStyle = moonHalo;
+        ctx!.beginPath();
+        ctx!.arc(w * 0.82, h * 0.17, 78, 0, Math.PI * 2);
+        ctx!.fill();
 
         // Crescent moon
         ctx!.fillStyle = '#fef08a';
         ctx!.beginPath();
         ctx!.arc(w * 0.82, h * 0.17, 22, 0, Math.PI * 2);
         ctx!.fill();
-        ctx!.fillStyle = '#0c152b';
+        ctx!.fillStyle = '#191d4d';
         ctx!.beginPath();
         ctx!.arc(w * 0.82 + 8, h * 0.17 - 4, 20, 0, Math.PI * 2);
         ctx!.fill();
 
-        // Rolling hills
-        ctx!.fillStyle = '#0f2d27';
+        // Overhead Festive Warm Paper Fairy Lantern String!
+        ctx!.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx!.lineWidth = 1.5;
+        ctx!.beginPath();
+        ctx!.moveTo(0, 26);
+        ctx!.quadraticCurveTo(w * 0.5, 62, w, 26);
+        ctx!.stroke();
+        const lanternColors = ['#fbbf24', '#fb7185', '#34d399', '#38bdf8', '#f472b6'];
+        for (let l = 1; l <= 9; l++) {
+          const u = l / 10;
+          const lx = u * w;
+          const ly = (1 - u) * (1 - u) * 26 + 2 * (1 - u) * u * 62 + u * u * 26 + 6;
+          const lc = lanternColors[l % lanternColors.length];
+          const lg = ctx!.createRadialGradient(lx, ly, 1, lx, ly, 18);
+          lg.addColorStop(0, lc + '88');
+          lg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx!.fillStyle = lg;
+          ctx!.beginPath();
+          ctx!.arc(lx, ly, 18, 0, Math.PI * 2);
+          ctx!.fill();
+          ctx!.fillStyle = lc;
+          ctx!.beginPath();
+          ctx!.arc(lx, ly, 5, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+
+        // Lush Multi-Layer Emerald Rolling Hills
+        const hill1 = ctx!.createLinearGradient(0, h * 0.38, 0, h);
+        hill1.addColorStop(0, '#185443');
+        hill1.addColorStop(1, '#0e362c');
+        ctx!.fillStyle = hill1;
         ctx!.beginPath();
         ctx!.moveTo(0, h * 0.52);
         ctx!.quadraticCurveTo(w * 0.28, h * 0.36, w * 0.62, h * 0.48);
@@ -1237,7 +1321,10 @@ export default function SpriteWorldHabitat() {
         ctx!.closePath();
         ctx!.fill();
 
-        ctx!.fillStyle = '#12382c';
+        const hill2 = ctx!.createLinearGradient(0, h * 0.54, 0, h);
+        hill2.addColorStop(0, '#1b674c');
+        hill2.addColorStop(1, '#0e3f32');
+        ctx!.fillStyle = hill2;
         ctx!.beginPath();
         ctx!.moveTo(0, h * 0.66);
         ctx!.quadraticCurveTo(w * 0.4, h * 0.54, w * 0.78, h * 0.64);
@@ -1844,6 +1931,22 @@ export default function SpriteWorldHabitat() {
               ? 1.04 + Math.sin(a.phase * 0.6) * 0.02
               : 1 + Math.sin(a.phase * 2) * 0.03;
 
+        // Soft realistic contact shadow grounding every sprite in the world
+        if (a.state !== 'stacked') {
+          ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)';
+          ctx!.beginPath();
+          ctx!.ellipse(
+            a.x,
+            a.y - 1,
+            Math.max(10, a.size * 0.32 - a.hopHeight * 0.08),
+            Math.max(4, a.size * 0.1 - a.hopHeight * 0.025),
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx!.fill();
+        }
+
         // Welcome gold aura or rarity halo on floor
         if (a.welcomeTimer > 0) {
           ctx!.save();
@@ -1973,10 +2076,10 @@ export default function SpriteWorldHabitat() {
       {/* Main Interactive Sanctuary Stage */}
       <section
         ref={stageRef}
-        className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#090d16] shadow-2xl shadow-black/60"
+        className="cabinet-frame overflow-hidden rounded-3xl"
       >
         {/* Top Biome Switcher & Interactive Toy Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#0e1422] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-indigo-300/20 bg-[#191642]/95 px-4 py-3">
           {/* 4 Interactive Biomes */}
           <div className="flex flex-wrap items-center gap-1.5">
             {BIOMES.map((b) => (
@@ -1984,14 +2087,14 @@ export default function SpriteWorldHabitat() {
                 key={b.id}
                 type="button"
                 onClick={() => setBiome(b.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                   biome === b.id
-                    ? 'border-white/30 bg-white/14 text-white'
-                    : 'border-white/[0.07] bg-[#080c14] text-slate-400 hover:border-white/20 hover:text-white'
+                    ? 'border-white/45 bg-white/18 text-white shadow-md'
+                    : 'border-indigo-300/20 bg-[#110e2c] text-indigo-200/80 hover:border-cyan-300/45 hover:text-white'
                 }`}
               >
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2.5 w-2.5 rounded-full shadow-sm"
                   style={{ backgroundColor: b.accent }}
                   aria-hidden="true"
                 />
@@ -2001,12 +2104,12 @@ export default function SpriteWorldHabitat() {
           </div>
 
           {/* Sanctuary Toys */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleDropTreatsButton}
               disabled={activeSprites.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-45"
+              className="btn-arcade btn-arcade-mint rounded-xl px-3.5 py-1.5 text-xs disabled:opacity-45"
             >
               <Cookie className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{feedClaimed ? 'Drop Treats' : 'Feed (+15)'}</span>
@@ -2015,10 +2118,8 @@ export default function SpriteWorldHabitat() {
               type="button"
               onClick={handleTossBeachBall}
               disabled={activeSprites.length === 0}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45 ${
-                ballActive
-                  ? 'border-cyan-400/55 bg-cyan-500/18 text-cyan-200'
-                  : 'border-white/[0.09] bg-[#080c14] text-slate-200 hover:border-cyan-400/45 hover:text-cyan-200'
+              className={`btn-arcade rounded-xl px-3.5 py-1.5 text-xs disabled:opacity-45 ${
+                ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'
               }`}
             >
               <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2028,10 +2129,8 @@ export default function SpriteWorldHabitat() {
               type="button"
               onClick={handleDanceParty}
               disabled={activeSprites.length === 0}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45 ${
-                partyTimer > 0
-                  ? 'border-pink-400/60 bg-pink-500/20 text-pink-200'
-                  : 'border-white/[0.09] bg-[#080c14] text-slate-200 hover:border-pink-400/45 hover:text-pink-200'
+              className={`btn-arcade rounded-xl px-3.5 py-1.5 text-xs disabled:opacity-45 ${
+                partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'
               }`}
             >
               <PartyPopper className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2041,21 +2140,21 @@ export default function SpriteWorldHabitat() {
               type="button"
               onClick={() => setMuted((m) => !m)}
               aria-label={muted ? 'Unmute habitat audio' : 'Mute habitat audio'}
-              className="inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#080c14] p-1.5 text-slate-300 transition hover:border-emerald-400/40 hover:text-white"
+              className="btn-arcade btn-arcade-indigo rounded-xl p-1.5"
             >
               {muted ? (
-                <VolumeX className="h-3.5 w-3.5 text-slate-500" />
+                <VolumeX className="h-3.5 w-3.5 text-slate-400" />
               ) : (
-                <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+                <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
               )}
             </button>
             <button
               type="button"
               onClick={handleFullscreen}
               aria-label="Fullscreen Sprite World"
-              className="inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#080c14] p-1.5 text-slate-300 transition hover:border-emerald-400/40 hover:text-white"
+              className="btn-arcade btn-arcade-indigo rounded-xl p-1.5"
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5 text-cyan-300" />
             </button>
           </div>
         </div>
@@ -2199,7 +2298,7 @@ export default function SpriteWorldHabitat() {
         </div>
 
         {/* Bottom Filter, Hunt Bar & Selected Sprite Inspector */}
-        <div className="border-t border-white/[0.08] bg-[#0e1422] px-4 py-3">
+        <div className="border-t border-indigo-300/20 bg-[#17143c]/95 px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -2212,7 +2311,7 @@ export default function SpriteWorldHabitat() {
                   }
                 }}
                 aria-label="Filter your unlocked sprites by series"
-                className="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1.5 text-xs font-medium text-slate-200 outline-none focus:border-emerald-400/50"
+                className="rounded-xl border border-indigo-300/25 bg-[#100d2a] px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-cyan-400"
               >
                 <option value="all">All My Unlocked Sprites ({totalUnlocked})</option>
                 {SPRITE_SERIES.map((s) => (
@@ -2224,7 +2323,7 @@ export default function SpriteWorldHabitat() {
 
               <a
                 href="/prizes"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-400/12 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950"
+                className="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-1.5 text-xs"
               >
                 <Gift className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -2233,14 +2332,14 @@ export default function SpriteWorldHabitat() {
               </a>
             </div>
 
-            <p role="status" className="text-xs font-medium text-emerald-300">
+            <p role="status" className="text-xs font-bold text-cyan-200">
               {statusMsg}
             </p>
           </div>
 
           {/* Selected Unlocked Sprite Inspector */}
           {selectedSprite && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080c14] px-3.5 py-2.5">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300/20 bg-[#110e2d] px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0e1422]">
                   <SpriteAvatar sprite={selectedSprite} className="h-10 w-10" />

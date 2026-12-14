@@ -57,7 +57,7 @@ export default function SpriteVaultTeaser() {
   return (
     <section
       aria-label="Living Collectible Sprite Vault Preview"
-      className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1422]/95 p-5 shadow-2xl shadow-black/35 sm:p-7"
+      className="cabinet-frame relative overflow-hidden rounded-3xl p-5 sm:p-7"
     >
       <div
         className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full blur-3xl transition-colors duration-500"
@@ -89,16 +89,16 @@ export default function SpriteVaultTeaser() {
           </div>
           <a
             href="/world"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+            className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs"
           >
             <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Visit Sprite World</span>
           </a>
           <a
             href="/prizes"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-amber-400/50 hover:text-amber-200"
+            className="btn-arcade btn-arcade-gold rounded-xl px-4 py-2 text-xs"
           >
-            <span>Vibe Vending</span>
+            <span>Mystery Vending</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
@@ -131,20 +131,20 @@ export default function SpriteVaultTeaser() {
       </div>
 
       {/* Active Series Banner + 8 Animated Living Sprites */}
-      <div className="relative mt-4 rounded-xl border border-white/[0.06] bg-[#080c14]/90 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+      <div className="relative mt-4 rounded-2xl border border-indigo-300/20 bg-[#121030]/92 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-300/15 pb-3">
           <div>
             <span className="font-display text-sm font-bold text-white">{seriesMeta.name}</span>
-            <span className="ml-2 text-xs text-slate-400">
+            <span className="ml-2 text-xs text-indigo-200/80">
               300 living sprites &middot; {seriesMeta.tagline}
             </span>
           </div>
           <a
             href={`/prizes?series=${seriesMeta.id}`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+            className="btn-arcade btn-arcade-pink rounded-xl px-3.5 py-1.5 text-xs"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Vend {seriesMeta.shortName} Slot</span>
+            <span>Vend {seriesMeta.shortName} Mystery</span>
           </a>
         </div>
 

@@ -117,7 +117,7 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
   return (
     <section className="mt-6">
       {/* Free Cross-Device Cloud Save */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-5 sm:p-6">
+      <div className="studio-card rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="h-4 w-4 text-emerald-400" aria-hidden="true" />
@@ -158,7 +158,7 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
                 type="button"
                 disabled={busy}
                 onClick={() => pushToCloud(syncCode)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>Sync Now</span>
@@ -169,7 +169,7 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
               type="button"
               disabled={busy}
               onClick={() => pushToCloud('')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs disabled:opacity-50"
             >
               <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{busy ? 'Creating Code...' : 'Create Free Sync Code'}</span>

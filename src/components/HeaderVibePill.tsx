@@ -23,8 +23,8 @@ export default function HeaderVibePill() {
   return (
     <a
       href="/prizes"
-      title="Vibe Tokens & 3,600-Sprite Vault"
-      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-200 transition hover:border-amber-300/60 hover:bg-amber-400/15"
+      title="Vibe Tokens & Mystery Vending Machine"
+      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-gradient-to-b from-amber-400/25 to-amber-500/15 px-3 py-1 text-xs font-extrabold tabular-nums text-amber-100 shadow-md shadow-amber-500/20 transition hover:scale-105 hover:border-amber-200"
     >
       {sprite ? (
         <SpriteAvatar sprite={sprite} className="h-5 w-5 shrink-0" />
