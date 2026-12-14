@@ -1418,20 +1418,20 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.clip();
 
         for (const ball of anim.balls) {
-          ball.vy += (spinning ? 260 : 480) * dt;
-          if (spinning && ball.y > domeR * 0.22 && Math.abs(ball.x) < domeR * 0.55) {
+          ball.vy += (spinning ? 260 : 340) * dt;
+          if (spinning && ball.y > domeR * 0.18 && Math.abs(ball.x) < domeR * 0.62) {
             // Turbo bottom air blower blasts balls skyward!
-            ball.vy -= 1350 * dt;
-            ball.vx += (Math.random() - 0.5) * 900 * dt;
-          } else if (!spinning && Math.random() < dt * 0.6) {
-            // Gentle ambient breeze shimmer even while idle
-            ball.vy -= 110;
-            ball.vx += (Math.random() - 0.5) * 90;
+            ball.vy -= 1420 * dt;
+            ball.vx += (Math.random() - 0.5) * 920 * dt;
+          } else if (!spinning && ball.y > domeR * 0.25 && Math.abs(ball.x) < domeR * 0.48) {
+            // Gentle continuous arcade blower keeps the 22 lotto balls playfully floating & swirling!
+            ball.vy -= 620 * dt;
+            ball.vx += (Math.random() - 0.5) * 320 * dt;
           }
           ball.x += ball.vx * dt;
           ball.y += ball.vy * dt;
-          ball.vx *= spinning ? 0.992 : 0.97;
-          ball.vy *= spinning ? 0.992 : 0.97;
+          ball.vx *= spinning ? 0.992 : 0.985;
+          ball.vy *= spinning ? 0.992 : 0.985;
 
           const dist = Math.hypot(ball.x, ball.y) || 0.1;
           const maxDist = domeR - ball.r - 4;
@@ -1446,7 +1446,30 @@ export default function VibePrizeMachine({ earnGames }: Props) {
               ball.vy -= 1.65 * dot * ny;
             }
           }
+        }
 
+        // Ball-to-ball separation so all 22 glossy Lotto Balls visibly fill & bounce around the dome!
+        for (let i = 0; i < anim.balls.length; i++) {
+          for (let j = i + 1; j < anim.balls.length; j++) {
+            const a = anim.balls[i];
+            const b = anim.balls[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.1;
+            const minD = a.r + b.r;
+            if (d < minD) {
+              const push = (minD - d) * 0.52;
+              const nx = dx / d;
+              const ny = dy / d;
+              a.x -= nx * push;
+              a.y -= ny * push;
+              b.x += nx * push;
+              b.y += ny * push;
+            }
+          }
+        }
+
+        for (const ball of anim.balls) {
           // Glossy 3D shaded Lotto Ball
           const bx = cx + ball.x;
           const by = cy + ball.y;

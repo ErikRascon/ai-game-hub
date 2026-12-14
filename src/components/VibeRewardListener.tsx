@@ -99,7 +99,15 @@ export default function VibeRewardListener() {
 
     window.addEventListener('message', handleMessage);
     window.addEventListener(WALLET_EVENT, handleWalletUpdate);
+    // Immediately sync any already-loaded or loading game iframes on mount
+    const syncFrames = () => broadcastWalletToIframes(readWallet().tokens);
+    syncFrames();
+    const frames = Array.from(document.querySelectorAll('iframe'));
+    frames.forEach((f) => f.addEventListener('load', syncFrames));
+    const retryTimer = window.setTimeout(syncFrames, 650);
     return () => {
+      window.clearTimeout(retryTimer);
+      frames.forEach((f) => f.removeEventListener('load', syncFrames));
       window.removeEventListener('message', handleMessage);
       window.removeEventListener(WALLET_EVENT, handleWalletUpdate);
     };
