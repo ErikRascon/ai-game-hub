@@ -6,8 +6,10 @@ import {
   Check,
   Coins,
   CreditCard,
+  Dices,
   Gift,
   Globe2,
+  Heart,
   Lock,
   Search,
   Share2,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   ARCADE_SPRITES,
+  PERSONALITY_META,
   RARITY_CONFIG,
   SPRITE_SERIES,
   getSeriesMeta,
@@ -30,13 +33,16 @@ import {
   CAPSULE_COST,
   DAILY_BONUS_AMOUNT,
   DUPLICATE_REFUND,
+  LOTTO_COST,
   WALLET_EVENT,
   awardVibeTokens,
   canClaimDailyBonus,
   canClaimFreeStarter,
   claimDailyBonus,
   equipSprite,
+  grantSurpriseSprite,
   readWallet,
+  spendVibeTokens,
   spinCapsule,
   type VibeWallet,
 } from '../lib/vibeTokens';
@@ -52,58 +58,23 @@ interface Props {
   earnGames: EarnGame[];
 }
 
-type MachineStyle = 'spiral' | 'vacuum' | 'digital';
-type MachinePhase = 'idle' | 'pay' | 'dispense' | 'fall' | 'ready' | 'crack' | 'reveal';
-
-const MACHINE_STYLES: ReadonlyArray<{
-  id: MachineStyle;
-  name: string;
-  badge: string;
-  payment: string;
-  accent: string;
-  activeClass: string;
-}> = [
-  {
-    id: 'spiral',
-    name: 'Spiral Classic',
-    badge: 'Quarter + Metal Coils',
-    payment: 'Drop Quarter',
-    accent: '#fb7185',
-    activeClass: 'btn-arcade-pink',
-  },
-  {
-    id: 'vacuum',
-    name: 'Robo-Vacuum',
-    badge: 'NFC Card + Suction Arm',
-    payment: 'Tap Vibe Card',
-    accent: '#22d3ee',
-    activeClass: 'btn-arcade-cyan',
-  },
-  {
-    id: 'digital',
-    name: 'Holo-Glass',
-    badge: 'Digital Touchscreen',
-    payment: 'Tap & Roll',
-    accent: '#c084fc',
-    activeClass: 'btn-arcade-gold',
-  },
-];
-
-// Vibrant wrapped mystery pod palettes (zero sprite spoilers!)
-const MYSTERY_COLORS: ReadonlyArray<{ top: string; bot: string; stripe: string; shape: 'capsule' | 'box' | 'pod' }> = [
-  { top: '#f43f5e', bot: '#fff1f2', stripe: '#fde047', shape: 'capsule' },
-  { top: '#06b6d4', bot: '#ecfeff', stripe: '#38bdf8', shape: 'box' },
-  { top: '#f59e0b', bot: '#fefce8', stripe: '#fb7185', shape: 'capsule' },
-  { top: '#a855f7', bot: '#faf5ff', stripe: '#67e8f9', shape: 'pod' },
-  { top: '#10b981', bot: '#ecfdf5', stripe: '#fde047', shape: 'box' },
-  { top: '#ec4899', bot: '#fdf2f8', stripe: '#34d399', shape: 'capsule' },
-  { top: '#3b82f6', bot: '#eff6ff', stripe: '#f472b6', shape: 'pod' },
-  { top: '#eab308', bot: '#fef9c3', stripe: '#818cf8', shape: 'box' },
-];
+type AttractionMode = 'holo' | 'lotto';
+type StagePhase = 'idle' | 'pay' | 'dispense' | 'fall' | 'ready' | 'crack' | 'reveal' | 'wheel-spin' | 'token-reveal';
 
 const ROW_LABELS = ['A', 'B', 'C', 'D'] as const;
 const COLS = 4;
 const ROWS = 4;
+
+const MYSTERY_COLORS: ReadonlyArray<{ top: string; stripe: string; shape: 'capsule' | 'box' | 'pod' }> = [
+  { top: '#f43f97', stripe: '#fde047', shape: 'capsule' },
+  { top: '#06b6d4', stripe: '#67e8f9', shape: 'box' },
+  { top: '#f59e0b', stripe: '#fb7185', shape: 'capsule' },
+  { top: '#a855f7', stripe: '#38bdf8', shape: 'pod' },
+  { top: '#10b981', stripe: '#fde047', shape: 'box' },
+  { top: '#ec4899', stripe: '#34d399', shape: 'capsule' },
+  { top: '#3b82f6', stripe: '#f472b6', shape: 'pod' },
+  { top: '#eab308', stripe: '#c084fc', shape: 'box' },
+];
 
 const RARITY_BEAM: Record<SpriteRarity, { main: string; glow: string }> = {
   common: { main: '#34d399', glow: 'rgba(52, 211, 153, 0.55)' },
@@ -112,6 +83,29 @@ const RARITY_BEAM: Record<SpriteRarity, { main: string; glow: string }> = {
   legendary: { main: '#fbbf24', glow: 'rgba(251, 191, 36, 0.8)' },
   mythic: { main: '#f43f97', glow: 'rgba(244, 63, 151, 0.85)' },
 };
+
+interface WheelWedge {
+  label: string;
+  short: string;
+  color: string;
+  kind: 'sprite' | 'gold-sprite' | 'tokens';
+  tokens?: number;
+}
+
+const WHEEL_WEDGES: readonly WheelWedge[] = [
+  { label: 'Mystery Sprite Ball!', short: 'SPRITE ?', color: '#06b6d4', kind: 'sprite' },
+  { label: '+50 Vibe Tokens!', short: '+50 TOKENS', color: '#10b981', kind: 'tokens', tokens: 50 },
+  { label: 'Gold Rare+ Sprite!', short: 'RARE+ ★', color: '#f59e0b', kind: 'gold-sprite' },
+  { label: '+30 Bonus Tokens!', short: '+30 TOKENS', color: '#8b5cf6', kind: 'tokens', tokens: 30 },
+  { label: 'Mystery Sprite Ball!', short: 'SPRITE ?', color: '#ec4899', kind: 'sprite' },
+  { label: '+100 MEGA JACKPOT!', short: '+100 ★', color: '#f43f5e', kind: 'tokens', tokens: 100 },
+  { label: 'Mystery Sprite Ball!', short: 'SPRITE ?', color: '#0ea5e9', kind: 'sprite' },
+  { label: '+30 Bonus Tokens!', short: '+30 TOKENS', color: '#14b8a6', kind: 'tokens', tokens: 30 },
+  { label: '+50 Vibe Tokens!', short: '+50 TOKENS', color: '#22c55e', kind: 'tokens', tokens: 50 },
+  { label: 'Mystery Sprite Ball!', short: 'SPRITE ?', color: '#d946ef', kind: 'sprite' },
+  { label: 'Lucky +25 Free Re-Spin!', short: '+25 FREE', color: '#6366f1', kind: 'tokens', tokens: 25 },
+  { label: 'Mystery Sprite Ball!', short: 'SPRITE ?', color: '#fb7185', kind: 'sprite' },
+];
 
 const BONUS_SPIN_KEY = 'vibearcade_bonus_tokens_claimed_v1';
 const PAGE_SIZE = 48;
@@ -134,62 +128,76 @@ interface BurstParticle {
   ribbon: boolean;
 }
 
+interface LottoBall {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  color: string;
+  label: string;
+}
+
 interface AnimState {
-  phase: MachinePhase;
+  phase: StagePhase;
   phaseTime: number;
   targetRow: number;
   targetCol: number;
-  armX: number;
-  armY: number;
-  suction: number;
-  fallX: number;
-  fallY: number;
-  fallVx: number;
-  fallVy: number;
-  fallRot: number;
-  fallVrot: number;
-  bounces: number;
-  flapAngle: number;
   rouletteIdx: number;
   rouletteTick: number;
   podColorIdx: number;
-  emptySlot: number; // row*4+col temporarily emptied during vend
+  emptySlot: number;
   rarity: SpriteRarity;
+  // Lotto Wheel & Tumbler physics
+  wheelAngle: number;
+  wheelStartAngle: number;
+  wheelTargetAngle: number;
+  wheelDuration: number;
+  lastPegIndex: number;
+  flapperKick: number;
+  winningWedgeIdx: number;
+  winningBallLift: number;
+  balls: LottoBall[];
   particles: BurstParticle[];
 }
 
 export default function VibePrizeMachine({ earnGames }: Props) {
   const [hydrated, setHydrated] = useState(false);
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
-  const [machineStyle, setMachineStyle] = useState<MachineStyle>('spiral');
+  const [mode, setMode] = useState<AttractionMode>('holo');
   const [mysteryPool, setMysteryPool] = useState<SpriteSeriesId | 'all'>('all');
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
-  const [phase, setPhase] = useState<MachinePhase>('idle');
+  const [phase, setPhase] = useState<StagePhase>('idle');
   const [pendingReveal, setPendingReveal] = useState<{
     sprite: ArcadeSprite;
     isNew: boolean;
     refund: number;
-    wasFreeStarter: boolean;
+    fromLotto?: boolean;
+  } | null>(null);
+  const [tokenWinReveal, setTokenWinReveal] = useState<{
+    amount: number;
+    label: string;
   } | null>(null);
   const [dailyReady, setDailyReady] = useState(false);
   const [bonusReady, setBonusReady] = useState(false);
   const [muted, setMuted] = useState(false);
   const [statusMsg, setStatusMsg] = useState(
-    'Pick any mystery capsule on the glass or hit Vend — every sprite is a total surprise until it cracks open!'
+    'Tap your Vibe Card on Holo-Glass for a guaranteed living sprite, or try the 25-Token Lotto Tumbler & Prize Wheel!'
   );
   const [copiedShare, setCopiedShare] = useState(false);
 
-  // Vault explorer state (cleanly positioned below the hero machine)
+  // Vault explorer + selected character lore sheet
   const [vaultSeries, setVaultSeries] = useState<SpriteSeriesId | 'all'>('all');
   const [vaultSearch, setVaultSearch] = useState('');
   const [vaultRarity, setVaultRarity] = useState<SpriteRarity | 'all'>('all');
   const [vaultOwnership, setVaultOwnership] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [vaultPage, setVaultPage] = useState(1);
+  const [inspectedSprite, setInspectedSprite] = useState<ArcadeSprite | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const timersRef = useRef<number[]>([]);
-  const styleRef = useRef<MachineStyle>(machineStyle);
+  const modeRef = useRef<AttractionMode>(mode);
   const selectedSlotRef = useRef<number | null>(selectedSlotIdx);
   const mutedRef = useRef<boolean>(muted);
 
@@ -198,37 +206,42 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     phaseTime: 0,
     targetRow: 1,
     targetCol: 2,
-    armX: 0.5,
-    armY: 0.85,
-    suction: 0,
-    fallX: 0,
-    fallY: 0,
-    fallVx: 0,
-    fallVy: 0,
-    fallRot: 0,
-    fallVrot: 0,
-    bounces: 0,
-    flapAngle: 0,
     rouletteIdx: 0,
     rouletteTick: 0,
     podColorIdx: 0,
     emptySlot: -1,
     rarity: 'rare',
+    wheelAngle: 0,
+    wheelStartAngle: 0,
+    wheelTargetAngle: 0,
+    wheelDuration: 4.1,
+    lastPegIndex: 0,
+    flapperKick: 0,
+    winningWedgeIdx: 0,
+    winningBallLift: 0,
+    balls: Array.from({ length: 22 }, (_, i) => ({
+      x: ((i % 5) - 2) * 18,
+      y: 20 + Math.floor(i / 5) * 14,
+      vx: ((i % 3) - 1) * 55,
+      vy: -30 - (i % 4) * 20,
+      r: 12.5,
+      color: ['#22d3ee', '#f43f97', '#fde047', '#34d399', '#a855f7', '#fb923c'][i % 6],
+      label: ['?', '★', '50', '?', '100', '30'][i % 6],
+    })),
     particles: [],
   });
 
-  // Canvas hitboxes updated each frame so clicking directly on the machine works!
   const hitboxesRef = useRef<{
     slots: Array<{ idx: number; x: number; y: number; w: number; h: number }>;
     payArea: { x: number; y: number; w: number; h: number };
-    chuteArea: { x: number; y: number; w: number; h: number };
+    centerArea: { cx: number; cy: number; r: number };
   }>({
     slots: [],
     payArea: { x: 0, y: 0, w: 0, h: 0 },
-    chuteArea: { x: 0, y: 0, w: 0, h: 0 },
+    centerArea: { cx: 460, cy: 280, r: 190 },
   });
 
-  styleRef.current = machineStyle;
+  modeRef.current = mode;
   selectedSlotRef.current = selectedSlotIdx;
   mutedRef.current = muted;
 
@@ -250,6 +263,9 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         setMysteryPool(qSeries);
         setVaultSeries(qSeries);
       }
+      if (params.get('mode') === 'lotto') {
+        setMode('lotto');
+      }
     } catch {}
 
     const sync = () => {
@@ -267,7 +283,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     };
   }, []);
 
-  // Layered Web Audio Foley Synthesizer (Quarter Clink, NFC Beep, Coil Whir, Thud, Crack & Fanfare!)
+  // Layered Web Audio Foley Synthesizer
   function getAudio(): AudioContext | null {
     if (mutedRef.current || typeof window === 'undefined') return null;
     try {
@@ -278,9 +294,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         if (!Ctor) return null;
         audioCtxRef.current = new Ctor();
       }
-      if (audioCtxRef.current.state === 'suspended') {
-        audioCtxRef.current.resume().catch(() => {});
-      }
+      if (audioCtxRef.current.state === 'suspended') audioCtxRef.current.resume().catch(() => {});
       return audioCtxRef.current;
     } catch {
       return null;
@@ -298,7 +312,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       osc.frequency.setValueAtTime(freq, start);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(vol, start + 0.012);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -307,30 +321,10 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     } catch {}
   }
 
-  function playQuarterClink() {
-    tone(1980, 0.09, 'triangle', 0.08, 0, 2640);
-    tone(2960, 0.14, 'sine', 0.06, 0.08, 2400);
-    tone(740, 0.1, 'square', 0.04, 0.2, 420);
-    tone(980, 0.06, 'sine', 0.05, 0.36);
-    tone(1320, 0.07, 'sine', 0.05, 0.45);
-  }
-
   function playNfcChime() {
     tone(880, 0.08, 'sine', 0.06, 0);
     tone(1318.5, 0.14, 'sine', 0.07, 0.09);
     tone(1760, 0.16, 'triangle', 0.05, 0.2);
-  }
-
-  function playCoilMotor() {
-    for (let i = 0; i < 6; i++) {
-      tone(155 + (i % 2) * 28, 0.14, 'sawtooth', 0.025, i * 0.16, 195);
-    }
-  }
-
-  function playVacuumSuction() {
-    tone(220, 0.35, 'triangle', 0.05, 0, 480);
-    tone(520, 0.25, 'sine', 0.05, 0.45, 290);
-    tone(660, 0.18, 'triangle', 0.05, 0.85, 880);
   }
 
   function playDigitalRoulette() {
@@ -340,28 +334,33 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     tone(1174, 0.22, 'sine', 0.07, 1.05);
   }
 
+  function playPegClick() {
+    tone(920 + Math.random() * 140, 0.03, 'triangle', 0.05, 0, 420);
+  }
+
   function playChuteThud() {
-    tone(160, 0.14, 'triangle', 0.11, 0, 52);
-    tone(240, 0.09, 'sine', 0.06, 0.14, 95);
-    tone(660, 0.12, 'sine', 0.06, 0.28);
-    tone(990, 0.16, 'sine', 0.06, 0.38);
+    tone(160, 0.14, 'triangle', 0.1, 0, 52);
+    tone(660, 0.12, 'sine', 0.06, 0.18);
+    tone(990, 0.16, 'sine', 0.06, 0.28);
   }
 
   function playCrackAndFanfare(rarity: SpriteRarity) {
-    // Rising suspense shimmer
     tone(280, 0.55, 'triangle', 0.055, 0, 740);
     tone(420, 0.45, 'sine', 0.05, 0.35, 1180);
-    // Explosive pop + joyful chord!
     const notes =
       rarity === 'mythic' || rarity === 'legendary'
         ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98]
         : [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((f, idx) => {
-      tone(f, 0.28, 'triangle', 0.075, 0.96 + idx * 0.075);
-    });
+    notes.forEach((f, idx) => tone(f, 0.28, 'triangle', 0.075, 0.96 + idx * 0.075));
   }
 
-  function spawnCanvasBurst(cx: number, cy: number, mainColor: string, count = 70) {
+  function playTokenJackpot() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) =>
+      tone(f, 0.2, 'triangle', 0.075, idx * 0.08)
+    );
+  }
+
+  function spawnCanvasBurst(cx: number, cy: number, mainColor: string, count = 75) {
     const palette = ['#fde047', '#34d399', '#22d3ee', '#f472b6', '#c084fc', '#ffffff', mainColor];
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
@@ -383,21 +382,22 @@ export default function VibePrizeMachine({ earnGames }: Props) {
   }
 
   const isFreeStarter = hydrated && canClaimFreeStarter(wallet);
-  const canAfford = Boolean(wallet && (isFreeStarter || wallet.tokens >= CAPSULE_COST));
+  const canAffordHolo = Boolean(wallet && (isFreeStarter || wallet.tokens >= CAPSULE_COST));
+  const canAffordLotto = Boolean(wallet && wallet.tokens >= LOTTO_COST);
 
-  function startVend(forcedSlotIdx?: number) {
-    if (phase !== 'idle' && phase !== 'reveal') return;
-    if (!canAfford) {
-      setStatusMsg('Need 50 Vibe Tokens — grab your free daily bonus or play Stacker, Claw & Coin Dozer!');
+  // =========================================================================
+  // ATTRACTION 1: HOLO-GLASS MYSTERY VENDING (50 Tokens — Guaranteed Sprite!)
+  // =========================================================================
+  function startHoloVend(forcedSlotIdx?: number) {
+    if (phase !== 'idle' && phase !== 'reveal' && phase !== 'token-reveal') return;
+    if (!canAffordHolo) {
+      setStatusMsg('Need 50 Vibe Tokens — win free tokens in the Arcade Originals or try the 25-Token Lotto Wheel!');
       return;
     }
 
     const freeStarterNow = canClaimFreeStarter(readWallet());
     const result = spinCapsule(mysteryPool, { freeStarter: freeStarterNow });
-    if (!result.ok || !result.sprite) {
-      setStatusMsg('Not enough Vibe Tokens yet — win tokens on any Carnival booth below!');
-      return;
-    }
+    if (!result.ok || !result.sprite) return;
 
     clearTimers();
     const chosenIdx =
@@ -410,15 +410,15 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     const targetRow = Math.floor(chosenIdx / COLS);
     const targetCol = chosenIdx % COLS;
     const slotCode = `${ROW_LABELS[targetRow]}${targetCol + 1}`;
-    const style = styleRef.current;
 
     setSelectedSlotIdx(chosenIdx);
     setWallet(result.wallet);
+    setTokenWinReveal(null);
     setPendingReveal({
       sprite: result.sprite,
       isNew: Boolean(result.isNew),
       refund: result.refund || 0,
-      wasFreeStarter: freeStarterNow,
+      fromLotto: false,
     });
 
     const anim = animRef.current;
@@ -428,87 +428,53 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     anim.targetCol = targetCol;
     anim.podColorIdx = chosenIdx % MYSTERY_COLORS.length;
     anim.emptySlot = -1;
-    anim.bounces = 0;
-    anim.flapAngle = 0;
-    anim.suction = 0;
     anim.rarity = result.sprite.rarity;
     anim.rouletteIdx = 0;
     anim.rouletteTick = 0;
     setPhase('pay');
-
-    if (style === 'spiral') {
-      playQuarterClink();
-      setStatusMsg(
-        freeStarterNow
-          ? `Free Welcome Quarter dropped! Dialing mystery coil ${slotCode}...`
-          : `CLINK! Quarter accepted — turning coil ${slotCode}...`
-      );
-    } else if (style === 'vacuum') {
-      playNfcChime();
-      setStatusMsg(`BEEP! Vibe Card tapped — robotic arm heading to pod ${slotCode}...`);
-    } else {
-      playNfcChime();
-      setStatusMsg(`Holographic tap accepted — rolling digital mystery display...`);
-    }
+    playNfcChime();
+    setStatusMsg(
+      freeStarterNow
+        ? `Free Welcome Tap accepted! Scanning Holo-Glass mystery slot ${slotCode}...`
+        : `Holographic Vibe Card tapped! Rolling digital mystery showcase...`
+    );
 
     const t1 = window.setTimeout(() => {
       anim.phase = 'dispense';
       anim.phaseTime = 0;
       setPhase('dispense');
-      if (style === 'spiral') {
-        playCoilMotor();
-        setStatusMsg(`Spiral coil ${slotCode} turning — pushing your mystery capsule forward...`);
-      } else if (style === 'vacuum') {
-        playVacuumSuction();
-        setStatusMsg(`Robotic vacuum cup locking onto mystery pod ${slotCode}...`);
-      } else {
-        playDigitalRoulette();
-        setStatusMsg(`Touchscreen locking onto a surprise mystery cube...`);
-      }
-    }, 820);
+      playDigitalRoulette();
+      setStatusMsg(`Holo-Glass scanning & locking onto mystery cube ${slotCode}...`);
+    }, 800);
 
-    const dispenseDuration = style === 'vacuum' ? 1550 : style === 'digital' ? 1350 : 1250;
     const t2 = window.setTimeout(() => {
       anim.phase = 'fall';
       anim.phaseTime = 0;
       anim.emptySlot = chosenIdx;
       setPhase('fall');
-      if (style === 'spiral') {
-        setStatusMsg(`Mystery capsule tumbling down to the pickup tray...`);
-      } else if (style === 'vacuum') {
-        setStatusMsg(`Elevator carrying your mystery pod down to the delivery port...`);
-      } else {
-        setStatusMsg(`Tractor beam dropping your mystery cube into the delivery bay...`);
-      }
-    }, 820 + dispenseDuration);
+      setStatusMsg(`Plasma tractor beam beaming your mystery cube into the delivery bay...`);
+    }, 2180);
 
-    const fallDuration = style === 'vacuum' ? 1120 : 980;
     const t3 = window.setTimeout(() => {
       anim.phase = 'ready';
       anim.phaseTime = 0;
-      anim.flapAngle = 0.25;
       playChuteThud();
       setPhase('ready');
-      setStatusMsg(
-        style === 'spiral'
-          ? 'THUD! Mystery capsule landed in the bin — PUSH the glowing pickup flap to crack it open!'
-          : 'DELIVERED! Click the glowing pickup bay to pull out your mystery capsule!'
-      );
-    }, 820 + dispenseDuration + fallDuration);
+      setStatusMsg('MYSTERY CUBE DELIVERED! Tap the glowing pickup bay to crack it open!');
+    }, 3180);
 
     timersRef.current = [t1, t2, t3];
   }
 
-  function handleOpenPickupFlap() {
+  function handleOpenHoloPickup() {
     if (phase !== 'ready' || !pendingReveal) return;
     clearTimers();
     const anim = animRef.current;
     anim.phase = 'crack';
     anim.phaseTime = 0;
-    anim.flapAngle = 1.0;
     setPhase('crack');
     playCrackAndFanfare(pendingReveal.sprite.rarity);
-    setStatusMsg('Mystery capsule shaking... what living sprite is inside?!');
+    setStatusMsg('Mystery cube charging with light rays... who is inside?!');
 
     const t = window.setTimeout(() => {
       anim.phase = 'reveal';
@@ -516,26 +482,148 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       const canvas = canvasRef.current;
       const cw = canvas ? canvas.clientWidth || 920 : 920;
       const ch = canvas ? canvas.clientHeight || 560 : 560;
-      spawnCanvasBurst(cw * 0.5, ch * 0.48, RARITY_BEAM[pendingReveal.sprite.rarity].main, 85);
+      spawnCanvasBurst(cw * 0.5, ch * 0.48, RARITY_BEAM[pendingReveal.sprite.rarity].main, 90);
       setPhase('reveal');
       setStatusMsg(
         pendingReveal.isNew
-          ? `NEW DISCOVERY! ${pendingReveal.sprite.name} (${formatNum(pendingReveal.sprite.number)}) popped out and is ready for Sprite World!`
+          ? `NEW DISCOVERY! Meet ${pendingReveal.sprite.name} (${PERSONALITY_META[pendingReveal.sprite.personality].label})!`
           : `Duplicate ${pendingReveal.sprite.name} — +${pendingReveal.refund} Vibe Tokens refunded!`
       );
     }, 1000);
     timersRef.current = [t];
   }
 
+  // =========================================================================
+  // ATTRACTION 2: LOTTO BALL TUMBLER & PRIZE WHEEL (25 Tokens!)
+  // =========================================================================
+  function startLottoSpin() {
+    if (phase !== 'idle' && phase !== 'reveal' && phase !== 'token-reveal') return;
+    if (!canAffordLotto) {
+      setStatusMsg('Need 25 Vibe Tokens to spin the Lotto Tumbler & Prize Wheel — play free Arcade Originals to reload!');
+      return;
+    }
+
+    const spent = spendVibeTokens(LOTTO_COST);
+    if (!spent.ok) return;
+
+    clearTimers();
+    setWallet(spent.wallet);
+    setPendingReveal(null);
+    setTokenWinReveal(null);
+
+    // Pick a winning wedge cleanly
+    const wedgeIdx = Math.floor(Math.random() * WHEEL_WEDGES.length);
+    const wedge = WHEEL_WEDGES[wedgeIdx];
+    const wedgeArc = (Math.PI * 2) / WHEEL_WEDGES.length;
+
+    // Top pointer sits at -Math.PI/2. Solve wheelAngle so wedgeIdx center lands right under top pointer!
+    const currentNorm = ((animRef.current.wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const desiredNorm =
+      (((-Math.PI / 2 - (wedgeIdx + 0.5) * wedgeArc) % (Math.PI * 2)) + Math.PI * 2) %
+      (Math.PI * 2);
+    const delta = ((desiredNorm - currentNorm) + Math.PI * 2) % (Math.PI * 2);
+    const extraSpins = (5 + Math.floor(Math.random() * 2)) * Math.PI * 2;
+    const jitter = (Math.random() - 0.5) * wedgeArc * 0.52;
+
+    const anim = animRef.current;
+    anim.phase = 'wheel-spin';
+    anim.phaseTime = 0;
+    anim.wheelStartAngle = anim.wheelAngle;
+    anim.wheelTargetAngle = anim.wheelAngle + extraSpins + delta + jitter;
+    anim.wheelDuration = 4.15;
+    anim.winningWedgeIdx = wedgeIdx;
+    anim.winningBallLift = 0;
+    anim.podColorIdx = wedgeIdx % MYSTERY_COLORS.length;
+
+    // Kick all 22 Lotto Balls into joyful turbo air-jet chaos!
+    for (const ball of anim.balls) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 220 + Math.random() * 240;
+      ball.vx = Math.cos(a) * spd;
+      ball.vy = Math.sin(a) * spd - 140;
+    }
+
+    setPhase('wheel-spin');
+    playNfcChime();
+    setStatusMsg('TURBO AIR JETS ENGAGED! Lotto balls tumbling & Prize Wheel spinning...');
+
+    const tFinish = window.setTimeout(() => {
+      if (wedge.kind === 'tokens' && wedge.tokens) {
+        const nextWallet = awardVibeTokens(wedge.tokens);
+        setWallet(nextWallet);
+        setTokenWinReveal({ amount: wedge.tokens, label: wedge.label });
+        anim.phase = 'token-reveal';
+        anim.phaseTime = 0;
+        const canvas = canvasRef.current;
+        spawnCanvasBurst(
+          (canvas?.clientWidth || 920) * 0.5,
+          (canvas?.clientHeight || 560) * 0.48,
+          wedge.color,
+          85
+        );
+        playTokenJackpot();
+        setPhase('token-reveal');
+        setStatusMsg(`${wedge.label} Added straight to your Vibe Wallet!`);
+      } else {
+        // Won a Surprise Sprite Ball or Gold Rare+ Sprite Ball!
+        const granted = grantSurpriseSprite(mysteryPool, {
+          minRarity: wedge.kind === 'gold-sprite' ? 'rare' : undefined,
+        });
+        setWallet(granted.wallet);
+        setPendingReveal({
+          sprite: granted.sprite,
+          isNew: granted.isNew,
+          refund: granted.refund,
+          fromLotto: true,
+        });
+        anim.rarity = granted.sprite.rarity;
+        anim.phase = 'crack';
+        anim.phaseTime = 0;
+        setPhase('crack');
+        playCrackAndFanfare(granted.sprite.rarity);
+        setStatusMsg(
+          wedge.kind === 'gold-sprite'
+            ? 'GOLD RARE+ LOTTO BALL DRAWN!! Cracking open your surprise sprite...'
+            : 'MYSTERY SPRITE BALL DRAWN!! Cracking open your surprise sprite...'
+        );
+
+        const tReveal = window.setTimeout(() => {
+          anim.phase = 'reveal';
+          anim.phaseTime = 0;
+          const canvas = canvasRef.current;
+          spawnCanvasBurst(
+            (canvas?.clientWidth || 920) * 0.5,
+            (canvas?.clientHeight || 560) * 0.48,
+            RARITY_BEAM[granted.sprite.rarity].main,
+            95
+          );
+          setPhase('reveal');
+          setStatusMsg(
+            granted.isNew
+              ? `LOTTO DISCOVERY! ${granted.sprite.name} (${PERSONALITY_META[granted.sprite.personality].label}) joined your Sprite World!`
+              : `Lotto Sprite: ${granted.sprite.name} (+${granted.refund} dupe refund)!`
+          );
+        }, 1000);
+        timersRef.current.push(tReveal);
+      }
+    }, 4250);
+
+    timersRef.current = [tFinish];
+  }
+
   function handleResetForAnother() {
     clearTimers();
     animRef.current.phase = 'idle';
     animRef.current.emptySlot = -1;
-    animRef.current.flapAngle = 0;
     setPendingReveal(null);
+    setTokenWinReveal(null);
     setPhase('idle');
     setSelectedSlotIdx(null);
-    setStatusMsg('Ready for another mystery vend! Click any capsule on the glass or press Vend.');
+    setStatusMsg(
+      modeRef.current === 'holo'
+        ? 'Holo-Glass ready! Click any floating mystery cube or tap your Vibe Card.'
+        : 'Lotto Tumbler & Prize Wheel ready! Spin for 25 Tokens to win Mystery Sprites or +100 Jackpots!'
+    );
   }
 
   function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -546,34 +634,37 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     const y = e.clientY - rect.top;
     const hb = hitboxesRef.current;
 
-    if (phase === 'ready') {
-      handleOpenPickupFlap();
+    if (modeRef.current === 'lotto') {
+      if (phase === 'idle') {
+        const d = Math.hypot(x - hb.centerArea.cx, y - hb.centerArea.cy);
+        if (d <= hb.centerArea.r) startLottoSpin();
+      }
       return;
     }
 
+    if (phase === 'ready') {
+      handleOpenHoloPickup();
+      return;
+    }
     if (phase !== 'idle') return;
 
-    // Clicked directly on the Coin Slot / NFC Card Pad -> immediately vend!
     if (
       x >= hb.payArea.x &&
       x <= hb.payArea.x + hb.payArea.w &&
       y >= hb.payArea.y &&
       y <= hb.payArea.y + hb.payArea.h
     ) {
-      startVend();
+      startHoloVend();
       return;
     }
 
-    // Clicked directly on any mystery capsule slot on the glass!
     for (const s of hb.slots) {
       if (x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) {
         setSelectedSlotIdx(s.idx);
         tone(760 + (s.idx % 4) * 90, 0.06, 'sine', 0.05);
         const r = Math.floor(s.idx / COLS);
         const c = s.idx % COLS;
-        setStatusMsg(
-          `Selected Mystery Slot ${ROW_LABELS[r]}${c + 1}! Click the coin/card slot or hit Vend to dispense!`
-        );
+        setStatusMsg(`Selected Holo-Glass Slot ${ROW_LABELS[r]}${c + 1}! Tap your Vibe Card to vend!`);
         return;
       }
     }
@@ -597,8 +688,8 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     try {
       localStorage.setItem(BONUS_SPIN_KEY, '1');
     } catch {}
-    playQuarterClink();
-    setStatusMsg('+25 bonus Vibe Tokens dropped into your coin cup!');
+    playTokenJackpot();
+    setStatusMsg('+25 bonus Vibe Tokens dropped into your wallet!');
   }
 
   function handleEquip(spriteId: string) {
@@ -611,7 +702,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
   async function handleShareCollection() {
     if (!wallet) return;
     const unlockedCount = Object.keys(wallet.unlocked).length;
-    const text = `I've discovered ${unlockedCount.toLocaleString()} / ${ARCADE_SPRITES.length.toLocaleString()} living sprites from the Vibe Vending Machine on VibeArcade.gg!`;
+    const text = `I've discovered ${unlockedCount.toLocaleString()} / ${ARCADE_SPRITES.length.toLocaleString()} living sprites on VibeArcade.gg!`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedShare(true);
@@ -620,7 +711,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
   }
 
   // =========================================================================
-  // 60FPS HD CANVAS PHYSICAL VENDING MACHINE RENDERER (3 ICONIC MACHINES!)
+  // 60FPS HD CANVAS: HOLO-GLASS VENDING 3600 + LOTTO TUMBLER & PRIZE WHEEL!
   // =========================================================================
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -632,7 +723,6 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     let last = performance.now();
     let t = 0;
 
-    // Warm arcade wall bokeh orbs
     const bokeh = Array.from({ length: 18 }, (_, i) => ({
       x: (i * 0.137 + 0.05) % 1,
       y: (i * 0.213 + 0.08) % 0.72,
@@ -657,23 +747,17 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       ctx!.rotate(rot);
 
       if (glowing || crackFrac > 0) {
-        const g = ctx!.createRadialGradient(0, 0, size * 0.15, 0, 0, size * (1.2 + crackFrac * 0.9));
-        g.addColorStop(0, crackFrac > 0 ? rarityColor : 'rgba(253, 224, 71, 0.7)');
+        const g = ctx!.createRadialGradient(0, 0, size * 0.15, 0, 0, size * (1.25 + crackFrac * 0.9));
+        g.addColorStop(0, crackFrac > 0 ? rarityColor : 'rgba(103, 232, 249, 0.75)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx!.fillStyle = g;
         ctx!.beginPath();
-        ctx!.arc(0, 0, size * (1.2 + crackFrac * 0.9), 0, Math.PI * 2);
+        ctx!.arc(0, 0, size * (1.25 + crackFrac * 0.9), 0, Math.PI * 2);
         ctx!.fill();
       }
 
       if (pal.shape === 'capsule') {
         const r = size * 0.5;
-        // Soft shadow
-        ctx!.fillStyle = 'rgba(0,0,0,0.34)';
-        ctx!.beginPath();
-        ctx!.ellipse(0, r * 0.95, r * 0.75, r * 0.22, 0, 0, Math.PI * 2);
-        ctx!.fill();
-        // Bottom frosted half
         const botG = ctx!.createLinearGradient(-r, 0, r, r);
         botG.addColorStop(0, '#ffffff');
         botG.addColorStop(1, '#cbd5e1');
@@ -682,7 +766,6 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.arc(0, 0, r, 0, Math.PI);
         ctx!.closePath();
         ctx!.fill();
-        // Top vibrant candy dome
         const topG = ctx!.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
         topG.addColorStop(0, '#ffffff');
         topG.addColorStop(0.28, pal.top);
@@ -692,13 +775,11 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.arc(0, 0, r, Math.PI, 0);
         ctx!.closePath();
         ctx!.fill();
-        // Center seam ring
         ctx!.fillStyle = pal.stripe;
         ctx!.fillRect(-r, -2.5, r * 2, 5);
-        // Gloss highlight dot
-        ctx!.fillStyle = 'rgba(255,255,255,0.68)';
+        ctx!.fillStyle = 'rgba(255,255,255,0.7)';
         ctx!.beginPath();
-        ctx!.ellipse(-r * 0.36, -r * 0.42, r * 0.22, r * 0.11, -0.5, 0, Math.PI * 2);
+        ctx!.ellipse(-r * 0.35, -r * 0.42, r * 0.22, r * 0.11, -0.5, 0, Math.PI * 2);
         ctx!.fill();
       } else if (pal.shape === 'box') {
         const s = size * 0.88;
@@ -709,20 +790,13 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.beginPath();
         ctx!.roundRect(-s / 2, -s / 2, s, s, 8);
         ctx!.fill();
-        ctx!.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx!.strokeStyle = 'rgba(255,255,255,0.55)';
         ctx!.lineWidth = 1.6;
         ctx!.stroke();
-        // Ribbon cross
         ctx!.fillStyle = pal.stripe;
         ctx!.fillRect(-4, -s / 2, 8, s);
         ctx!.fillRect(-s / 2, -4, s, 8);
-        // Gloss top strip
-        ctx!.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx!.beginPath();
-        ctx!.roundRect(-s / 2 + 2, -s / 2 + 2, s - 4, s * 0.34, 6);
-        ctx!.fill();
       } else {
-        // Cylindrical glowing gacha pod
         const rw = size * 0.42;
         const rh = size * 0.5;
         const grad = ctx!.createLinearGradient(-rw, 0, rw, 0);
@@ -735,17 +809,11 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.beginPath();
         ctx!.roundRect(-rw, -rh, rw * 2, rh * 2, rw * 0.8);
         ctx!.fill();
-        ctx!.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx!.strokeStyle = 'rgba(255,255,255,0.6)';
         ctx!.lineWidth = 1.5;
         ctx!.stroke();
-        // Top & bottom metallic caps
-        ctx!.fillStyle = pal.stripe;
-        ctx!.beginPath();
-        ctx!.roundRect(-rw, -rh, rw * 2, rh * 0.42, [rw * 0.8, rw * 0.8, 3, 3]);
-        ctx!.fill();
       }
 
-      // Bold "?" Mystery Mark on every unopened capsule
       ctx!.fillStyle = '#0f172a';
       ctx!.beginPath();
       ctx!.arc(0, 1, size * 0.21, 0, Math.PI * 2);
@@ -759,38 +827,19 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       ctx!.textBaseline = 'middle';
       ctx!.fillText('?', 0, 2);
 
-      // Glowing crack lines during crack-open climax!
       if (crackFrac > 0.05) {
         ctx!.strokeStyle = '#ffffff';
         ctx!.shadowColor = rarityColor;
-        ctx!.shadowBlur = 14;
-        ctx!.lineWidth = 2.5 + crackFrac * 2.5;
-        const rays = 6;
-        for (let i = 0; i < rays; i++) {
-          const a = (Math.PI * 2 * i) / rays + 0.3;
+        ctx!.shadowBlur = 16;
+        ctx!.lineWidth = 2.6 + crackFrac * 2.5;
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * 2 * i) / 6 + 0.3;
           ctx!.beginPath();
           ctx!.moveTo(0, 0);
-          ctx!.lineTo(Math.cos(a) * size * 0.58 * crackFrac, Math.sin(a) * size * 0.58 * crackFrac);
+          ctx!.lineTo(Math.cos(a) * size * 0.62 * crackFrac, Math.sin(a) * size * 0.62 * crackFrac);
           ctx!.stroke();
         }
         ctx!.shadowBlur = 0;
-      }
-
-      ctx!.restore();
-    }
-
-    function drawHelicalSpiral(x: number, y: number, w: number, spinPhase: number, active: boolean) {
-      ctx!.save();
-      ctx!.strokeStyle = active ? '#fde047' : '#cbd5e1';
-      ctx!.lineWidth = active ? 3.2 : 2.3;
-      ctx!.lineCap = 'round';
-      const loops = 4;
-      for (let i = 0; i < loops; i++) {
-        const lx = x - w * 0.36 + (i / (loops - 1)) * w * 0.72;
-        const shift = Math.sin(spinPhase + i * 1.1) * 3.5;
-        ctx!.beginPath();
-        ctx!.ellipse(lx, y + shift * 0.35, 5.5, 9.5, 0.22, 0, Math.PI * 2);
-        ctx!.stroke();
       }
       ctx!.restore();
     }
@@ -809,25 +858,24 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       }
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const style = styleRef.current;
+      const activeMode = modeRef.current;
       const anim = animRef.current;
       anim.phaseTime += dt;
 
-      // 1. RICH VIBRANT ARCADE HALL BACKDROP
+      // 1. VIBRANT NEON ARCADE HALL BACKDROP
       const bg = ctx!.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#17113b');
-      bg.addColorStop(0.58, '#1e164c');
-      bg.addColorStop(0.76, '#121032');
-      bg.addColorStop(1, '#0c0c24');
+      bg.addColorStop(0, '#18113f');
+      bg.addColorStop(0.58, '#211857');
+      bg.addColorStop(0.78, '#131034');
+      bg.addColorStop(1, '#0c0b24');
       ctx!.fillStyle = bg;
       ctx!.fillRect(0, 0, w, h);
 
-      // Ambient colorful arcade wall bokeh
       for (const b of bokeh) {
         const bx = b.x * w + Math.sin(t * 0.4 + b.phase) * 14;
         const by = b.y * h + Math.cos(t * 0.35 + b.phase) * 8;
         const rad = ctx!.createRadialGradient(bx, by, 2, bx, by, b.r * 1.6);
-        rad.addColorStop(0, b.color + '33');
+        rad.addColorStop(0, b.color + '38');
         rad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx!.fillStyle = rad;
         ctx!.beginPath();
@@ -835,14 +883,12 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.fill();
       }
 
-      // Glowing neon wall accent tubes flanking the machine
-      const tubeColorL = style === 'spiral' ? '#f43f5e' : style === 'vacuum' ? '#22d3ee' : '#c084fc';
-      const tubeColorR = style === 'spiral' ? '#fbbf24' : style === 'vacuum' ? '#f472b6' : '#34d399';
+      // Flanking glowing neon pillars
       [
-        { x: w * 0.08, c: tubeColorL },
-        { x: w * 0.92, c: tubeColorR },
+        { x: w * 0.07, c: activeMode === 'holo' ? '#c084fc' : '#f43f97' },
+        { x: w * 0.93, c: activeMode === 'holo' ? '#22d3ee' : '#fbbf24' },
       ].forEach((tube) => {
-        const tg = ctx!.createRadialGradient(tube.x, h * 0.42, 4, tube.x, h * 0.42, 130);
+        const tg = ctx!.createRadialGradient(tube.x, h * 0.44, 4, tube.x, h * 0.44, 130);
         tg.addColorStop(0, tube.c + '36');
         tg.addColorStop(1, 'rgba(0,0,0,0)');
         ctx!.fillStyle = tg;
@@ -850,19 +896,19 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.strokeStyle = tube.c;
         ctx!.lineWidth = 4;
         ctx!.beginPath();
-        ctx!.moveTo(tube.x, 42);
+        ctx!.moveTo(tube.x, 38);
         ctx!.lineTo(tube.x, h * 0.68);
         ctx!.stroke();
       });
 
-      // Perspective glossy arcade floor + neon underglow
+      // Reflective perspective arcade floor
       const floorY = h * 0.84;
       const floorGrad = ctx!.createLinearGradient(0, floorY, 0, h);
-      floorGrad.addColorStop(0, '#1f1850');
+      floorGrad.addColorStop(0, '#231b5b');
       floorGrad.addColorStop(1, '#0b0a20');
       ctx!.fillStyle = floorGrad;
       ctx!.fillRect(0, floorY, w, h - floorY);
-      ctx!.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx!.strokeStyle = 'rgba(56, 189, 248, 0.28)';
       ctx!.lineWidth = 1;
       for (let i = -8; i <= 8; i++) {
         ctx!.beginPath();
@@ -870,537 +916,265 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         ctx!.lineTo(w / 2 + i * 165, h);
         ctx!.stroke();
       }
-      ctx!.beginPath();
-      ctx!.moveTo(0, floorY);
-      ctx!.lineTo(w, floorY);
-      ctx!.stroke();
 
-      // Overhead arcade spotlight cone shining down on the machine
-      const spot = ctx!.createLinearGradient(w * 0.5, 0, w * 0.5, h * 0.85);
-      spot.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-      spot.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx!.fillStyle = spot;
-      ctx!.beginPath();
-      ctx!.moveTo(w * 0.36, 0);
-      ctx!.lineTo(w * 0.64, 0);
-      ctx!.lineTo(w * 0.82, h * 0.9);
-      ctx!.lineTo(w * 0.18, h * 0.9);
-      ctx!.closePath();
-      ctx!.fill();
+      if (activeMode === 'holo') {
+        // ===================================================================
+        // FLAGSHIP SINGLE MACHINE: HOLO-GLASS VENDING 3600!
+        // ===================================================================
+        const cabW = Math.min(560, w - 36);
+        const cabH = Math.min(515, h - 26);
+        const cabX = (w - cabW) / 2;
+        const cabY = (h - cabH) / 2 - 2;
 
-      // 2. COMPUTE CENTERPIECE VENDING MACHINE DIMENSIONS
-      const cabW = Math.min(540, w - 36);
-      const cabH = Math.min(510, h - 30);
-      const cabX = (w - cabW) / 2;
-      const cabY = (h - cabH) / 2 - 4;
-
-      // Ground shadow & colorful cabinet underglow
-      const under = ctx!.createRadialGradient(w / 2, cabY + cabH + 2, 18, w / 2, cabY + cabH + 2, cabW * 0.6);
-      under.addColorStop(0, tubeColorL + '66');
-      under.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx!.fillStyle = under;
-      ctx!.beginPath();
-      ctx!.ellipse(w / 2, cabY + cabH + 4, cabW * 0.58, 22, 0, 0, Math.PI * 2);
-      ctx!.fill();
-
-      // Cabinet Outer 3D Body (themed per Machine Style!)
-      const bodyGrad = ctx!.createLinearGradient(cabX, cabY, cabX + cabW, cabY + cabH);
-      if (style === 'spiral') {
-        bodyGrad.addColorStop(0, '#f43f5e');
-        bodyGrad.addColorStop(0.5, '#be123c');
-        bodyGrad.addColorStop(1, '#881337');
-      } else if (style === 'vacuum') {
-        bodyGrad.addColorStop(0, '#f8fafc');
-        bodyGrad.addColorStop(0.45, '#cbd5e1');
-        bodyGrad.addColorStop(1, '#64748b');
-      } else {
-        bodyGrad.addColorStop(0, '#312e81');
-        bodyGrad.addColorStop(0.5, '#1e1b4b');
-        bodyGrad.addColorStop(1, '#0f0c29');
-      }
-
-      // 3D depth side rim
-      ctx!.fillStyle = '#09071a';
-      ctx!.beginPath();
-      ctx!.roundRect(cabX + 8, cabY + 10, cabW, cabH, 22);
-      ctx!.fill();
-
-      ctx!.fillStyle = bodyGrad;
-      ctx!.beginPath();
-      ctx!.roundRect(cabX, cabY, cabW, cabH, 20);
-      ctx!.fill();
-      ctx!.strokeStyle =
-        style === 'spiral'
-          ? 'rgba(255, 228, 230, 0.5)'
-          : style === 'vacuum'
-            ? 'rgba(34, 211, 238, 0.75)'
-            : 'rgba(192, 132, 252, 0.75)';
-      ctx!.lineWidth = 3;
-      ctx!.stroke();
-
-      // Chrome top bevel highlight
-      ctx!.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx!.beginPath();
-      ctx!.roundRect(cabX + 8, cabY + 5, cabW - 16, 12, 8);
-      ctx!.fill();
-
-      // TOP ILLUMINATED ARCADE MARQUEE SIGN
-      const mqX = cabX + 18;
-      const mqY = cabY + 14;
-      const mqW = cabW - 36;
-      const mqH = 44;
-      const mqGrad = ctx!.createLinearGradient(mqX, mqY, mqX + mqW, mqY);
-      if (style === 'spiral') {
-        mqGrad.addColorStop(0, '#fde047');
-        mqGrad.addColorStop(0.5, '#fb923c');
-        mqGrad.addColorStop(1, '#f43f5e');
-      } else if (style === 'vacuum') {
-        mqGrad.addColorStop(0, '#06b6d4');
-        mqGrad.addColorStop(0.5, '#3b82f6');
-        mqGrad.addColorStop(1, '#ec4899');
-      } else {
-        mqGrad.addColorStop(0, '#ec4899');
-        mqGrad.addColorStop(0.35, '#a855f7');
-        mqGrad.addColorStop(0.7, '#22d3ee');
-        mqGrad.addColorStop(1, '#34d399');
-      }
-      ctx!.fillStyle = mqGrad;
-      ctx!.beginPath();
-      ctx!.roundRect(mqX, mqY, mqW, mqH, 11);
-      ctx!.fill();
-      ctx!.strokeStyle = 'rgba(255,255,255,0.65)';
-      ctx!.lineWidth = 2;
-      ctx!.stroke();
-
-      // Chasing marquee bulbs along top border
-      const bulbCount = 14;
-      for (let b = 0; b < bulbCount; b++) {
-        const bx = mqX + 14 + (b / (bulbCount - 1)) * (mqW - 28);
-        const lit = (Math.floor(t * 7) + b) % 2 === 0;
-        ctx!.fillStyle = lit ? '#ffffff' : 'rgba(255,255,255,0.35)';
+        // Neon magenta-cyan underglow
+        const under = ctx!.createRadialGradient(w / 2, cabY + cabH + 4, 20, w / 2, cabY + cabH + 4, cabW * 0.62);
+        under.addColorStop(0, 'rgba(34, 211, 238, 0.48)');
+        under.addColorStop(0.5, 'rgba(192, 132, 252, 0.25)');
+        under.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = under;
         ctx!.beginPath();
-        ctx!.arc(bx, mqY + 5.5, 2.5, 0, Math.PI * 2);
+        ctx!.ellipse(w / 2, cabY + cabH + 4, cabW * 0.6, 22, 0, 0, Math.PI * 2);
         ctx!.fill();
-      }
 
-      ctx!.fillStyle = style === 'spiral' ? '#1e0a12' : '#ffffff';
-      ctx!.font = '900 18px "Plus Jakarta Sans", sans-serif';
-      ctx!.textAlign = 'center';
-      ctx!.textBaseline = 'middle';
-      const marqueeTitle =
-        style === 'spiral'
-          ? 'VIBE MYSTERY COILS'
-          : style === 'vacuum'
-            ? 'ROBO-VACUUM 3600'
-            : 'HOLO-GLASS VENDING';
-      ctx!.fillText(marqueeTitle, mqX + mqW / 2, mqY + mqH / 2 + 2);
+        // Sleek 3D obsidian-indigo holographic glass body
+        ctx!.fillStyle = '#08061a';
+        ctx!.beginPath();
+        ctx!.roundRect(cabX + 8, cabY + 10, cabW, cabH, 22);
+        ctx!.fill();
 
-      // INTERIOR GLASS DISPLAY CHAMBER (LEFT 70%) + PAYMENT CONSOLE (RIGHT 30%)
-      const glassX = cabX + 18;
-      const glassY = mqY + mqH + 12;
-      const glassW = Math.round((cabW - 46) * 0.71);
-      const glassH = cabH - 178;
-      const panelX = glassX + glassW + 12;
-      const panelW = cabX + cabW - 18 - panelX;
+        const bodyG = ctx!.createLinearGradient(cabX, cabY, cabX + cabW, cabY + cabH);
+        bodyG.addColorStop(0, '#3730a3');
+        bodyG.addColorStop(0.45, '#1e1b4b');
+        bodyG.addColorStop(1, '#0f0c2e');
+        ctx!.fillStyle = bodyG;
+        ctx!.beginPath();
+        ctx!.roundRect(cabX, cabY, cabW, cabH, 20);
+        ctx!.fill();
 
-      // Dark illuminated showcase interior
-      const intGrad = ctx!.createLinearGradient(glassX, glassY, glassX, glassY + glassH);
-      intGrad.addColorStop(0, style === 'vacuum' ? '#0c2340' : '#120e30');
-      intGrad.addColorStop(1, '#09071d');
-      ctx!.fillStyle = intGrad;
-      ctx!.beginPath();
-      ctx!.roundRect(glassX, glassY, glassW, glassH, 12);
-      ctx!.fill();
+        const rimG = ctx!.createLinearGradient(cabX, cabY, cabX + cabW, cabY + cabH);
+        rimG.addColorStop(0, '#f472b6');
+        rimG.addColorStop(0.5, '#22d3ee');
+        rimG.addColorStop(1, '#34d399');
+        ctx!.strokeStyle = rimG;
+        ctx!.lineWidth = 3;
+        ctx!.stroke();
 
-      // Glowing white/cyan interior side LED tubes
-      ctx!.fillStyle = style === 'vacuum' ? 'rgba(103, 232, 249, 0.7)' : 'rgba(254, 249, 195, 0.65)';
-      ctx!.fillRect(glassX + 3, glassY + 8, 3.5, glassH - 16);
-      ctx!.fillRect(glassX + glassW - 6.5, glassY + 8, 3.5, glassH - 16);
+        // Rainbow Illuminated Marquee Header
+        const mqX = cabX + 18;
+        const mqY = cabY + 14;
+        const mqW = cabW - 36;
+        const mqH = 44;
+        const mqG = ctx!.createLinearGradient(mqX, mqY, mqX + mqW, mqY);
+        mqG.addColorStop(0, '#ec4899');
+        mqG.addColorStop(0.35, '#a855f7');
+        mqG.addColorStop(0.7, '#22d3ee');
+        mqG.addColorStop(1, '#34d399');
+        ctx!.fillStyle = mqG;
+        ctx!.beginPath();
+        ctx!.roundRect(mqX, mqY, mqW, mqH, 11);
+        ctx!.fill();
+        ctx!.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx!.lineWidth = 2;
+        ctx!.stroke();
 
-      // Compute 4x4 Mystery Shelf Grid
-      const cellW = (glassW - 22) / COLS;
-      const cellH = (glassH - 18) / ROWS;
-      const slots: Array<{ idx: number; x: number; y: number; w: number; h: number }> = [];
-
-      // Digital Touchscreen Roulette stepping
-      if (style === 'digital' && anim.phase === 'dispense') {
-        anim.rouletteTick += dt * (18 - Math.min(11, anim.phaseTime * 7));
-        if (anim.phaseTime < 1.05) {
-          anim.rouletteIdx = Math.floor(anim.rouletteTick) % (ROWS * COLS);
-        } else {
-          anim.rouletteIdx = anim.targetRow * COLS + anim.targetCol;
+        for (let b = 0; b < 14; b++) {
+          const bx = mqX + 14 + (b / 13) * (mqW - 28);
+          const lit = (Math.floor(t * 7) + b) % 2 === 0;
+          ctx!.fillStyle = lit ? '#ffffff' : 'rgba(255,255,255,0.35)';
+          ctx!.beginPath();
+          ctx!.arc(bx, mqY + 5.5, 2.5, 0, Math.PI * 2);
+          ctx!.fill();
         }
-      }
+        ctx!.fillStyle = '#ffffff';
+        ctx!.font = '900 18px "Plus Jakarta Sans", sans-serif';
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'middle';
+        ctx!.fillText('HOLO-GLASS VENDING 3600', mqX + mqW / 2, mqY + mqH / 2 + 2);
 
-      // Draw each of the 4 shelves + 16 colorful MYSTERY capsules/boxes
-      for (let r = 0; r < ROWS; r++) {
-        const shelfTop = glassY + 10 + r * cellH;
-        const shelfBottom = shelfTop + cellH - 8;
+        // Full-Glass Animated Touchscreen Display (Left 71%) + NFC Tap Console (Right 29%)
+        const glassX = cabX + 18;
+        const glassY = mqY + mqH + 12;
+        const glassW = Math.round((cabW - 46) * 0.71);
+        const glassH = cabH - 178;
+        const panelX = glassX + glassW + 12;
+        const panelW = cabX + cabW - 18 - panelX;
 
-        // Shelf metal ledge (for Spiral & Vacuum machines)
-        if (style !== 'digital') {
-          const ledgeG = ctx!.createLinearGradient(glassX + 10, shelfBottom, glassX + 10, shelfBottom + 7);
-          ledgeG.addColorStop(0, style === 'vacuum' ? '#94a3b8' : '#e2e8f0');
-          ledgeG.addColorStop(1, '#334155');
-          ctx!.fillStyle = ledgeG;
-          ctx!.fillRect(glassX + 10, shelfBottom, glassW - 20, 6);
+        const intG = ctx!.createLinearGradient(glassX, glassY, glassX, glassY + glassH);
+        intG.addColorStop(0, '#171147');
+        intG.addColorStop(1, '#09071e');
+        ctx!.fillStyle = intG;
+        ctx!.beginPath();
+        ctx!.roundRect(glassX, glassY, glassW, glassH, 12);
+        ctx!.fill();
+
+        // Ambient holographic scanline wave across the touchscreen
+        const scanY = glassY + ((t * 55) % glassH);
+        const scanG = ctx!.createLinearGradient(0, scanY - 20, 0, scanY + 20);
+        scanG.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        scanG.addColorStop(0.5, 'rgba(34, 211, 238, 0.14)');
+        scanG.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx!.fillStyle = scanG;
+        ctx!.fillRect(glassX + 2, scanY - 20, glassW - 4, 40);
+
+        const cellW = (glassW - 22) / COLS;
+        const cellH = (glassH - 18) / ROWS;
+        const slots: Array<{ idx: number; x: number; y: number; w: number; h: number }> = [];
+
+        if (anim.phase === 'dispense') {
+          anim.rouletteTick += dt * (19 - Math.min(12, anim.phaseTime * 7.5));
+          if (anim.phaseTime < 1.08) {
+            anim.rouletteIdx = Math.floor(anim.rouletteTick) % (ROWS * COLS);
+          } else {
+            anim.rouletteIdx = anim.targetRow * COLS + anim.targetCol;
+          }
         }
 
-        for (let c = 0; c < COLS; c++) {
-          const idx = r * COLS + c;
-          const cx = glassX + 11 + c * cellW + cellW / 2;
-          const cy = shelfTop + cellH * 0.44;
-          slots.push({
-            idx,
-            x: glassX + 11 + c * cellW,
-            y: shelfTop,
-            w: cellW,
-            h: cellH,
-          });
+        for (let r = 0; r < ROWS; r++) {
+          const shelfTop = glassY + 10 + r * cellH;
+          const shelfBottom = shelfTop + cellH - 8;
+          for (let c = 0; c < COLS; c++) {
+            const idx = r * COLS + c;
+            const cx = glassX + 11 + c * cellW + cellW / 2;
+            const cy = shelfTop + cellH * 0.44;
+            slots.push({ idx, x: glassX + 11 + c * cellW, y: shelfTop, w: cellW, h: cellH });
 
-          const isSelected = selectedSlotRef.current === idx;
-          const isTarget = anim.targetRow === r && anim.targetCol === c && anim.phase !== 'idle';
-          const isRouletteLit = style === 'digital' && anim.phase === 'dispense' && anim.rouletteIdx === idx;
+            const isSelected = selectedSlotRef.current === idx;
+            const isRouletteLit = anim.phase === 'dispense' && anim.rouletteIdx === idx;
 
-          // Digital touchscreen glowing tiles
-          if (style === 'digital') {
             ctx!.fillStyle = isRouletteLit
-              ? 'rgba(251, 191, 36, 0.35)'
+              ? 'rgba(253, 224, 71, 0.36)'
               : isSelected
-                ? 'rgba(34, 211, 238, 0.25)'
-                : 'rgba(139, 92, 246, 0.14)';
+                ? 'rgba(34, 211, 238, 0.28)'
+                : 'rgba(139, 92, 246, 0.16)';
             ctx!.strokeStyle = isRouletteLit
               ? '#fde047'
               : isSelected
                 ? '#22d3ee'
-                : 'rgba(167, 139, 250, 0.28)';
-            ctx!.lineWidth = isRouletteLit || isSelected ? 2.2 : 1;
+                : 'rgba(167, 139, 250, 0.32)';
+            ctx!.lineWidth = isRouletteLit || isSelected ? 2.4 : 1.1;
             ctx!.beginPath();
-            ctx!.roundRect(glassX + 14 + c * cellW, shelfTop + 2, cellW - 6, cellH - 8, 8);
+            ctx!.roundRect(glassX + 14 + c * cellW, shelfTop + 2, cellW - 6, cellH - 8, 9);
             ctx!.fill();
             ctx!.stroke();
-          } else if (isSelected || (isTarget && anim.phase === 'dispense')) {
-            ctx!.fillStyle = 'rgba(253, 224, 71, 0.18)';
-            ctx!.beginPath();
-            ctx!.roundRect(glassX + 14 + c * cellW, shelfTop + 2, cellW - 6, cellH - 10, 8);
-            ctx!.fill();
-          }
 
-          // Slot label tag (A1-D4)
-          ctx!.fillStyle = isSelected || isRouletteLit ? '#fde047' : '#94a3b8';
-          ctx!.font = '800 9.5px "Inter", sans-serif';
-          ctx!.textAlign = 'center';
-          ctx!.textBaseline = 'middle';
-          ctx!.fillText(`${ROW_LABELS[r]}${c + 1}`, cx, shelfBottom + 3);
+            ctx!.fillStyle = isSelected || isRouletteLit ? '#fde047' : '#a5b4fc';
+            ctx!.font = '800 9.5px "Inter", sans-serif';
+            ctx!.textAlign = 'center';
+            ctx!.textBaseline = 'middle';
+            ctx!.fillText(`${ROW_LABELS[r]}${c + 1}`, cx, shelfBottom + 2);
 
-          // Draw mystery pod (unless currently falling/emptied!)
-          if (anim.emptySlot !== idx) {
-            let pushScale = 1;
-            let pushY = 0;
-            if (style === 'spiral' && isTarget && anim.phase === 'dispense') {
-              const frac = Math.min(1, anim.phaseTime / 1.25);
-              pushScale = 1 + frac * 0.22;
-              pushY = frac * 11;
+            if (anim.emptySlot !== idx) {
+              const bob = Math.sin(t * 3 + idx * 0.7) * 2.8;
+              drawMysteryPod(
+                cx,
+                cy + bob,
+                Math.min(cellW * 0.56, cellH * 0.62) * (isRouletteLit ? 1.14 : 1),
+                idx,
+                0,
+                isSelected || isRouletteLit
+              );
             }
-            const idleBob = style === 'digital' ? Math.sin(t * 3 + idx * 0.7) * 2.5 : 0;
-            drawMysteryPod(
-              cx,
-              cy + pushY + idleBob,
-              Math.min(cellW * 0.56, cellH * 0.62) * pushScale,
-              idx,
-              style === 'spiral' && isTarget && anim.phase === 'dispense' ? Math.sin(t * 22) * 0.1 : 0,
-              isSelected || isRouletteLit
-            );
-          }
-
-          // Rotating 3D metallic spiral coil right in front of shelf on Spiral Classic!
-          if (style === 'spiral') {
-            const spinPhase = isTarget && anim.phase === 'dispense' ? anim.phaseTime * 11 : 0.4;
-            drawHelicalSpiral(cx, shelfBottom - 10, cellW * 0.72, spinPhase, isTarget && anim.phase === 'dispense');
           }
         }
-      }
-      hitboxesRef.current.slots = slots;
+        hitboxesRef.current.slots = slots;
 
-      // ROBO-VACUUM: Chrome X/Y Gantry Rails + Motorized Suction Elevator Arm!
-      if (style === 'vacuum') {
-        const targetSlotX = glassX + 11 + anim.targetCol * cellW + cellW / 2;
-        const targetSlotY = glassY + 10 + anim.targetRow * cellH + cellH * 0.46;
-        const restX = glassX + glassW - 34;
-        const restY = glassY + glassH - 22;
+        // Plasma Tractor-Beam Drop into Pickup Bay!
+        if (anim.phase === 'fall') {
+          const frac = Math.min(1, anim.phaseTime / 0.95);
+          const startX = glassX + 11 + anim.targetCol * cellW + cellW / 2;
+          const startY = glassY + 10 + anim.targetRow * cellH + cellH * 0.44;
+          const endX = glassX + glassW / 2;
+          const endY = glassY + glassH + 28;
+          const px = startX + (endX - startX) * frac;
+          const py = startY + (endY - startY) * frac;
 
-        let desiredX = restX;
-        let desiredY = restY;
-        let hasPodInBasket = false;
-
-        if (anim.phase === 'dispense') {
-          desiredX = targetSlotX;
-          desiredY = targetSlotY + 14;
-          anim.suction = anim.phaseTime > 0.65 ? Math.min(1, (anim.phaseTime - 0.65) / 0.4) : 0;
-          if (anim.phaseTime > 1.15) {
-            anim.emptySlot = anim.targetRow * COLS + anim.targetCol;
-            hasPodInBasket = true;
-          }
-        } else if (anim.phase === 'fall') {
-          desiredX = restX;
-          desiredY = restY;
-          anim.suction = Math.max(0, anim.suction - dt * 3);
-          hasPodInBasket = anim.phaseTime < 0.92;
-        } else {
-          anim.suction = 0;
+          const beam = ctx!.createLinearGradient(px, startY, px, endY);
+          beam.addColorStop(0, 'rgba(34, 211, 238, 0.55)');
+          beam.addColorStop(0.5, 'rgba(236, 72, 153, 0.42)');
+          beam.addColorStop(1, 'rgba(52, 211, 153, 0.14)');
+          ctx!.fillStyle = beam;
+          ctx!.fillRect(px - 26, startY, 52, endY - startY);
+          drawMysteryPod(px, py, 38, anim.podColorIdx, frac * Math.PI * 4, true);
         }
 
-        // Smooth servo interpolation
-        anim.armX += (desiredX - anim.armX) * Math.min(1, dt * 6.5);
-        anim.armY += (desiredY - anim.armY) * Math.min(1, dt * 6.5);
-        if (anim.armX < glassX || anim.armX > glassX + glassW) anim.armX = restX;
-        if (anim.armY < glassY || anim.armY > glassY + glassH) anim.armY = restY;
-
-        // Horizontal chrome rail bar moving vertically
-        const railG = ctx!.createLinearGradient(0, anim.armY - 4, 0, anim.armY + 4);
-        railG.addColorStop(0, '#e2e8f0');
-        railG.addColorStop(0.5, '#ffffff');
-        railG.addColorStop(1, '#475569');
-        ctx!.fillStyle = railG;
-        ctx!.fillRect(glassX + 6, anim.armY - 3, glassW - 12, 6);
-
-        // Glowing cyan elevator basket carriage
-        ctx!.fillStyle = '#0f172a';
-        ctx!.strokeStyle = '#22d3ee';
-        ctx!.lineWidth = 2.5;
+        // Glass specular glare
+        ctx!.save();
         ctx!.beginPath();
-        ctx!.roundRect(anim.armX - 24, anim.armY - 12, 48, 22, 6);
+        ctx!.roundRect(glassX, glassY, glassW, glassH, 12);
+        ctx!.clip();
+        const glare = ctx!.createLinearGradient(glassX, glassY, glassX + glassW * 0.7, glassY + glassH);
+        glare.addColorStop(0, 'rgba(255,255,255,0.16)');
+        glare.addColorStop(0.32, 'rgba(255,255,255,0.03)');
+        glare.addColorStop(0.6, 'rgba(255,255,255,0.09)');
+        glare.addColorStop(0.7, 'rgba(255,255,255,0)');
+        ctx!.fillStyle = glare;
+        ctx!.fillRect(glassX, glassY, glassW, glassH);
+        ctx!.restore();
+
+        // Right NFC Console
+        ctx!.fillStyle = '#0d0c28';
+        ctx!.beginPath();
+        ctx!.roundRect(panelX, glassY, panelW, glassH, 12);
         ctx!.fill();
+        ctx!.strokeStyle = 'rgba(165, 180, 252, 0.25)';
+        ctx!.lineWidth = 1.5;
         ctx!.stroke();
 
-        // Pneumatic suction cup & glowing suction rings!
-        if (anim.suction > 0.05) {
-          ctx!.strokeStyle = '#67e8f9';
-          ctx!.lineWidth = 4;
-          ctx!.beginPath();
-          ctx!.moveTo(anim.armX, anim.armY - 12);
-          ctx!.lineTo(anim.armX, anim.armY - 12 - anim.suction * 16);
-          ctx!.stroke();
-          ctx!.strokeStyle = `rgba(34, 211, 238, ${0.85 * Math.abs(Math.sin(t * 14))})`;
-          ctx!.lineWidth = 2;
-          ctx!.beginPath();
-          ctx!.arc(anim.armX, anim.armY - 14 - anim.suction * 16, 12 + Math.sin(t * 18) * 4, 0, Math.PI * 2);
-          ctx!.stroke();
-        }
-
-        // Mystery pod riding smoothly inside the robotic elevator basket!
-        if (hasPodInBasket) {
-          drawMysteryPod(anim.armX, anim.armY - 10, 32, anim.podColorIdx, 0, true);
-        }
-      }
-
-      // HOLO-GLASS: Plasma Tractor Beam Drop!
-      if (style === 'digital' && anim.phase === 'fall') {
-        const frac = Math.min(1, anim.phaseTime / 0.95);
-        const startX = glassX + 11 + anim.targetCol * cellW + cellW / 2;
-        const startY = glassY + 10 + anim.targetRow * cellH + cellH * 0.44;
-        const endX = glassX + glassW / 2;
-        const endY = glassY + glassH + 28;
-        const px = startX + (endX - startX) * frac;
-        const py = startY + (endY - startY) * frac;
-
-        const beam = ctx!.createLinearGradient(px, startY, px, endY);
-        beam.addColorStop(0, 'rgba(34, 211, 238, 0.45)');
-        beam.addColorStop(0.5, 'rgba(236, 72, 153, 0.35)');
-        beam.addColorStop(1, 'rgba(52, 211, 153, 0.1)');
-        ctx!.fillStyle = beam;
-        ctx!.fillRect(px - 24, startY, 48, endY - startY);
-        drawMysteryPod(px, py, 36, anim.podColorIdx, frac * Math.PI * 4, true);
-      }
-
-      // SPIRAL CLASSIC: Real Gravity + Bounce Tumbling Capsule Physics!
-      if (style === 'spiral' && anim.phase === 'fall') {
-        if (anim.phaseTime < dt * 1.5) {
-          anim.fallX = glassX + 11 + anim.targetCol * cellW + cellW / 2;
-          anim.fallY = glassY + 10 + anim.targetRow * cellH + cellH * 0.5;
-          anim.fallVx = (glassX + glassW * 0.5 - anim.fallX) * 0.55 + (Math.random() - 0.5) * 35;
-          anim.fallVy = -55;
-          anim.fallRot = 0;
-          anim.fallVrot = (Math.random() > 0.5 ? 1 : -1) * 9.5;
-        }
-        anim.fallVy += 980 * dt;
-        anim.fallX += anim.fallVx * dt;
-        anim.fallY += anim.fallVy * dt;
-        anim.fallRot += anim.fallVrot * dt;
-
-        const binFloorY = glassY + glassH + 46;
-        if (anim.fallY > binFloorY) {
-          anim.fallY = binFloorY;
-          anim.fallVy = -Math.abs(anim.fallVy) * 0.42;
-          anim.fallVx *= 0.65;
-          anim.fallVrot *= 0.6;
-          if (anim.bounces < 2) {
-            anim.bounces++;
-            spawnCanvasBurst(anim.fallX, binFloorY, '#fde047', 12);
-          }
-        }
-        drawMysteryPod(anim.fallX, anim.fallY, 38, anim.podColorIdx, anim.fallRot, true);
-      }
-
-      // REALISTIC CURVED GLASS SPECULAR REFLECTION OVER SHOWCASE
-      ctx!.save();
-      ctx!.beginPath();
-      ctx!.roundRect(glassX, glassY, glassW, glassH, 12);
-      ctx!.clip();
-      const glare = ctx!.createLinearGradient(glassX, glassY, glassX + glassW * 0.7, glassY + glassH);
-      glare.addColorStop(0, 'rgba(255,255,255,0.16)');
-      glare.addColorStop(0.28, 'rgba(255,255,255,0.04)');
-      glare.addColorStop(0.45, 'rgba(255,255,255,0)');
-      glare.addColorStop(0.62, 'rgba(255,255,255,0.09)');
-      glare.addColorStop(0.7, 'rgba(255,255,255,0)');
-      ctx!.fillStyle = glare;
-      ctx!.fillRect(glassX, glassY, glassW, glassH);
-      ctx!.restore();
-
-      ctx!.strokeStyle = 'rgba(255,255,255,0.22)';
-      ctx!.lineWidth = 2;
-      ctx!.beginPath();
-      ctx!.roundRect(glassX, glassY, glassW, glassH, 12);
-      ctx!.stroke();
-
-      // RIGHT PAYMENT & CONTROL CONSOLE
-      ctx!.fillStyle = '#0d0c24';
-      ctx!.beginPath();
-      ctx!.roundRect(panelX, glassY, panelW, glassH, 12);
-      ctx!.fill();
-      ctx!.strokeStyle = 'rgba(255,255,255,0.16)';
-      ctx!.lineWidth = 1.5;
-      ctx!.stroke();
-
-      // Digital LED Screen Readout
-      const lcdX = panelX + 9;
-      const lcdY = glassY + 12;
-      const lcdW = panelW - 18;
-      const lcdH = 38;
-      ctx!.fillStyle = '#041a14';
-      ctx!.beginPath();
-      ctx!.roundRect(lcdX, lcdY, lcdW, lcdH, 6);
-      ctx!.fill();
-      ctx!.strokeStyle = '#10b981';
-      ctx!.lineWidth = 1.5;
-      ctx!.stroke();
-      ctx!.fillStyle = '#34d399';
-      ctx!.font = '800 10px monospace';
-      ctx!.textAlign = 'center';
-      ctx!.textBaseline = 'middle';
-      const lcdLine =
-        anim.phase === 'pay'
-          ? 'CREDIT OK!'
-          : anim.phase === 'dispense'
-            ? `SLOT ${ROW_LABELS[anim.targetRow]}${anim.targetCol + 1}`
-            : anim.phase === 'fall'
-              ? 'DROPPING..'
-              : anim.phase === 'ready'
-                ? 'OPEN FLAP!'
-                : anim.phase === 'crack'
-                  ? 'UNBOXING!'
-                  : selectedSlotRef.current !== null
-                    ? `PICK ${ROW_LABELS[Math.floor(selectedSlotRef.current / COLS)]}${(selectedSlotRef.current % COLS) + 1}`
-                    : 'MYSTERY ?';
-      ctx!.fillText(lcdLine, lcdX + lcdW / 2, lcdY + lcdH / 2);
-
-      // INTERACTIVE COIN SLOT (Spiral Classic) OR NFC CARD TAP PAD (Vacuum & Holo-Glass)
-      const payX = panelX + 9;
-      const payY = lcdY + lcdH + 14;
-      const payW = panelW - 18;
-      const payH = 104;
-      hitboxesRef.current.payArea = { x: payX, y: payY, w: payW, h: payH };
-
-      const payPulse = anim.phase === 'idle' ? 0.55 + 0.45 * Math.sin(t * 4) : 1;
-      if (style === 'spiral') {
-        // Gleaming Brushed Brass Quarter Coin Slot
-        const brass = ctx!.createLinearGradient(payX, payY, payX + payW, payY + payH);
-        brass.addColorStop(0, '#451a03');
-        brass.addColorStop(0.5, '#78350f');
-        brass.addColorStop(1, '#451a03');
-        ctx!.fillStyle = brass;
+        const lcdX = panelX + 9;
+        const lcdY = glassY + 12;
+        const lcdW = panelW - 18;
+        const lcdH = 38;
+        ctx!.fillStyle = '#041c18';
         ctx!.beginPath();
-        ctx!.roundRect(payX, payY, payW, payH, 10);
+        ctx!.roundRect(lcdX, lcdY, lcdW, lcdH, 6);
         ctx!.fill();
-        ctx!.strokeStyle = `rgba(253, 224, 71, ${0.4 + payPulse * 0.5})`;
-        ctx!.lineWidth = 2;
+        ctx!.strokeStyle = '#34d399';
+        ctx!.lineWidth = 1.5;
         ctx!.stroke();
-
-        // Chrome coin entry plate + vertical slot
-        const plateCx = payX + payW / 2;
-        const plateCy = payY + 42;
-        ctx!.fillStyle = '#e2e8f0';
-        ctx!.beginPath();
-        ctx!.arc(plateCx, plateCy, 22, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.strokeStyle = '#64748b';
-        ctx!.lineWidth = 2.5;
-        ctx!.stroke();
-        // Dark coin slit
-        ctx!.fillStyle = '#09071a';
-        ctx!.beginPath();
-        ctx!.roundRect(plateCx - 3.5, plateCy - 13, 7, 26, 3);
-        ctx!.fill();
-
-        // Animated 3D Quarter flying into the brass coin slot during 'pay'!
-        if (anim.phase === 'pay') {
-          const pf = Math.min(1, anim.phaseTime / 0.65);
-          const qx = plateCx + (1 - pf) * 65;
-          const qy = plateCy + (1 - pf) * 48;
-          const edgeScale = Math.max(0.18, 1 - pf * 0.82);
-          ctx!.save();
-          ctx!.translate(qx, qy);
-          ctx!.scale(edgeScale, 1);
-          const qg = ctx!.createRadialGradient(-4, -4, 2, 0, 0, 16);
-          qg.addColorStop(0, '#fef08a');
-          qg.addColorStop(0.7, '#f59e0b');
-          qg.addColorStop(1, '#b45309');
-          ctx!.fillStyle = qg;
-          ctx!.beginPath();
-          ctx!.arc(0, 0, 16, 0, Math.PI * 2);
-          ctx!.fill();
-          ctx!.strokeStyle = '#fffbeb';
-          ctx!.lineWidth = 2;
-          ctx!.stroke();
-          ctx!.restore();
-          if (pf > 0.72) {
-            ctx!.strokeStyle = '#fde047';
-            ctx!.lineWidth = 2;
-            ctx!.beginPath();
-            ctx!.arc(plateCx, plateCy, 14 + (pf - 0.72) * 55, 0, Math.PI * 2);
-            ctx!.stroke();
-          }
-        }
-
-        ctx!.fillStyle = '#fef08a';
-        ctx!.font = '800 9.5px "Inter", sans-serif';
+        ctx!.fillStyle = '#6ee7b7';
+        ctx!.font = '800 10px monospace';
         ctx!.textAlign = 'center';
-        ctx!.fillText('INSERT QUARTER', plateCx, payY + payH - 18);
-      } else {
-        // Glowing Contactless NFC Vibe Card Tap Pad
-        const padGrad = ctx!.createLinearGradient(payX, payY, payX, payY + payH);
-        padGrad.addColorStop(0, '#0f2942');
-        padGrad.addColorStop(1, '#091529');
-        ctx!.fillStyle = padGrad;
+        ctx!.textBaseline = 'middle';
+        const lcdLine =
+          anim.phase === 'pay'
+            ? 'CARD OK!'
+            : anim.phase === 'dispense'
+              ? 'ROLLING...'
+              : anim.phase === 'fall'
+                ? 'BEAMING!'
+                : anim.phase === 'ready'
+                  ? 'TAP BAY!'
+                  : 'HOLO READY';
+        ctx!.fillText(lcdLine, lcdX + lcdW / 2, lcdY + lcdH / 2);
+
+        const payX = panelX + 9;
+        const payY = lcdY + lcdH + 14;
+        const payW = panelW - 18;
+        const payH = 112;
+        hitboxesRef.current.payArea = { x: payX, y: payY, w: payW, h: payH };
+
+        const padPulse = anim.phase === 'idle' ? 0.55 + 0.45 * Math.sin(t * 4.2) : 1;
+        const padG = ctx!.createLinearGradient(payX, payY, payX, payY + payH);
+        padG.addColorStop(0, '#132a4f');
+        padG.addColorStop(1, '#0b1633');
+        ctx!.fillStyle = padG;
         ctx!.beginPath();
         ctx!.roundRect(payX, payY, payW, payH, 10);
         ctx!.fill();
-        ctx!.strokeStyle = `rgba(34, 211, 238, ${0.4 + payPulse * 0.55})`;
-        ctx!.lineWidth = 2;
+        ctx!.strokeStyle = `rgba(34, 211, 238, ${0.4 + padPulse * 0.55})`;
+        ctx!.lineWidth = 2.2;
         ctx!.stroke();
 
         const padCx = payX + payW / 2;
-        const padCy = payY + 42;
-        // NFC radio wave arcs
+        const padCy = payY + 46;
         for (let a = 1; a <= 3; a++) {
-          ctx!.strokeStyle = `rgba(103, 232, 249, ${0.25 + a * 0.22})`;
-          ctx!.lineWidth = 2;
+          ctx!.strokeStyle = `rgba(103, 232, 249, ${0.28 + a * 0.22})`;
+          ctx!.lineWidth = 2.2;
           ctx!.beginPath();
-          ctx!.arc(padCx, padCy + 8, a * 8, Math.PI * 1.2, Math.PI * 1.8);
+          ctx!.arc(padCx, padCy + 8, a * 8.5, Math.PI * 1.2, Math.PI * 1.8);
           ctx!.stroke();
         }
 
-        // Animated Holographic Vibe Member Card gliding in & tapping pad during 'pay'!
         if (anim.phase === 'pay') {
           const pf = Math.min(1, anim.phaseTime / 0.55);
           const tapX = padCx + (1 - Math.sin(pf * Math.PI * 0.5)) * 70;
@@ -1410,8 +1184,8 @@ export default function VibePrizeMachine({ earnGames }: Props) {
           ctx!.rotate(-0.18 + pf * 0.14);
           const cg = ctx!.createLinearGradient(-26, -16, 26, 16);
           cg.addColorStop(0, '#ec4899');
-          cg.addColorStop(0.5, '#38bdf8');
-          cg.addColorStop(1, '#fbbf24');
+          cg.addColorStop(0.5, '#22d3ee');
+          cg.addColorStop(1, '#fde047');
           ctx!.fillStyle = cg;
           ctx!.beginPath();
           ctx!.roundRect(-26, -16, 52, 32, 5);
@@ -1433,107 +1207,330 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         }
 
         ctx!.fillStyle = '#67e8f9';
-        ctx!.font = '800 9.5px "Inter", sans-serif';
+        ctx!.font = '900 9.5px "Inter", sans-serif';
         ctx!.textAlign = 'center';
         ctx!.fillText('TAP VIBE CARD', padCx, payY + payH - 18);
-      }
 
-      // Decorative Illuminated Mini Keypad below Coin/NFC area
-      const kpY = payY + payH + 14;
-      const kpSize = Math.min(20, (panelW - 26) / 3);
-      for (let kr = 0; kr < 4; kr++) {
-        for (let kc = 0; kc < 3; kc++) {
-          const kx = panelX + 11 + kc * (kpSize + 4);
-          const ky = kpY + kr * (kpSize * 0.8 + 4);
-          if (ky + kpSize > glassY + glassH - 12) continue;
-          ctx!.fillStyle = (kr + kc + Math.floor(t * 2)) % 5 === 0 ? 'rgba(56, 189, 248, 0.35)' : '#1e293b';
+        // Live animated neon equalizer bars below NFC pad
+        const eqY = payY + payH + 16;
+        const eqH = Math.max(24, glassY + glassH - eqY - 12);
+        const bars = 7;
+        const barW = (payW - (bars - 1) * 4) / bars;
+        for (let i = 0; i < bars; i++) {
+          const bh = 8 + Math.abs(Math.sin(t * 4.5 + i * 0.9)) * (eqH - 10);
+          ctx!.fillStyle = ['#ec4899', '#a855f7', '#22d3ee', '#34d399', '#fde047'][i % 5];
           ctx!.beginPath();
-          ctx!.roundRect(kx, ky, kpSize, kpSize * 0.72, 4);
+          ctx!.roundRect(payX + i * (barW + 4), eqY + eqH - bh, barW, bh, 3);
           ctx!.fill();
         }
+
+        // Bottom Glowing Delivery Bay
+        const chuteX = cabX + 24;
+        const chuteY = glassY + glassH + 14;
+        const chuteW = cabW - 48;
+        const chuteH = cabY + cabH - 18 - chuteY;
+        ctx!.fillStyle = '#060417';
+        ctx!.beginPath();
+        ctx!.roundRect(chuteX, chuteY, chuteW, chuteH, 12);
+        ctx!.fill();
+
+        if (anim.phase === 'ready') {
+          const rg = ctx!.createRadialGradient(
+            chuteX + chuteW / 2,
+            chuteY + chuteH / 2,
+            8,
+            chuteX + chuteW / 2,
+            chuteY + chuteH / 2,
+            chuteW * 0.45
+          );
+          rg.addColorStop(0, 'rgba(34, 211, 238, 0.55)');
+          rg.addColorStop(1, 'rgba(34, 211, 238, 0)');
+          ctx!.fillStyle = rg;
+          ctx!.fillRect(chuteX, chuteY, chuteW, chuteH);
+          drawMysteryPod(
+            chuteX + chuteW / 2,
+            chuteY + chuteH / 2 + 2,
+            44,
+            anim.podColorIdx,
+            Math.sin(t * 7) * 0.14,
+            true
+          );
+        }
+
+        ctx!.strokeStyle =
+          anim.phase === 'ready'
+            ? `rgba(103, 232, 249, ${0.65 + 0.35 * Math.sin(t * 9)})`
+            : 'rgba(165, 180, 252, 0.28)';
+        ctx!.lineWidth = anim.phase === 'ready' ? 3 : 2;
+        ctx!.beginPath();
+        ctx!.roundRect(chuteX + 4, chuteY + 4, chuteW - 8, chuteH - 8, 9);
+        ctx!.stroke();
+        ctx!.fillStyle = anim.phase === 'ready' ? '#fef08a' : 'rgba(199, 210, 254, 0.62)';
+        ctx!.font = anim.phase === 'ready' ? '900 15px "Plus Jakarta Sans", sans-serif' : '800 12px "Plus Jakarta Sans", sans-serif';
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'middle';
+        ctx!.fillText(
+          anim.phase === 'ready' ? '>> TAP DELIVERY BAY TO UNBOX! <<' : 'H O L O   D E L I V E R Y   B A Y',
+          chuteX + chuteW / 2,
+          chuteY + chuteH / 2
+        );
+      } else {
+        // ===================================================================
+        // ATTRACTION 2: NEON LOTTO BALL TUMBLER & 12-WEDGE PRIZE WHEEL!!
+        // ===================================================================
+        const cx = w / 2;
+        const cy = h * 0.5;
+        const outerR = Math.min(w * 0.42, h * 0.43, 224);
+        const domeR = outerR * 0.49;
+        hitboxesRef.current.centerArea = { cx, cy, r: outerR };
+
+        // Animate wheel easing & peg clicks during 'wheel-spin'
+        if (anim.phase === 'wheel-spin') {
+          const frac = Math.min(1, anim.phaseTime / anim.wheelDuration);
+          // Smooth quartic ease-out for dramatic slowdown suspense!
+          const eased = 1 - Math.pow(1 - frac, 4);
+          anim.wheelAngle =
+            anim.wheelStartAngle + (anim.wheelTargetAngle - anim.wheelStartAngle) * eased;
+          const wedgeArc = (Math.PI * 2) / WHEEL_WEDGES.length;
+          const pegIdx = Math.floor(anim.wheelAngle / wedgeArc);
+          if (pegIdx !== anim.lastPegIndex) {
+            anim.lastPegIndex = pegIdx;
+            anim.flapperKick = 1.0;
+            playPegClick();
+          }
+          if (frac > 0.72) {
+            anim.winningBallLift = Math.min(1, (frac - 0.72) / 0.26);
+          }
+        }
+        anim.flapperKick = Math.max(0, anim.flapperKick - dt * 8);
+
+        // Glowing aura behind the Prize Wheel
+        const wheelGlow = ctx!.createRadialGradient(cx, cy, outerR * 0.4, cx, cy, outerR * 1.25);
+        wheelGlow.addColorStop(0, 'rgba(244, 63, 151, 0.36)');
+        wheelGlow.addColorStop(0.6, 'rgba(34, 211, 238, 0.2)');
+        wheelGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = wheelGlow;
+        ctx!.beginPath();
+        ctx!.arc(cx, cy, outerR * 1.25, 0, Math.PI * 2);
+        ctx!.fill();
+
+        // Pedestal Stand supporting the Lotto Wheel
+        ctx!.fillStyle = '#1e1b4b';
+        ctx!.strokeStyle = '#6366f1';
+        ctx!.lineWidth = 2.5;
+        ctx!.beginPath();
+        ctx!.moveTo(cx - 56, cy + outerR - 14);
+        ctx!.lineTo(cx + 56, cy + outerR - 14);
+        ctx!.lineTo(cx + 82, cy + outerR + 36);
+        ctx!.lineTo(cx - 82, cy + outerR + 36);
+        ctx!.closePath();
+        ctx!.fill();
+        ctx!.stroke();
+
+        // Outer Illuminated Ring with Chasing Carnival Bulbs
+        ctx!.fillStyle = '#141038';
+        ctx!.beginPath();
+        ctx!.arc(cx, cy, outerR + 14, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = '#fde047';
+        ctx!.lineWidth = 3.5;
+        ctx!.stroke();
+
+        const rimBulbs = 24;
+        for (let b = 0; b < rimBulbs; b++) {
+          const ang = (Math.PI * 2 * b) / rimBulbs;
+          const bx = cx + Math.cos(ang) * (outerR + 7);
+          const by = cy + Math.sin(ang) * (outerR + 7);
+          const lit = (Math.floor(t * (anim.phase === 'wheel-spin' ? 14 : 5)) + b) % 2 === 0;
+          ctx!.fillStyle = lit ? '#fef08a' : '#f43f97';
+          ctx!.beginPath();
+          ctx!.arc(bx, by, lit ? 3.8 : 2.6, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+
+        // 12-Wedge Rotating Neon Prize Wheel
+        const wedgeArc = (Math.PI * 2) / WHEEL_WEDGES.length;
+        ctx!.save();
+        ctx!.translate(cx, cy);
+        ctx!.rotate(anim.wheelAngle);
+        for (let i = 0; i < WHEEL_WEDGES.length; i++) {
+          const wdg = WHEEL_WEDGES[i];
+          const a0 = i * wedgeArc;
+          const a1 = a0 + wedgeArc;
+          ctx!.fillStyle = wdg.color;
+          ctx!.beginPath();
+          ctx!.moveTo(0, 0);
+          ctx!.arc(0, 0, outerR, a0, a1);
+          ctx!.closePath();
+          ctx!.fill();
+          ctx!.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx!.lineWidth = 2;
+          ctx!.stroke();
+
+          // Crisp radial prize label
+          ctx!.save();
+          ctx!.rotate(a0 + wedgeArc / 2);
+          ctx!.fillStyle = '#0f0c29';
+          ctx!.font = '900 10.5px "Plus Jakarta Sans", sans-serif';
+          ctx!.textAlign = 'right';
+          ctx!.textBaseline = 'middle';
+          ctx!.fillText(wdg.short, outerR - 14, 0);
+          ctx!.restore();
+
+          // Golden metallic peg at every divider
+          ctx!.fillStyle = '#fef08a';
+          ctx!.beginPath();
+          ctx!.arc(Math.cos(a0) * (outerR - 5), Math.sin(a0) * (outerR - 5), 4, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+        ctx!.restore();
+
+        // CENTER CRYSTAL GLASS LOTTO BALL TUMBLER DOME (60fps Physics!)
+        const domeBg = ctx!.createRadialGradient(cx - 18, cy - 22, 8, cx, cy, domeR);
+        domeBg.addColorStop(0, '#272066');
+        domeBg.addColorStop(1, '#09071e');
+        ctx!.fillStyle = domeBg;
+        ctx!.beginPath();
+        ctx!.arc(cx, cy, domeR, 0, Math.PI * 2);
+        ctx!.fill();
+
+        // Swirling air jet streaks inside dome during spin
+        const spinning = anim.phase === 'wheel-spin';
+        if (spinning) {
+          for (let j = 0; j < 4; j++) {
+            const jetX = cx + Math.sin(t * 9 + j * 1.7) * (domeR * 0.45);
+            const jetG = ctx!.createLinearGradient(jetX, cy + domeR, jetX, cy - domeR * 0.6);
+            jetG.addColorStop(0, 'rgba(103, 232, 249, 0.48)');
+            jetG.addColorStop(1, 'rgba(103, 232, 249, 0)');
+            ctx!.strokeStyle = jetG;
+            ctx!.lineWidth = 3;
+            ctx!.beginPath();
+            ctx!.moveTo(jetX, cy + domeR - 8);
+            ctx!.lineTo(jetX + Math.sin(t * 14 + j) * 18, cy - domeR * 0.5);
+            ctx!.stroke();
+          }
+        }
+
+        // Update & draw 22 colorful glossy Lotto Balls bouncing inside the glass sphere!
+        ctx!.save();
+        ctx!.beginPath();
+        ctx!.arc(cx, cy, domeR - 3, 0, Math.PI * 2);
+        ctx!.clip();
+
+        for (const ball of anim.balls) {
+          ball.vy += (spinning ? 260 : 480) * dt;
+          if (spinning && ball.y > domeR * 0.22 && Math.abs(ball.x) < domeR * 0.55) {
+            // Turbo bottom air blower blasts balls skyward!
+            ball.vy -= 1350 * dt;
+            ball.vx += (Math.random() - 0.5) * 900 * dt;
+          } else if (!spinning && Math.random() < dt * 0.6) {
+            // Gentle ambient breeze shimmer even while idle
+            ball.vy -= 110;
+            ball.vx += (Math.random() - 0.5) * 90;
+          }
+          ball.x += ball.vx * dt;
+          ball.y += ball.vy * dt;
+          ball.vx *= spinning ? 0.992 : 0.97;
+          ball.vy *= spinning ? 0.992 : 0.97;
+
+          const dist = Math.hypot(ball.x, ball.y) || 0.1;
+          const maxDist = domeR - ball.r - 4;
+          if (dist > maxDist) {
+            const nx = ball.x / dist;
+            const ny = ball.y / dist;
+            ball.x = nx * maxDist;
+            ball.y = ny * maxDist;
+            const dot = ball.vx * nx + ball.vy * ny;
+            if (dot > 0) {
+              ball.vx -= 1.65 * dot * nx;
+              ball.vy -= 1.65 * dot * ny;
+            }
+          }
+
+          // Glossy 3D shaded Lotto Ball
+          const bx = cx + ball.x;
+          const by = cy + ball.y;
+          const bgBall = ctx!.createRadialGradient(bx - 4, by - 4, 2, bx, by, ball.r);
+          bgBall.addColorStop(0, '#ffffff');
+          bgBall.addColorStop(0.32, ball.color);
+          bgBall.addColorStop(1, '#1e1b4b');
+          ctx!.fillStyle = bgBall;
+          ctx!.beginPath();
+          ctx!.arc(bx, by, ball.r, 0, Math.PI * 2);
+          ctx!.fill();
+          ctx!.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx!.beginPath();
+          ctx!.arc(bx, by, ball.r * 0.52, 0, Math.PI * 2);
+          ctx!.fill();
+          ctx!.fillStyle = '#0f172a';
+          ctx!.font = '900 8px "Inter", sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.textBaseline = 'middle';
+          ctx!.fillText(ball.label, bx, by + 0.5);
+        }
+
+        // Winning Lotto Ball rising smoothly toward top glass extractor!
+        if (spinning && anim.winningBallLift > 0.02) {
+          const wdg = WHEEL_WEDGES[anim.winningWedgeIdx];
+          const wy = cy + (1 - anim.winningBallLift) * (domeR * 0.4) - anim.winningBallLift * (domeR * 0.52);
+          const wg = ctx!.createRadialGradient(cx - 5, wy - 5, 2, cx, wy, 22);
+          wg.addColorStop(0, '#ffffff');
+          wg.addColorStop(0.35, wdg.color);
+          wg.addColorStop(1, '#0f0c29');
+          ctx!.fillStyle = wg;
+          ctx!.beginPath();
+          ctx!.arc(cx, wy, 19 + anim.winningBallLift * 5, 0, Math.PI * 2);
+          ctx!.fill();
+          ctx!.strokeStyle = '#fde047';
+          ctx!.lineWidth = 3;
+          ctx!.stroke();
+        }
+        ctx!.restore();
+
+        // Crystal Dome Specular Glass Reflection & Chrome Rim
+        const domeGlare = ctx!.createLinearGradient(cx - domeR, cy - domeR, cx + domeR * 0.4, cy + domeR * 0.4);
+        domeGlare.addColorStop(0, 'rgba(255,255,255,0.34)');
+        domeGlare.addColorStop(0.38, 'rgba(255,255,255,0.04)');
+        domeGlare.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx!.fillStyle = domeGlare;
+        ctx!.beginPath();
+        ctx!.arc(cx, cy, domeR, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = '#67e8f9';
+        ctx!.lineWidth = 4;
+        ctx!.beginPath();
+        ctx!.arc(cx, cy, domeR, 0, Math.PI * 2);
+        ctx!.stroke();
+
+        // Top Golden Flapper Pointer (flexes physically on every peg click!)
+        ctx!.save();
+        ctx!.translate(cx, cy - outerR - 14);
+        ctx!.rotate(-anim.flapperKick * 0.36);
+        ctx!.fillStyle = '#fde047';
+        ctx!.strokeStyle = '#78350f';
+        ctx!.lineWidth = 2.5;
+        ctx!.beginPath();
+        ctx!.moveTo(-14, -4);
+        ctx!.lineTo(14, -4);
+        ctx!.lineTo(0, 32);
+        ctx!.closePath();
+        ctx!.fill();
+        ctx!.stroke();
+        ctx!.restore();
       }
 
-      // BOTTOM ILLUMINATED PICKUP CHUTE & SWINGING ACRYLIC FLAP
-      const chuteX = cabX + 24;
-      const chuteY = glassY + glassH + 14;
-      const chuteW = cabW - 48;
-      const chuteH = cabY + cabH - 18 - chuteY;
-      hitboxesRef.current.chuteArea = { x: chuteX, y: chuteY, w: chuteW, h: chuteH };
-
-      // Recessed dark chute interior
-      ctx!.fillStyle = '#050412';
-      ctx!.beginPath();
-      ctx!.roundRect(chuteX, chuteY, chuteW, chuteH, 12);
-      ctx!.fill();
-
-      // Glowing mystery capsule sitting inside the pickup bin when READY!
-      if (anim.phase === 'ready') {
-        const readyGlow = ctx!.createRadialGradient(
-          chuteX + chuteW / 2,
-          chuteY + chuteH / 2,
-          8,
-          chuteX + chuteW / 2,
-          chuteY + chuteH / 2,
-          chuteW * 0.45
-        );
-        readyGlow.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
-        readyGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-        ctx!.fillStyle = readyGlow;
-        ctx!.fillRect(chuteX, chuteY, chuteW, chuteH);
-        drawMysteryPod(
-          chuteX + chuteW / 2,
-          chuteY + chuteH / 2 + 2,
-          44,
-          anim.podColorIdx,
-          Math.sin(t * 7) * 0.12,
-          true
-        );
-      }
-
-      // Clear swinging acrylic PUSH door overlay
-      const flapLift = anim.phase === 'ready' ? Math.abs(Math.sin(t * 5)) * 4 : anim.flapAngle * 14;
-      ctx!.fillStyle =
-        anim.phase === 'ready'
-          ? 'rgba(253, 224, 71, 0.16)'
-          : 'rgba(148, 163, 184, 0.14)';
-      ctx!.strokeStyle =
-        anim.phase === 'ready'
-          ? `rgba(253, 224, 71, ${0.65 + 0.35 * Math.sin(t * 9)})`
-          : 'rgba(255,255,255,0.22)';
-      ctx!.lineWidth = anim.phase === 'ready' ? 3 : 2;
-      ctx!.beginPath();
-      ctx!.roundRect(chuteX + 4, chuteY + 4 - flapLift * 0.2, chuteW - 8, chuteH - 8, 9);
-      ctx!.fill();
-      ctx!.stroke();
-
-      ctx!.fillStyle = anim.phase === 'ready' ? '#fef08a' : 'rgba(226, 232, 240, 0.55)';
-      ctx!.font = anim.phase === 'ready' ? '900 15px "Plus Jakarta Sans", sans-serif' : '800 12px "Plus Jakarta Sans", sans-serif';
-      ctx!.textAlign = 'center';
-      ctx!.textBaseline = 'middle';
-      ctx!.fillText(
-        anim.phase === 'ready'
-          ? '>> CLICK TO PUSH OPEN & UNBOX! <<'
-          : 'P U S H   P I C K U P   F L A P',
-        chuteX + chuteW / 2,
-        chuteY + chuteH / 2
-      );
-
-      // 3. DRAMATIC CENTER-STAGE MYSTERY CAPSULE CRACK-OPEN CLIMAX!
+      // 3. DRAMATIC CENTER-STAGE CRACK-OPEN CLIMAX (Shared by both Holo-Glass & Lotto Sprite Ball!)
       if (anim.phase === 'crack') {
         const cf = Math.min(1, anim.phaseTime / 0.98);
         const beamPalette = RARITY_BEAM[anim.rarity];
-
-        // Dim background dramatically
-        ctx!.fillStyle = `rgba(6, 5, 22, ${0.4 + cf * 0.45})`;
+        ctx!.fillStyle = `rgba(6, 5, 22, ${0.42 + cf * 0.45})`;
         ctx!.fillRect(0, 0, w, h);
 
-        // Spinning rarity light god-rays behind the vibrating capsule!
         ctx!.save();
         ctx!.translate(w / 2, h / 2);
-        ctx!.rotate(t * (1.8 + cf * 4));
-        const rayCount = 12;
-        for (let i = 0; i < rayCount; i++) {
-          ctx!.rotate((Math.PI * 2) / rayCount);
+        ctx!.rotate(t * (1.8 + cf * 4.2));
+        for (let i = 0; i < 12; i++) {
+          ctx!.rotate((Math.PI * 2) / 12);
           const rg = ctx!.createLinearGradient(0, 0, 0, -Math.max(w, h) * 0.65);
           rg.addColorStop(0, beamPalette.glow);
           rg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1547,22 +1544,18 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         }
         ctx!.restore();
 
-        // Oversized mystery capsule shaking & cracking open!
         const shakeX = Math.sin(t * (32 + cf * 45)) * (4 + cf * 11);
         const shakeY = Math.cos(t * (28 + cf * 40)) * (3 + cf * 7);
-        const popScale = 1 + cf * 0.35;
         drawMysteryPod(
           w / 2 + shakeX,
           h / 2 + shakeY,
-          112 * popScale,
+          112 * (1 + cf * 0.35),
           anim.podColorIdx,
           Math.sin(t * 25) * 0.14 * (0.4 + cf),
           true,
           cf,
           beamPalette.main
         );
-
-        // Flash peak right before reveal!
         if (cf > 0.88) {
           ctx!.fillStyle = `rgba(255, 255, 255, ${(cf - 0.88) / 0.12})`;
           ctx!.fillRect(0, 0, w, h);
@@ -1581,15 +1574,13 @@ export default function VibePrizeMachine({ earnGames }: Props) {
         p.y += p.vy * dt;
         p.vy += 320 * dt;
         p.rot += p.vrot * dt;
-        const alpha = 1 - p.life / p.maxLife;
         ctx!.save();
-        ctx!.globalAlpha = alpha;
+        ctx!.globalAlpha = 1 - p.life / p.maxLife;
         ctx!.translate(p.x, p.y);
         ctx!.rotate(p.rot);
         ctx!.fillStyle = p.color;
-        if (p.ribbon) {
-          ctx!.fillRect(-p.size, -p.size * 0.4, p.size * 2, p.size * 0.8);
-        } else {
+        if (p.ribbon) ctx!.fillRect(-p.size, -p.size * 0.4, p.size * 2, p.size * 0.8);
+        else {
           ctx!.beginPath();
           ctx!.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
           ctx!.fill();
@@ -1604,7 +1595,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  // Vault explorer filtering (cleanly placed below the Vending Machine centerpiece)
+  // Vault explorer filtering
   const unlockedCount = hydrated && wallet ? Object.keys(wallet.unlocked).length : 0;
   const equippedSprite = hydrated ? getSpriteById(wallet?.equippedSpriteId) : null;
 
@@ -1619,8 +1610,9 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       if (!term) return true;
       return (
         sprite.name.toLowerCase().includes(term) ||
+        sprite.favoriteItem.toLowerCase().includes(term) ||
+        sprite.personality.toLowerCase().includes(term) ||
         sprite.tagline.toLowerCase().includes(term) ||
-        sprite.accessoryLabel.toLowerCase().includes(term) ||
         String(sprite.number).includes(term)
       );
     });
@@ -1633,47 +1625,62 @@ export default function VibePrizeMachine({ earnGames }: Props) {
     [filteredVault, safePage]
   );
 
-  const activeStyleMeta = MACHINE_STYLES.find((m) => m.id === machineStyle) ?? MACHINE_STYLES[0];
-  const isBusy = phase === 'pay' || phase === 'dispense' || phase === 'fall' || phase === 'crack';
+  const isBusy =
+    phase === 'pay' ||
+    phase === 'dispense' ||
+    phase === 'fall' ||
+    phase === 'crack' ||
+    phase === 'wheel-spin';
 
   return (
     <div className="space-y-8">
       {/* ================================================================= */}
-      {/* 1. FULL-WIDTH CENTERPIECE HD CANVAS MYSTERY VENDING STAGE         */}
+      {/* 1. CENTER-STAGE HOLO-GLASS VENDING + LOTTO TUMBLER & PRIZE WHEEL  */}
       {/* ================================================================= */}
       <section
-        aria-label="Interactive Mystery Vending Machine Stage"
+        aria-label="Holo-Glass Vending Machine and Lotto Prize Wheel"
         className="cabinet-frame relative overflow-hidden rounded-3xl"
       >
-        {/* Top Machine Switcher & Wallet Controls */}
+        {/* Top Dual Attraction Switcher & Wallet Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-300/20 bg-[#191642]/95 px-4 py-3.5 sm:px-6">
-          {/* Switch between all 3 iconic physical vending machines */}
           <div className="flex flex-wrap items-center gap-2">
-            {MACHINE_STYLES.map((m) => {
-              const active = m.id === machineStyle;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={isBusy || phase === 'ready'}
-                  onClick={() => {
-                    setMachineStyle(m.id);
-                    if (phase === 'reveal') handleResetForAnother();
-                  }}
-                  className={`btn-arcade rounded-xl px-3.5 py-2 text-xs disabled:opacity-60 ${
-                    active ? m.activeClass : 'btn-arcade-indigo'
-                  }`}
-                >
-                  <span>{m.name}</span>
-                  <span className="hidden text-[10px] font-semibold opacity-80 sm:inline">
-                    &middot; {m.badge}
-                  </span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              disabled={isBusy || phase === 'ready'}
+              onClick={() => {
+                setMode('holo');
+                if (phase === 'reveal' || phase === 'token-reveal') handleResetForAnother();
+              }}
+              className={`btn-arcade rounded-xl px-4 py-2 text-xs disabled:opacity-60 ${
+                mode === 'holo' ? 'btn-arcade-cyan' : 'btn-arcade-indigo'
+              }`}
+            >
+              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Holo-Glass Vending</span>
+              <span className="hidden text-[10px] font-semibold opacity-80 sm:inline">
+                &middot; 50T Guaranteed Sprite
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isBusy || phase === 'ready'}
+              onClick={() => {
+                setMode('lotto');
+                if (phase === 'reveal' || phase === 'token-reveal') handleResetForAnother();
+              }}
+              className={`btn-arcade rounded-xl px-4 py-2 text-xs disabled:opacity-60 ${
+                mode === 'lotto' ? 'btn-arcade-pink' : 'btn-arcade-indigo'
+              }`}
+            >
+              <Dices className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Lotto Tumbler &amp; Wheel</span>
+              <span className="hidden text-[10px] font-semibold opacity-80 sm:inline">
+                &middot; 25T Fun Randomizer
+              </span>
+            </button>
           </div>
 
-          {/* Right Wallet & Sound Bar */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-400/15 px-3 py-1.5 text-xs font-extrabold tabular-nums text-amber-200">
               <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
@@ -1695,7 +1702,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
               <button
                 type="button"
                 onClick={handleFreeBonus}
-                className="btn-arcade btn-arcade-cyan rounded-xl px-3 py-1.5 text-xs"
+                className="btn-arcade btn-arcade-gold rounded-xl px-3 py-1.5 text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>+25 Free</span>
@@ -1705,7 +1712,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              aria-label={muted ? 'Unmute vending machine audio' : 'Mute vending machine audio'}
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
               className="btn-arcade btn-arcade-indigo rounded-xl p-2"
             >
               {muted ? (
@@ -1717,19 +1724,23 @@ export default function VibePrizeMachine({ earnGames }: Props) {
           </div>
         </div>
 
-        {/* LIVE 60FPS HD CANVAS STAGE WITH DRAMATIC SURPRISE REVEAL OVERLAY */}
+        {/* LIVE 60FPS HD CANVAS STAGE */}
         <div className="relative h-[500px] w-full select-none sm:h-[560px]">
           <canvas
             ref={canvasRef}
             onClick={handleCanvasClick}
             className="block h-full w-full cursor-pointer"
-            aria-label="Interactive Mystery Vending Machine — click a mystery capsule, coin slot, card pad, or pickup flap"
+            aria-label={
+              mode === 'holo'
+                ? 'Interactive Holo-Glass Vending Machine — click any floating mystery cube or tap your card'
+                : 'Interactive Lotto Ball Tumbler and Neon Prize Wheel — click the wheel to spin'
+            }
           />
 
-          {/* SURPRISE LIVING SPRITE REVEAL OVERLAY (ONLY APPEARS AFTER CRACK-OPEN!) */}
+          {/* SURPRISE LIVING SPRITE REVEAL CARD (WITH PERSONALITY, FAVORITE ITEM & BACKSTORY!) */}
           {phase === 'reveal' && pendingReveal && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#09071d]/80 p-4 backdrop-blur-md">
-              <div className="animate-reveal-pop relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-300/65 bg-gradient-to-b from-[#251f5c] via-[#181542] to-[#110e30] p-6 text-center shadow-2xl shadow-black/80">
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#09071d]/82 p-4 backdrop-blur-md">
+              <div className="animate-reveal-pop relative w-full max-w-lg overflow-hidden rounded-3xl border-2 border-amber-300/65 bg-gradient-to-b from-[#251f5c] via-[#181542] to-[#110e30] p-5 text-center shadow-2xl shadow-black/80 sm:p-6">
                 <div
                   className="pointer-events-none absolute -top-20 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full blur-3xl"
                   style={{ backgroundColor: RARITY_BEAM[pendingReveal.sprite.rarity].glow }}
@@ -1737,7 +1748,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                 />
 
                 <div className="relative">
-                  <div className="flex items-center justify-center gap-2">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <span
                       className={`rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider ${
                         RARITY_CONFIG[pendingReveal.sprite.rarity].badgeClass
@@ -1746,30 +1757,47 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                       {RARITY_CONFIG[pendingReveal.sprite.rarity].label}
                       {pendingReveal.isNew ? ' · NEW DISCOVERY!' : ` · +${pendingReveal.refund} REFUND`}
                     </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                        PERSONALITY_META[pendingReveal.sprite.personality].badgeClass
+                      }`}
+                    >
+                      {PERSONALITY_META[pendingReveal.sprite.personality].label}
+                    </span>
                     <span className="text-xs font-extrabold tabular-nums text-indigo-200">
                       {formatNum(pendingReveal.sprite.number)}
                     </span>
                   </div>
 
-                  {/* Giant Living Animated Sprite Pedestal */}
-                  <div className="mx-auto mt-4 flex h-36 w-36 items-center justify-center rounded-full border-2 border-white/25 bg-gradient-to-b from-white/15 to-transparent shadow-2xl">
-                    <SpriteAvatar sprite={pendingReveal.sprite} className="h-28 w-28" label />
+                  <div className="mx-auto mt-3 flex h-32 w-32 items-center justify-center rounded-full border-2 border-white/25 bg-gradient-to-b from-white/15 to-transparent shadow-2xl">
+                    <SpriteAvatar sprite={pendingReveal.sprite} className="h-24 w-24" label />
                   </div>
 
-                  <h2 className="mt-4 font-display text-2xl font-extrabold text-white sm:text-3xl">
+                  <h2 className="mt-3 font-display text-2xl font-extrabold text-white sm:text-3xl">
                     {pendingReveal.sprite.name}
                   </h2>
-                  <p className="mt-1 text-xs font-medium text-indigo-200/90 sm:text-sm">
-                    {getSeriesMeta(pendingReveal.sprite.series).name} &middot;{' '}
-                    {pendingReveal.sprite.accessoryLabel}
-                  </p>
-                  <p className="mt-1.5 text-xs text-slate-300">{pendingReveal.sprite.tagline}</p>
 
-                  {/* Joyful Next-Step Buttons */}
-                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {/* Favorite Item & Personality Trait Pill */}
+                  <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-indigo-300/25 bg-[#100d2a]/85 px-3 py-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                      <Heart className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                      <span>Favorite: {pendingReveal.sprite.favoriteItem}</span>
+                    </span>
+                    <span className="text-indigo-400">&middot;</span>
+                    <span className="font-semibold text-cyan-200">
+                      {getSeriesMeta(pendingReveal.sprite.series).name}
+                    </span>
+                  </div>
+
+                  {/* Unique Handcrafted Backstory */}
+                  <p className="mx-auto mt-2.5 max-w-md text-xs leading-relaxed text-indigo-100/90">
+                    {pendingReveal.sprite.backstory}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <a
                       href="/world"
-                      className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2.5 text-xs sm:text-sm"
+                      className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs sm:text-sm"
                     >
                       <Globe2 className="h-4 w-4" aria-hidden="true" />
                       <span>Meet in Sprite World</span>
@@ -1778,13 +1806,11 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                       type="button"
                       onClick={() => handleEquip(pendingReveal.sprite.id)}
                       disabled={wallet?.equippedSpriteId === pendingReveal.sprite.id}
-                      className="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2.5 text-xs disabled:opacity-65 sm:text-sm"
+                      className="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2 text-xs disabled:opacity-65 sm:text-sm"
                     >
                       <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
                       <span>
-                        {wallet?.equippedSpriteId === pendingReveal.sprite.id
-                          ? 'Equipped'
-                          : 'Equip Avatar'}
+                        {wallet?.equippedSpriteId === pendingReveal.sprite.id ? 'Equipped' : 'Equip Avatar'}
                       </span>
                     </button>
                   </div>
@@ -1795,7 +1821,46 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                     className="btn-arcade btn-arcade-gold mt-3 w-full rounded-xl px-4 py-2.5 text-sm"
                   >
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    <span>Vend Another Mystery Capsule!</span>
+                    <span>{pendingReveal.fromLotto ? 'Spin Lotto Wheel Again!' : 'Vend Another Mystery Cube!'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* LOTTO TOKEN PAYOUT REVEAL CARD */}
+          {phase === 'token-reveal' && tokenWinReveal && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#09071d]/80 p-4 backdrop-blur-md">
+              <div className="animate-reveal-pop w-full max-w-md rounded-3xl border-2 border-amber-300/70 bg-gradient-to-b from-[#2b1d5a] via-[#1a1545] to-[#110e30] p-6 text-center shadow-2xl">
+                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-amber-300 bg-amber-400/20 text-amber-300 shadow-lg shadow-amber-500/30">
+                  <Coins className="h-10 w-10" aria-hidden="true" />
+                </div>
+                <div className="mt-3 text-xs font-extrabold uppercase tracking-wider text-pink-300">
+                  Lotto Wheel Winner!
+                </div>
+                <h2 className="mt-1 font-display text-3xl font-extrabold text-amber-300">
+                  +{tokenWinReveal.amount} Vibe Tokens!
+                </h2>
+                <p className="mt-1.5 text-sm text-indigo-100/90">{tokenWinReveal.label}</p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleResetForAnother}
+                    className="btn-arcade btn-arcade-pink rounded-xl px-5 py-2.5 text-sm"
+                  >
+                    <Dices className="h-4 w-4" aria-hidden="true" />
+                    <span>Spin Again (25T)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('holo');
+                      handleResetForAnother();
+                    }}
+                    className="btn-arcade btn-arcade-cyan rounded-xl px-5 py-2.5 text-sm"
+                  >
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    <span>Holo-Glass Vending</span>
                   </button>
                 </div>
               </div>
@@ -1803,10 +1868,9 @@ export default function VibePrizeMachine({ earnGames }: Props) {
           )}
         </div>
 
-        {/* Bottom Tactile Control Deck (Primary Vend / Open Flap CTA + Optional Mystery Mix) */}
+        {/* Bottom Tactile 3D Arcade Action Deck */}
         <div className="border-t border-indigo-300/20 bg-[#17143c]/96 px-4 py-4 sm:px-6">
           <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-            {/* Status + Mystery Mix Selector (Always Random!) */}
             <div className="flex flex-col items-center gap-2 text-center md:items-start md:text-left">
               <p role="status" className="text-xs font-bold text-cyan-200 sm:text-sm">
                 {statusMsg}
@@ -1819,7 +1883,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                   value={mysteryPool}
                   disabled={isBusy || phase === 'ready'}
                   onChange={(e) => setMysteryPool(e.target.value as SpriteSeriesId | 'all')}
-                  aria-label="Choose mystery capsule pool"
+                  aria-label="Choose mystery sprite pool"
                   className="rounded-lg border border-indigo-300/30 bg-[#100d2a] px-2.5 py-1 text-xs font-semibold text-white outline-none focus:border-cyan-400"
                 >
                   <option value="all">All 3,600 Mystery Sprites (Pure Random!)</option>
@@ -1830,42 +1894,53 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                   ))}
                 </select>
                 <span className="text-[11px] text-indigo-300/80">
-                  50 Tokens &middot; Dupes +{DUPLICATE_REFUND}
+                  {mode === 'holo'
+                    ? `50 Tokens · Dupes +${DUPLICATE_REFUND}`
+                    : '25 Tokens · Win Sprites, Gold Rare+ & +100 Jackpots!'}
                 </span>
               </div>
             </div>
 
-            {/* Giant Tactile 3D Arcade Action Button */}
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              {phase === 'ready' ? (
-                <button
-                  type="button"
-                  onClick={handleOpenPickupFlap}
-                  className="btn-arcade btn-arcade-gold animate-bounce rounded-2xl px-7 py-3.5 text-sm sm:text-base"
-                >
-                  <Gift className="h-5 w-5" aria-hidden="true" />
-                  <span>PUSH OPEN PICKUP FLAP &amp; UNBOX!</span>
-                </button>
+              {mode === 'holo' ? (
+                phase === 'ready' ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenHoloPickup}
+                    className="btn-arcade btn-arcade-gold animate-bounce rounded-2xl px-7 py-3.5 text-sm sm:text-base"
+                  >
+                    <Gift className="h-5 w-5" aria-hidden="true" />
+                    <span>TAP DELIVERY BAY TO UNBOX!</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isBusy || !canAffordHolo}
+                    onClick={() => startHoloVend()}
+                    className={`btn-arcade rounded-2xl px-7 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:text-base ${
+                      isFreeStarter ? 'btn-arcade-mint' : 'btn-arcade-cyan'
+                    }`}
+                  >
+                    <CreditCard className="h-5 w-5" aria-hidden="true" />
+                    <span>
+                      {isBusy
+                        ? 'Vending Mystery Cube...'
+                        : isFreeStarter
+                          ? 'Use Free Welcome Tap!'
+                          : `Tap Vibe Card (${CAPSULE_COST} Tokens)`}
+                    </span>
+                  </button>
+                )
               ) : (
                 <button
                   type="button"
-                  disabled={isBusy || !canAfford}
-                  onClick={() => startVend()}
-                  className={`btn-arcade rounded-2xl px-7 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:text-base ${
-                    isFreeStarter ? 'btn-arcade-mint' : 'btn-arcade-gold'
-                  }`}
+                  disabled={isBusy || !canAffordLotto}
+                  onClick={startLottoSpin}
+                  className="btn-arcade btn-arcade-pink rounded-2xl px-7 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
                 >
-                  {machineStyle === 'spiral' ? (
-                    <Coins className="h-5 w-5" aria-hidden="true" />
-                  ) : (
-                    <CreditCard className="h-5 w-5" aria-hidden="true" />
-                  )}
+                  <Dices className="h-5 w-5" aria-hidden="true" />
                   <span>
-                    {isBusy
-                      ? 'Vending Mystery Capsule...'
-                      : isFreeStarter
-                        ? `Use Free Welcome ${machineStyle === 'spiral' ? 'Quarter' : 'Tap'}!`
-                        : `${activeStyleMeta.payment} (${CAPSULE_COST} Tokens)`}
+                    {isBusy ? 'Tumbling Lotto Balls...' : `Spin Lotto & Wheel (${LOTTO_COST} Tokens)`}
                   </span>
                 </button>
               )}
@@ -1883,38 +1958,44 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       </section>
 
       {/* ================================================================= */}
-      {/* 2. QUICK EARN TOKENS — CARNIVAL MIDWAY & ARCADE STRIP             */}
+      {/* 2. EARN FREE TOKENS & CARNIVAL MIDWAY STRIP                       */}
       {/* ================================================================= */}
       <section className="studio-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
-              Need More Quarters? Win Free Tokens at the Carnival &amp; Arcade
+              Win Free Tokens in Originals &mdash; Multiply Them in Carnival Booths!
             </h2>
             <p className="text-xs text-indigo-200/80">
-              Every run pays out free Vibe Tokens straight into your wallet &mdash; Stacker Row 15 pays +100!
+              Play 16 free Arcade Originals to fill your wallet, then hit Stacker Tower (+120), Neon Claw (+65), or Coin Dozer (10 Tokens/play)!
             </p>
           </div>
-          <a
-            href="/play"
-            className="btn-arcade btn-arcade-cyan rounded-xl px-3.5 py-2 text-xs"
-          >
+          <a href="/play" className="btn-arcade btn-arcade-cyan rounded-xl px-3.5 py-2 text-xs">
             <span>All 19 Games</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
 
         <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {earnGames.map((game) => (
-            <a
-              key={game.id}
-              href={`/play/${game.id}`}
-              className="group flex items-center justify-between gap-2 rounded-xl border border-indigo-300/20 bg-[#121032]/90 px-3.5 py-2.5 text-xs font-bold text-indigo-100 transition hover:-translate-y-0.5 hover:border-amber-300/60 hover:bg-[#1c194a] hover:text-amber-200"
-            >
-              <span className="truncate">{game.title}</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-300 transition group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
-          ))}
+          {earnGames.map((game) => {
+            const isCarnival = ['stacker-tower', 'neon-claw', 'coin-dozer'].includes(game.id);
+            return (
+              <a
+                key={game.id}
+                href={`/play/${game.id}`}
+                className={`group flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 ${
+                  isCarnival
+                    ? 'border-amber-300/35 bg-[#1d174a]/90 text-amber-100 hover:border-amber-300'
+                    : 'border-indigo-300/20 bg-[#121032]/90 text-indigo-100 hover:border-emerald-300/60 hover:text-emerald-200'
+                }`}
+              >
+                <span className="truncate">{game.title}</span>
+                <span className="shrink-0 text-[10px] font-extrabold opacity-80">
+                  {isCarnival ? '10T' : 'FREE'}
+                </span>
+              </a>
+            );
+          })}
         </div>
       </section>
 
@@ -1924,12 +2005,13 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       <WeeklyDropBanner
         onSpinWeekly={() => {
           setMysteryPool('club');
+          setMode('holo');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
 
       {/* ================================================================= */}
-      {/* 4. FULL 3,600-SPRITE COLLECTION VAULT (CLEANLY BELOW MACHINE)     */}
+      {/* 4. FULL 3,600-SPRITE VAULT WITH CHARACTER LORE CARDS              */}
       {/* ================================================================= */}
       <section id="sprite-vault" className="studio-card scroll-mt-20 rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1941,9 +2023,8 @@ export default function VibePrizeMachine({ earnGames }: Props) {
               </span>
             </h2>
             <p className="mt-0.5 text-xs text-indigo-200/80">
-              {equippedSprite
-                ? `Active Header Avatar: ${equippedSprite.name} (${formatNum(equippedSprite.number)})`
-                : 'Vend mystery capsules above to discover living sprites and bring them home to Sprite World!'}
+              Click any sprite to inspect its personality, favorite item, and backstory!
+              {equippedSprite ? ` Active Avatar: ${equippedSprite.name}` : ''}
             </p>
           </div>
 
@@ -1971,6 +2052,65 @@ export default function VibePrizeMachine({ earnGames }: Props) {
             </button>
           </div>
         </div>
+
+        {/* Inline Character Bio Drawer when clicking any Sprite in the Vault */}
+        {inspectedSprite && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-cyan-400/40 bg-[#121036] p-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-indigo-300/25 bg-[#1b1749]">
+                <SpriteAvatar
+                  sprite={inspectedSprite}
+                  className="h-14 w-14"
+                  locked={!Boolean(hydrated && wallet?.unlocked[inspectedSprite.id])}
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-display text-base font-extrabold text-white">
+                    {inspectedSprite.name}
+                  </span>
+                  <span className="text-xs font-bold tabular-nums text-indigo-300">
+                    {formatNum(inspectedSprite.number)}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
+                      PERSONALITY_META[inspectedSprite.personality].badgeClass
+                    }`}
+                  >
+                    {PERSONALITY_META[inspectedSprite.personality].label}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                    <Heart className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                    <span>{inspectedSprite.favoriteItem}</span>
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-indigo-100/90">
+                  {inspectedSprite.backstory}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {Boolean(hydrated && wallet?.unlocked[inspectedSprite.id]) && (
+                <button
+                  type="button"
+                  onClick={() => handleEquip(inspectedSprite.id)}
+                  className="btn-arcade btn-arcade-mint rounded-xl px-3 py-1.5 text-xs"
+                >
+                  <span>
+                    {wallet?.equippedSpriteId === inspectedSprite.id ? 'Equipped' : 'Equip Avatar'}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setInspectedSprite(null)}
+                className="btn-arcade btn-arcade-indigo rounded-xl px-3 py-1.5 text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Series Filter Chips */}
         <div className="mt-4 flex flex-wrap gap-1.5">
@@ -2032,7 +2172,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                 setVaultSearch(e.target.value);
                 setVaultPage(1);
               }}
-              placeholder="Search axolotl, shiba, boba, wizard, crown..."
+              placeholder="Search name, personality (hyper, shy, foodie), or favorite item..."
               aria-label="Search 3,600 sprites"
               className="w-full rounded-xl border border-indigo-300/25 bg-[#100d2a] py-2 pl-8 pr-3 text-xs text-white placeholder-indigo-300/50 focus:border-cyan-400 focus:outline-none"
             />
@@ -2083,16 +2223,26 @@ export default function VibePrizeMachine({ earnGames }: Props) {
             const owned = count > 0;
             const equipped = hydrated && wallet?.equippedSpriteId === sprite.id;
             const rarity = RARITY_CONFIG[sprite.rarity];
+            const pers = PERSONALITY_META[sprite.personality];
 
             return (
               <div
                 key={sprite.id}
-                className={`flex flex-col items-center justify-between rounded-2xl border p-3 text-center transition ${
+                onClick={() => setInspectedSprite(sprite)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setInspectedSprite(sprite);
+                  }
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-between rounded-2xl border p-3 text-center transition ${
                   equipped
                     ? 'border-emerald-300 bg-emerald-500/18 shadow-lg shadow-emerald-500/20'
                     : owned
                       ? 'border-cyan-300/40 bg-[#1a1844] hover:-translate-y-0.5 hover:border-amber-300/60'
-                      : 'border-indigo-300/12 bg-[#110f2d]/80 opacity-85'
+                      : 'border-indigo-300/12 bg-[#110f2d]/80 opacity-85 hover:border-indigo-300/35'
                 }`}
               >
                 <div className="flex w-full items-center justify-between text-[10px] font-bold tabular-nums text-indigo-300/75">
@@ -2111,32 +2261,23 @@ export default function VibePrizeMachine({ earnGames }: Props) {
                 <div className="mt-1.5 w-full truncate text-xs font-bold text-white">
                   {sprite.name}
                 </div>
-                <span
-                  className={`mt-1 rounded-full border px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${rarity.badgeClass}`}
-                >
-                  {rarity.label}
-                </span>
-
-                {owned && (
-                  <button
-                    type="button"
-                    onClick={() => handleEquip(sprite.id)}
-                    disabled={equipped}
-                    className={`mt-2 w-full rounded-lg px-2 py-1 text-[10.5px] font-extrabold transition ${
-                      equipped
-                        ? 'bg-emerald-400 text-slate-950'
-                        : 'border border-indigo-300/25 bg-[#100d2a] text-indigo-100 hover:border-emerald-300 hover:text-emerald-300'
-                    }`}
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-1">
+                  <span
+                    className={`rounded-full border px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase tracking-wide ${rarity.badgeClass}`}
                   >
-                    {equipped ? 'Equipped' : 'Equip'}
-                  </button>
-                )}
+                    {rarity.label}
+                  </span>
+                  <span
+                    className={`rounded-full border px-1.5 py-0.5 text-[8.5px] font-bold ${pers.badgeClass}`}
+                  >
+                    {pers.label}
+                  </span>
+                </div>
               </div>
             );
           })}
         </div>
 
-        {/* Pagination */}
         {totalPages > 1 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-indigo-300/18 pt-4 text-xs">
             <span className="font-semibold tabular-nums text-indigo-200/80">

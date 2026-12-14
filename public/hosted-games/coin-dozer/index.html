@@ -3,51 +3,76 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-<title>Neon Coin Dozer — VibeArcade Carnival Machine</title>
+<title>Neon Coin Dozer — VibeArcade Carnival Booth</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 0%, #241957 0%, #100e26 70%); color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
   .wrap { display: flex; flex-direction: column; align-items: center; height: 100%; padding: 10px 12px 12px; gap: 8px; }
   .hud { width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
-  .pill { background: #0e1628; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  .pill { background: rgba(24,20,58,0.92); border: 1.5px solid rgba(165,180,252,0.28); border-radius: 10px; padding: 5px 10px; font-size: 11.5px; font-weight: 800; color: #c7d2fe; }
   .pill strong { color: #34d399; margin-left: 4px; font-variant-numeric: tabular-nums; }
-  .pill.gold strong { color: #fbbf24; }
+  .pill.gold strong { color: #fde047; }
+  .pill.cyan strong { color: #67e8f9; }
   .stage { position: relative; flex: 1; width: 100%; max-width: 520px; min-height: 0; }
-  canvas { display: block; width: 100%; height: 100%; border-radius: 16px; border: 2px solid rgba(251,191,36,0.3); background: #0b1121; touch-action: none; cursor: crosshair; }
-  button { background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
-  .hint { font-size: 11px; color: #64748b; text-align: center; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 16px; border: 2px solid rgba(251,191,36,0.45); background: #151238; touch-action: none; cursor: crosshair; }
+  button { background: linear-gradient(180deg,#312e81,#1e1b4b); color: #f8fafc; border: 1px solid rgba(165,180,252,0.35); border-radius: 10px; padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #0f0d2b; }
+  button.gold { background: linear-gradient(180deg,#fde047,#f59e0b); color: #1e1304; border-color: rgba(254,249,195,0.7); box-shadow: 0 4px 0 #b45309; }
+  button:active { transform: translateY(2px); }
+  .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(12,10,32,0.88); backdrop-filter: blur(7px); border-radius: 16px; text-align: center; padding: 20px; border: 2px solid rgba(251,191,36,0.45); }
+  .overlay.show { display: flex; }
+  .overlay h2 { font-size: 23px; font-weight: 900; color: #fde047; }
+  .overlay p { font-size: 13px; color: #e0e7ff; max-width: 300px; line-height: 1.45; }
+  .err { color: #fda4af; font-size: 12px; font-weight: 700; min-height: 16px; }
+  .hint { font-size: 11px; color: #a5b4fc; text-align: center; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hud">
     <div class="pills">
-      <div class="pill gold">Quarters<strong id="coinsEl">30</strong></div>
+      <div class="pill gold">Wallet<strong id="walletEl">--</strong></div>
+      <div class="pill cyan">Quarters<strong id="coinsEl">0</strong></div>
       <div class="pill">Pushed<strong id="pushedEl">0</strong></div>
       <div class="pill">Score<strong id="scoreEl">0</strong></div>
     </div>
     <div style="display:flex;gap:6px">
       <button id="muteBtn" type="button">SFX On</button>
-      <button id="refillBtn" type="button">+15 Quarters</button>
+      <button id="buyBtn" class="gold" type="button">+20 Quarters (10T)</button>
     </div>
   </div>
-  <div class="stage"><canvas id="c"></canvas></div>
-  <div class="hint">Click or tap anywhere along the top shelf to drop Vibe Quarters &amp; shove coin stacks + Mystery Cubes over the front lip!</div>
+  <div class="stage">
+    <canvas id="c"></canvas>
+    <div class="overlay show" id="buyOverlay">
+      <h2>NEON COIN DOZER</h2>
+      <p>Exchange <strong>10 Vibe Tokens</strong> for <strong>20 Boardwalk Quarters</strong>! Shove coins, cyan gems, and pink <strong>? Mystery Cubes</strong> over the chute for real token payouts.</p>
+      <div class="err" id="errEl"></div>
+      <button id="startBuyBtn" class="gold" style="padding:12px 22px;font-size:14px" type="button">BUY 20 QUARTERS (10 TOKENS)</button>
+      <button id="earnBtn" style="display:none;font-size:11.5px;padding:7px 14px" type="button">Earn Free Tokens in Arcade &rarr;</button>
+    </div>
+  </div>
+  <div class="hint">Tap along the top shelf to drop Quarters &amp; shove coin stacks, gems &amp; ? Mystery Cubes over the front lip!</div>
 </div>
 <script>
 (() => {
+  const PACK_COST = 10;
+  const PACK_QUARTERS = 20;
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
+  const walletEl = document.getElementById('walletEl');
   const coinsEl = document.getElementById('coinsEl');
   const pushedEl = document.getElementById('pushedEl');
   const scoreEl = document.getElementById('scoreEl');
+  const buyOverlay = document.getElementById('buyOverlay');
+  const errEl = document.getElementById('errEl');
+  const earnBtn = document.getElementById('earnBtn');
   const muteBtn = document.getElementById('muteBtn');
 
   let W = 480, H = 440, wallL = 44, wallR = 436, lipY = 390, pushBaseY = 92;
   let pusherY = 120, prevPusherY = 120, pusherPhase = 0;
-  let quarters = 30, pushedCount = 0, score = 0, tokenBucket = 0, muted = false;
+  let quarters = 0, pushedCount = 0, score = 0, tokenBucket = 0, muted = false;
   let items = [], sparks = [], floaters = [], pointerX = 240, audioCtx = null;
+  let walletTokens = null, pendingSpendCb = null, spendReqId = 0;
 
   function clink(f = 1350) {
     if (muted) return;
@@ -56,12 +81,78 @@
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.type = 'sine'; o.frequency.value = f + Math.random() * 240;
-      g.gain.setValueAtTime(0.04, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.045, audioCtx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
       o.connect(g); g.connect(audioCtx.destination);
       o.start(); o.stop(audioCtx.currentTime + 0.09);
     } catch {}
   }
+
+  function setWalletDisplay(val) {
+    walletTokens = typeof val === 'number' ? val : 0;
+    walletEl.textContent = walletTokens.toLocaleString();
+  }
+
+  function requestWallet() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'VIBEARCADE_REQUEST_WALLET' }, window.location.origin);
+      } else {
+        const raw = localStorage.getItem('vibearcade_wallet_v1');
+        setWalletDisplay(raw ? JSON.parse(raw).tokens : 60);
+      }
+    } catch {}
+  }
+
+  function buyQuarters() {
+    errEl.textContent = '';
+    earnBtn.style.display = 'none';
+    const done = (ok) => {
+      if (!ok) {
+        errEl.textContent = 'Need 10 Vibe Tokens! Play free Arcade Originals to reload.';
+        earnBtn.style.display = 'inline-block';
+        buyOverlay.classList.add('show');
+        clink(220);
+        return;
+      }
+      quarters += PACK_QUARTERS;
+      coinsEl.textContent = quarters;
+      buyOverlay.classList.remove('show');
+      clink(1600); setTimeout(() => clink(1980), 80);
+    };
+    if (window.parent && window.parent !== window) {
+      spendReqId++;
+      pendingSpendCb = done;
+      window.parent.postMessage({
+        type: 'VIBEARCADE_SPEND',
+        amount: PACK_COST,
+        reason: 'Coin Dozer (20 Quarters)',
+        source: 'coin-dozer',
+        requestId: spendReqId
+      }, window.location.origin);
+    } else {
+      try {
+        const raw = localStorage.getItem('vibearcade_wallet_v1');
+        const w = raw ? JSON.parse(raw) : { tokens: 60 };
+        if ((w.tokens || 0) >= PACK_COST) {
+          w.tokens -= PACK_COST;
+          localStorage.setItem('vibearcade_wallet_v1', JSON.stringify(w));
+          setWalletDisplay(w.tokens);
+          done(true);
+        } else done(false);
+      } catch { done(true); }
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== window.location.origin || !e.data) return;
+    if (e.data.type === 'VIBEARCADE_WALLET') setWalletDisplay(e.data.tokens);
+    else if (e.data.type === 'VIBEARCADE_SPEND_RESULT') {
+      setWalletDisplay(e.data.tokens);
+      const fn = pendingSpendCb; pendingSpendCb = null;
+      if (fn) fn(Boolean(e.data.ok));
+    }
+  });
 
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect();
@@ -77,21 +168,24 @@
 
   function seedTable() {
     items = [];
-    for (let i = 0; i < 42; i++) {
-      const isSpecial = i % 11 === 0;
+    for (let i = 0; i < 44; i++) {
+      const isSpecial = i % 10 === 0;
       items.push({
         x: wallL + 22 + Math.random() * (wallR - wallL - 44),
         y: pushBaseY + 55 + Math.random() * (lipY - pushBaseY - 72),
         vx: 0, vy: 0,
         r: isSpecial ? 17 : 13,
-        kind: isSpecial ? (i % 22 === 0 ? 'cube' : 'gem') : 'coin',
-        val: isSpecial ? (i % 22 === 0 ? 10 : 5) : 1,
+        kind: isSpecial ? (i % 20 === 0 ? 'cube' : 'gem') : 'coin',
+        val: isSpecial ? (i % 20 === 0 ? 12 : 6) : 1,
       });
     }
   }
 
   function dropCoin(x) {
-    if (quarters <= 0) return;
+    if (quarters <= 0) {
+      buyOverlay.classList.add('show');
+      return;
+    }
     quarters--;
     coinsEl.textContent = quarters;
     const cx = Math.max(wallL + 16, Math.min(wallR - 16, x));
@@ -109,13 +203,11 @@
     dropCoin(pointerX);
   });
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); dropCoin(pointerX || W / 2); }
+    if (e.code === 'Space' && !buyOverlay.classList.contains('show')) { e.preventDefault(); dropCoin(pointerX || W / 2); }
   });
-  document.getElementById('refillBtn').addEventListener('click', () => {
-    quarters = Math.min(40, quarters + 15);
-    coinsEl.textContent = quarters;
-    clink(1600);
-  });
+  document.getElementById('buyBtn').addEventListener('click', buyQuarters);
+  document.getElementById('startBuyBtn').addEventListener('click', buyQuarters);
+  earnBtn.addEventListener('click', () => { try { window.top.location.href = '/play'; } catch { window.location.href = '/play'; } });
   muteBtn.addEventListener('click', () => { muted = !muted; muteBtn.textContent = muted ? 'Muted' : 'SFX On'; });
 
   let last = performance.now(), scoreTimer = 0;
@@ -123,13 +215,11 @@
     const dt = Math.min(0.035, (now - last) / 1000);
     last = now;
 
-    // Reciprocating chrome dozer bar
     pusherPhase += dt * 1.85;
     prevPusherY = pusherY;
     pusherY = pushBaseY + 34 + Math.sin(pusherPhase) * 32;
     const pushDelta = Math.max(0, pusherY - prevPusherY);
 
-    // Move & push items
     for (const a of items) {
       if (a.y - a.r < pusherY) {
         a.y = pusherY + a.r;
@@ -141,7 +231,6 @@
       if (a.x > wallR - a.r) { a.x = wallR - a.r; a.vx = -Math.abs(a.vx) * 0.4; }
     }
 
-    // Chain-reaction circle collisions (3 solver passes so dense coin stacks push smoothly!)
     for (let pass = 0; pass < 3; pass++) {
       for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
@@ -152,8 +241,7 @@
           if (d < minD) {
             const ov = (minD - d) * 0.52;
             const nx = dx / d, ny = dy / d;
-            a.x -= nx * ov; a.y -= ny * ov;
-            b.x += nx * ov; b.y += ny * ov;
+            a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
             if (b.y > a.y) b.vy += ov * 18;
             else a.vy += ov * 18;
           }
@@ -161,33 +249,31 @@
       }
     }
 
-    // Collect items pushed over front lip!
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       if (it.y > lipY + 6) {
         pushedCount++;
-        const pts = it.kind === 'cube' ? 300 : it.kind === 'gem' ? 150 : 25;
+        const pts = it.kind === 'cube' ? 350 : it.kind === 'gem' ? 160 : 25;
         score += pts;
-        quarters = Math.min(60, quarters + (it.kind === 'coin' ? 1 : 3));
+        quarters = Math.min(60, quarters + (it.kind === 'coin' ? 1 : 2));
         tokenBucket += it.val;
         pushedEl.textContent = pushedCount;
         coinsEl.textContent = quarters;
         scoreEl.textContent = score.toLocaleString();
         clink(it.kind === 'cube' ? 980 : 1550);
-        floaters.push({ x: it.x, y: lipY - 8, text: it.kind === 'cube' ? 'PRIZE +10!' : '+' + pts, color: it.kind === 'cube' ? '#f472b6' : '#fde047', life: 0 });
+        floaters.push({ x: it.x, y: lipY - 8, text: it.kind === 'cube' ? 'CUBE +12!' : it.kind === 'gem' ? 'GEM +6!' : '+' + pts, color: it.kind === 'cube' ? '#f472b6' : '#fde047', life: 0 });
         for (let k = 0; k < 8; k++) {
-          sparks.push({ x: it.x, y: lipY, vx: (Math.random() - 0.5) * 140, vy: -50 - Math.random() * 90, color: it.kind === 'cube' ? '#f472b6' : '#fbbf24', life: 0 });
+          sparks.push({ x: it.x, y: lipY, vx: (Math.random() - 0.5) * 140, vy: -50 - Math.random() * 90, color: it.kind === 'cube' ? '#f472b6' : '#fde047', life: 0 });
         }
         items.splice(i, 1);
 
-        if (tokenBucket >= 8) {
-          const reward = Math.min(25, tokenBucket);
+        if (tokenBucket >= 6) {
+          const reward = Math.min(35, tokenBucket);
           tokenBucket = 0;
-          try { window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: reward, source: 'coin-dozer' }, window.location.origin); } catch {}
+          try { window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: reward, reason: 'Coin Dozer Payout', source: 'coin-dozer' }, window.location.origin); } catch {}
         }
-        // Keep prize cubes cycling onto the shelf
-        if (Math.random() < 0.12) {
-          items.push({ x: wallL + 30 + Math.random() * (wallR - wallL - 60), y: pushBaseY + 42, vx: 0, vy: 20, r: 17, kind: Math.random() < 0.5 ? 'cube' : 'gem', val: 6 });
+        if (Math.random() < 0.14) {
+          items.push({ x: wallL + 30 + Math.random() * (wallR - wallL - 60), y: pushBaseY + 42, vx: 0, vy: 20, r: 17, kind: Math.random() < 0.5 ? 'cube' : 'gem', val: 8 });
         }
       }
     }
@@ -198,22 +284,18 @@
       try { window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'coin-dozer', score }, window.location.origin); } catch {}
     }
 
-    // Draw arcade pusher deck
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#0e172a';
+    ctx.fillStyle = '#1b1646';
     ctx.fillRect(wallL, pushBaseY - 24, wallR - wallL, lipY - pushBaseY + 24);
-    ctx.strokeStyle = 'rgba(251,191,36,0.28)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(253,224,71,0.4)'; ctx.lineWidth = 2;
     ctx.strokeRect(wallL, pushBaseY - 24, wallR - wallL, lipY - pushBaseY + 24);
 
-    // Drop target preview coin
     const dropX = Math.max(wallL + 16, Math.min(wallR - 16, pointerX || W / 2));
-    ctx.fillStyle = 'rgba(251,191,36,0.35)';
+    ctx.fillStyle = 'rgba(253,224,71,0.4)';
     ctx.beginPath(); ctx.arc(dropX, pushBaseY - 12, 11, 0, Math.PI * 2); ctx.fill();
 
-    // Glowing front payout chute lip
     const lipGrad = ctx.createLinearGradient(0, lipY, 0, H);
-    lipGrad.addColorStop(0, '#064e3b');
-    lipGrad.addColorStop(1, '#042f2e');
+    lipGrad.addColorStop(0, '#065f46'); lipGrad.addColorStop(1, '#064e3b');
     ctx.fillStyle = lipGrad;
     ctx.fillRect(wallL, lipY, wallR - wallL, H - lipY);
     ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
@@ -221,15 +303,13 @@
     ctx.fillStyle = '#6ee7b7'; ctx.font = '800 11px Inter, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('PAYOUT CHUTE — PUSH OVER THIS LINE!', W / 2, lipY + 26);
 
-    // Chrome sliding dozer ledge
     const pg = ctx.createLinearGradient(0, pushBaseY - 24, 0, pusherY);
-    pg.addColorStop(0, '#1e293b'); pg.addColorStop(0.85, '#334155'); pg.addColorStop(1, '#fbbf24');
+    pg.addColorStop(0, '#312e81'); pg.addColorStop(0.85, '#4338ca'); pg.addColorStop(1, '#fbbf24');
     ctx.fillStyle = pg;
     ctx.fillRect(wallL + 2, pushBaseY - 24, wallR - wallL - 4, pusherY - (pushBaseY - 24));
     ctx.fillStyle = '#fde047';
     ctx.fillRect(wallL + 2, pusherY - 5, wallR - wallL - 4, 5);
 
-    // Draw coins & prizes
     for (const it of items) {
       if (it.kind === 'cube') {
         ctx.fillStyle = '#ec4899'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4;
@@ -249,7 +329,6 @@
       }
     }
 
-    // Sparks & floating payouts
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]; s.life += dt;
       if (s.life > 0.5) { sparks.splice(i, 1); continue; }
@@ -271,6 +350,7 @@
   window.addEventListener('resize', resize);
   resize();
   seedTable();
+  requestWallet();
   requestAnimationFrame(loop);
 })();
 </script>

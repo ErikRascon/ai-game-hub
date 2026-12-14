@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   ARCADE_SPRITES,
+  PERSONALITY_META,
   RARITY_CONFIG,
   SPRITE_SERIES,
   getSeriesMeta,
@@ -844,6 +845,45 @@ export default function SpriteWorldHabitat() {
     setWallet(updated);
     setStatusMsg(`Equipped ${selectedSprite.name} as your header avatar!`);
   }
+
+  function handleGiftFavoriteItem() {
+    if (!selectedSprite) return;
+    const target = actorsRef.current.find((a) => a.sprite.id === selectedSprite.id);
+    if (!target) return;
+    target.hopVel = 260;
+    target.state = 'happy';
+    target.stateTimer = 2.6;
+    target.emote = 'MY FAVE ♥';
+    target.emoteTimer = 2.8;
+    spawnBurst(target.x, target.y - target.size * 0.5, '#fbbf24', '♥ FAVE!', true);
+    playChirp(0);
+    window.setTimeout(() => playChirp(2), 90);
+    window.setTimeout(() => playChirp(4), 180);
+    window.setTimeout(() => playChirp(5), 270);
+    setPetCount((c) => c + 1);
+    setStatusMsg(
+      `Gave ${selectedSprite.name} its favorite ${selectedSprite.favoriteItem}! It's overjoyed!`
+    );
+  }
+
+  // Trigger a joyful biome-home cheer when switching into a sprite's favorite biome!
+  useEffect(() => {
+    if (!hydrated || actorsRef.current.length === 0) return;
+    let homeCount = 0;
+    for (const a of actorsRef.current) {
+      if (getSeriesMeta(a.sprite.series).biome === biome) {
+        a.hopVel = 185 + Math.random() * 55;
+        a.emote = 'HOME ♥';
+        a.emoteTimer = 2.4;
+        homeCount++;
+      }
+    }
+    if (homeCount > 0) {
+      setStatusMsg(
+        `${homeCount} ${homeCount === 1 ? 'sprite feels' : 'sprites feel'} right at home in ${BIOMES.find((b) => b.id === biome)?.name}!`
+      );
+    }
+  }, [biome, hydrated]);
 
   // Main 60fps Canvas World Engine
   useEffect(() => {
@@ -1685,9 +1725,11 @@ export default function SpriteWorldHabitat() {
           }
         }
 
-        // Priority 1: Chase nearest Treat!
+        // Priority 1: Chase nearest Treat! (Foodies smell treats from nearly across the entire world!)
+        const pMeta = PERSONALITY_META[a.sprite.personality];
+        const isFoodie = a.sprite.personality === 'foodie';
         let targetTreatIdx = -1;
-        let bestDist = 270;
+        let bestDist = isFoodie ? 480 : 270;
         for (let tIdx = 0; tIdx < treats.length; tIdx++) {
           const d = Math.hypot(treats[tIdx].x - a.x, treats[tIdx].y - a.y);
           if (d < bestDist) {
@@ -1702,18 +1744,19 @@ export default function SpriteWorldHabitat() {
           const dx = tr.x - a.x;
           const dy = tr.y - a.y;
           const dist = Math.hypot(dx, dy) || 1;
-          a.vx = (dx / dist) * 95;
-          a.vy = (dy / dist) * 95;
+          const chaseSpd = isFoodie ? 142 : 95 * pMeta.speedMult;
+          a.vx = (dx / dist) * chaseSpd;
+          a.vy = (dy / dist) * chaseSpd;
           a.facing = a.vx >= 0 ? 1 : -1;
           if (a.emoteTimer <= 0) {
-            a.emote = '!';
-            a.emoteTimer = 0.8;
+            a.emote = isFoodie ? 'YUM!!' : '!';
+            a.emoteTimer = 0.9;
           }
           if (dist < 22) {
             treats.splice(targetTreatIdx, 1);
-            a.hopVel = 205;
-            a.emote = '♥';
-            a.emoteTimer = 1.8;
+            a.hopVel = isFoodie ? 240 : 205;
+            a.emote = isFoodie ? 'DELISH!' : '♥';
+            a.emoteTimer = 1.9;
             spawnBurst(tr.x, tr.y, tr.color, '♥');
             playChirp(4);
           }
@@ -1815,59 +1858,78 @@ export default function SpriteWorldHabitat() {
           }
         } else if (a.stateTimer <= 0) {
           a.stationId = null;
+          const pers = a.sprite.personality;
           const roll = Math.random();
-          if (roll < 0.34 && stations.length > 0) {
-            // Autonomously visit a Biome Play-Station!
-            const pick = stations[Math.floor(Math.random() * stations.length)];
+          const stationChance = pers === 'showoff' || pers === 'dreamer' || pers === 'foodie' ? 0.44 : 0.34;
+          const tagChance = pers === 'mischievous' || pers === 'hyper' ? 0.2 : 0.09;
+          const stackChance = pers === 'showoff' || pers === 'loyal' ? 0.14 : 0.07;
+          const restChance = pers === 'chill' || pers === 'shy' ? 0.22 : 0.09;
+
+          if (roll < stationChance && stations.length > 0) {
+            // Personality-weighted Play-Station preference!
+            const preferredKinds: Record<string, StationKind[]> = {
+              showoff: ['dj-booth', 'clam-tramp', 'jump-pad', 'shroom'],
+              foodie: ['campfire', 'sunken-chest'],
+              chill: ['beanbag', 'pond', 'bubble-geyser'],
+              dreamer: ['telescope', 'bubble-geyser', 'pond'],
+              hyper: ['arcade-cab', 'clam-tramp', 'jump-pad', 'shroom'],
+              shy: ['beanbag', 'telescope', 'shroom'],
+              mischievous: ['dj-booth', 'sunken-chest', 'arcade-cab'],
+              loyal: ['campfire', 'arcade-cab', 'dj-booth'],
+            };
+            const prefs = preferredKinds[pers] || [];
+            const matching = stations.filter((s) => prefs.includes(s.kind));
+            const pickPool = matching.length > 0 && Math.random() < 0.72 ? matching : stations;
+            const pick = pickPool[Math.floor(Math.random() * pickPool.length)];
             a.state = 'station';
             a.stationId = pick.id;
             a.stateTimer = 5.5 + Math.random() * 4.0;
-          } else if (roll < 0.45 && actors.length >= 2) {
-            // Start a playful Tag Chase!
+          } else if (roll < stationChance + tagChance && actors.length >= 2) {
+            // Playful Tag Chase!
             const others = actors.filter((o) => o.sprite.id !== a.sprite.id && o.state !== 'stacked');
             if (others.length > 0) {
               const target = others[Math.floor(Math.random() * others.length)];
               a.state = 'tag-chase';
               a.targetActorId = target.sprite.id;
               a.stateTimer = 4.2;
-              a.emote = 'TAG!';
+              a.emote = pers === 'mischievous' ? 'HEHE!' : 'TAG!';
               a.emoteTimer = 2.0;
             }
-          } else if (roll < 0.53 && actors.length >= 2) {
-            // Hop onto a friend's head for a 2-sprite Totem Stack!
+          } else if (roll < stationChance + tagChance + stackChance && actors.length >= 2) {
+            // 2-Sprite Totem Stack!
             const near = actors.find(
               (o) =>
                 o.sprite.id !== a.sprite.id &&
                 o.state !== 'stacked' &&
                 !actors.some((x) => x.stackedOnId === o.sprite.id) &&
-                Math.hypot(o.x - a.x, o.y - a.y) < 120
+                Math.hypot(o.x - a.x, o.y - a.y) < 130
             );
             if (near) {
               a.state = 'stacked';
               a.stackedOnId = near.sprite.id;
               a.stateTimer = 3.8;
-              a.emote = 'STACK!';
-              a.emoteTimer = 1.8;
+              a.emote = pers === 'showoff' ? 'TA-DA!' : 'STACK!';
+              a.emoteTimer = 1.9;
               near.emote = '♥';
               near.emoteTimer = 1.6;
               playChirp(4);
             }
-          } else if (roll < 0.64) {
+          } else if (roll < stationChance + tagChance + stackChance + restChance) {
             a.state = 'rest';
             a.vx = 0;
             a.vy = 0;
-            a.stateTimer = 2.0 + Math.random() * 2.2;
-            a.emote = 'Zzz';
+            a.stateTimer = 2.2 + Math.random() * 2.4;
+            a.emote = pers === 'dreamer' ? '✦' : 'Zzz';
             a.emoteTimer = 2.2;
           } else {
             a.state = 'wander';
-            const speed = (a.sprite.motion === 'glide' ? 30 : 24) + Math.random() * 24;
+            const speed = ((a.sprite.motion === 'glide' ? 30 : 24) + Math.random() * 24) * pMeta.speedMult;
             const ang = Math.random() * Math.PI * 2;
             a.vx = Math.cos(ang) * speed;
             a.vy = Math.sin(ang) * speed * (isFloatBiome ? 0.65 : 0.44);
-            a.stateTimer = 2.2 + Math.random() * 3.0;
-            if (a.sprite.motion === 'hop' && a.hopHeight === 0 && Math.random() < 0.6) {
-              a.hopVel = 118 + Math.random() * 48;
+            a.stateTimer = 2.0 + Math.random() * 2.8;
+            if ((a.sprite.motion === 'hop' || pers === 'hyper') && a.hopHeight === 0 && Math.random() < 0.62) {
+              a.hopVel = (118 + Math.random() * 48) * (pers === 'hyper' ? 1.18 : 1);
             }
           }
         }
@@ -1892,17 +1954,86 @@ export default function SpriteWorldHabitat() {
         }
         if (Math.abs(a.vx) > 2) a.facing = a.vx >= 0 ? 1 : -1;
 
-        // Friendly passing chat bubbles
-        if (a.emoteTimer <= 0 && Math.random() < dt * 0.22) {
+        // Dynamic Personality-Driven Pairwise Sprite-to-Sprite Scenarios!
+        if (a.emoteTimer <= 0 && Math.random() < dt * 0.28) {
           for (let j = i + 1; j < actors.length; j++) {
             const b = actors[j];
-            if (Math.hypot(a.x - b.x, a.y - b.y) < 62 && b.emoteTimer <= 0) {
-              const icons = ['♥', '★', '♪', 'HI!'];
-              const pick = icons[Math.floor(Math.random() * icons.length)];
-              a.emote = pick;
-              a.emoteTimer = 1.6;
-              b.emote = pick;
-              b.emoteTimer = 1.6;
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 68 && b.emoteTimer <= 0) {
+              const pa = a.sprite.personality;
+              const pb = b.sprite.personality;
+              const midX = (a.x + b.x) / 2;
+              const midY = (a.y + b.y) / 2 - 22;
+
+              if (pa === 'mischievous' && (pb === 'shy' || pb === 'chill')) {
+                // Cheeky confetti prank!
+                a.emote = 'BOO!';
+                b.emote = 'EEK!';
+                b.hopVel = 220;
+                a.hopVel = 140;
+                spawnBurst(midX, midY, '#e879f9', 'HAHA!', true);
+                setStatusMsg(
+                  `${a.sprite.name} (Mischievous) startled ${b.sprite.name} with a cheeky prank — both started laughing!`
+                );
+              } else if (pa === 'foodie' || pb === 'foodie') {
+                // Snack Share Picnic over Favorite Item!
+                const host = pa === 'foodie' ? a : b;
+                const guest = pa === 'foodie' ? b : a;
+                host.emote = 'SNACK!';
+                guest.emote = 'YUM ♥';
+                host.hopVel = 135;
+                guest.hopVel = 145;
+                spawnBurst(midX, midY, '#fb923c', '♥');
+                setStatusMsg(
+                  `${host.sprite.name} shared its favorite ${host.sprite.favoriteItem} with ${guest.sprite.name}!`
+                );
+              } else if ((pa === 'hyper' || pa === 'showoff') && (pb === 'hyper' || pb === 'showoff')) {
+                // Rival Arcade Showdown!
+                a.emote = 'VS!';
+                b.emote = '1UP!';
+                a.hopVel = 195;
+                b.hopVel = 195;
+                spawnBurst(midX, midY, '#22d3ee', 'GG!');
+                setStatusMsg(
+                  `${a.sprite.name} & ${b.sprite.name} sparked a playful rival showdown in ${BIOMES.find((x) => x.id === activeBiome)?.name}!`
+                );
+              } else if ((pa === 'loyal' || pb === 'loyal') && (pa === 'shy' || pb === 'shy')) {
+                // Gentle comfort for Shy friend
+                const pal = pa === 'loyal' ? a : b;
+                const shyOne = pa === 'loyal' ? b : a;
+                pal.emote = '♥';
+                shyOne.emote = '>///<';
+                shyOne.hopVel = 120;
+                spawnBurst(midX, midY, '#f9a8d4', '♥♥');
+                setStatusMsg(`${pal.sprite.name} cheered up shy ${shyOne.sprite.name} with warm sparkles!`);
+              } else if (pa === 'dreamer' || pb === 'dreamer') {
+                // Cosmic Daydream together
+                a.emote = '✦';
+                b.emote = '~';
+                a.state = 'rest';
+                a.vx = 0;
+                a.vy = 0;
+                a.stateTimer = 2.0;
+                setStatusMsg(
+                  `${a.sprite.name} & ${b.sprite.name} paused to daydream about ${a.sprite.favoriteItem} together.`
+                );
+              } else if (a.sprite.series === b.sprite.series) {
+                // Same-series Besties High-Five!
+                a.emote = 'HIGH-5!';
+                b.emote = '★';
+                a.hopVel = 185;
+                b.hopVel = 185;
+                spawnBurst(midX, midY, '#fde047', '★');
+                setStatusMsg(
+                  `${getSeriesMeta(a.sprite.series).shortName} besties ${a.sprite.name} & ${b.sprite.name} traded a synchronized high-five!`
+                );
+              } else {
+                const icons = ['♥', '★', '♪', 'HI!'];
+                const pick = icons[Math.floor(Math.random() * icons.length)];
+                a.emote = pick;
+                b.emote = pick;
+              }
+              a.emoteTimer = 2.1;
+              b.emoteTimer = 2.1;
               break;
             }
           }
@@ -2337,49 +2468,67 @@ export default function SpriteWorldHabitat() {
             </p>
           </div>
 
-          {/* Selected Unlocked Sprite Inspector */}
+          {/* Selected Unlocked Sprite Character Sheet Inspector */}
           {selectedSprite && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300/20 bg-[#110e2d] px-4 py-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0e1422]">
-                  <SpriteAvatar sprite={selectedSprite} className="h-10 w-10" />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300/25 bg-[#110e2d] px-4 py-3.5">
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-indigo-300/25 bg-[#1b1749]">
+                  <SpriteAvatar sprite={selectedSprite} className="h-12 w-12" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate font-display text-sm font-bold text-white">
+                    <span className="truncate font-display text-sm font-extrabold text-white sm:text-base">
                       {selectedSprite.name}
                     </span>
-                    <span className="text-[11px] font-semibold tabular-nums text-slate-500">
+                    <span className="text-[11px] font-bold tabular-nums text-indigo-300/80">
                       #{String(selectedSprite.number).padStart(4, '0')}
                     </span>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${
+                      className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide ${
                         RARITY_CONFIG[selectedSprite.rarity].badgeClass
                       }`}
                     >
                       {RARITY_CONFIG[selectedSprite.rarity].label}
                     </span>
-                    <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                      {selectedSprite.accessoryLabel}
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold ${
+                        PERSONALITY_META[selectedSprite.personality].badgeClass
+                      }`}
+                    >
+                      {PERSONALITY_META[selectedSprite.personality].label}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                      <Heart className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                      <span>Fave: {selectedSprite.favoriteItem}</span>
                     </span>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-400">
-                    {getSeriesMeta(selectedSprite.series).name} &middot; {selectedSprite.tagline}
+                  <p className="mt-1 text-xs leading-relaxed text-indigo-100/85">
+                    {selectedSprite.backstory}
                   </p>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleEquipSelected}
-                disabled={wallet?.equippedSpriteId === selectedSprite.id}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-65"
-              >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {wallet?.equippedSpriteId === selectedSprite.id ? 'Active Avatar' : 'Equip Avatar'}
-                </span>
-              </button>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleGiftFavoriteItem}
+                  className="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-2 text-xs"
+                >
+                  <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Give {selectedSprite.favoriteItem}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleEquipSelected}
+                  disabled={wallet?.equippedSpriteId === selectedSprite.id}
+                  className="btn-arcade btn-arcade-mint rounded-xl px-3.5 py-2 text-xs disabled:opacity-60"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {wallet?.equippedSpriteId === selectedSprite.id ? 'Active Avatar' : 'Equip Avatar'}
+                  </span>
+                </button>
+              </div>
             </div>
           )}
         </div>

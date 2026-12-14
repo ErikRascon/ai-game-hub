@@ -1,6 +1,13 @@
-import { rollCapsuleSprite, type ArcadeSprite, type SpriteSeriesId } from './sprites';
+import {
+  rollCapsuleSprite,
+  type ArcadeSprite,
+  type SpriteRarity,
+  type SpriteSeriesId,
+} from './sprites';
 
 export const CAPSULE_COST = 50;
+export const LOTTO_COST = 25;
+export const CARNIVAL_ENTRY_COST = 10;
 export const DUPLICATE_REFUND = 15;
 export const DAILY_BONUS_AMOUNT = 40;
 export const WELCOME_TOKENS = 60;
@@ -73,11 +80,21 @@ export function saveWallet(wallet: VibeWallet): VibeWallet {
 }
 
 export function awardVibeTokens(amount: number): VibeWallet {
-  const safeAmount = Math.max(1, Math.min(100, Math.floor(amount)));
+  const safeAmount = Math.max(1, Math.min(150, Math.floor(amount)));
   const wallet = readWallet();
   wallet.tokens += safeAmount;
   wallet.lifetimeTokens += safeAmount;
   return saveWallet(wallet);
+}
+
+export function spendVibeTokens(amount: number): { ok: boolean; wallet: VibeWallet } {
+  const safeAmount = Math.max(1, Math.min(200, Math.floor(amount)));
+  const wallet = readWallet();
+  if (wallet.tokens < safeAmount) {
+    return { ok: false, wallet };
+  }
+  wallet.tokens -= safeAmount;
+  return { ok: true, wallet: saveWallet(wallet) };
 }
 
 export function canClaimDailyBonus(wallet: VibeWallet): boolean {
@@ -102,6 +119,44 @@ export function canClaimFreeStarter(wallet: VibeWallet | null): boolean {
   return Object.keys(wallet.unlocked).length === 0;
 }
 
+export function grantSurpriseSprite(
+  seriesId: SpriteSeriesId | 'all' = 'all',
+  options?: { minRarity?: SpriteRarity }
+): {
+  sprite: ArcadeSprite;
+  isNew: boolean;
+  refund: number;
+  wallet: VibeWallet;
+} {
+  const wallet = readWallet();
+  wallet.totalSpins += 1;
+
+  const sprite = rollCapsuleSprite(seriesId, options?.minRarity);
+  const prevCount = wallet.unlocked[sprite.id] || 0;
+  const isNew = prevCount === 0;
+  wallet.unlocked[sprite.id] = prevCount + 1;
+
+  let refund = 0;
+  if (!isNew) {
+    refund = DUPLICATE_REFUND;
+    wallet.tokens += refund;
+  } else {
+    if (!wallet.equippedSpriteId) {
+      wallet.equippedSpriteId = sprite.id;
+    }
+    try {
+      window.localStorage.setItem(NEW_SPRITE_ARRIVAL_KEY, sprite.id);
+    } catch {}
+  }
+
+  return {
+    sprite,
+    isNew,
+    refund,
+    wallet: saveWallet(wallet),
+  };
+}
+
 export function spinCapsule(
   seriesId: SpriteSeriesId | 'all' = 'all',
   options?: { freeStarter?: boolean }
@@ -121,33 +176,16 @@ export function spinCapsule(
 
   if (!isStarter) {
     wallet.tokens -= CAPSULE_COST;
-  }
-  wallet.totalSpins += 1;
-
-  const sprite = rollCapsuleSprite(seriesId);
-  const prevCount = wallet.unlocked[sprite.id] || 0;
-  const isNew = prevCount === 0;
-  wallet.unlocked[sprite.id] = prevCount + 1;
-
-  let refund = 0;
-  if (!isNew) {
-    refund = DUPLICATE_REFUND;
-    wallet.tokens += refund;
-  } else {
-    if (!wallet.equippedSpriteId) {
-      wallet.equippedSpriteId = sprite.id;
-    }
-    try {
-      window.localStorage.setItem(NEW_SPRITE_ARRIVAL_KEY, sprite.id);
-    } catch {}
+    saveWallet(wallet);
   }
 
+  const granted = grantSurpriseSprite(seriesId);
   return {
     ok: true,
-    sprite,
-    isNew,
-    refund,
-    wallet: saveWallet(wallet),
+    sprite: granted.sprite,
+    isNew: granted.isNew,
+    refund: granted.refund,
+    wallet: granted.wallet,
   };
 }
 

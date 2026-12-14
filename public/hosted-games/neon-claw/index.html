@@ -3,24 +3,26 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-<title>Neon Claw — VibeArcade Carnival Machine</title>
+<title>Neon Claw — VibeArcade Carnival Booth</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 0%, #241957 0%, #100e26 70%); color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
   .wrap { display: flex; flex-direction: column; align-items: center; height: 100%; padding: 10px 12px 12px; gap: 8px; }
   .hud { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .pills { display: flex; gap: 6px; }
-  .pill { background: #0e1628; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { background: rgba(24,20,58,0.92); border: 1.5px solid rgba(165,180,252,0.28); border-radius: 10px; padding: 5px 10px; font-size: 11.5px; font-weight: 800; color: #c7d2fe; }
   .pill strong { color: #34d399; margin-left: 4px; font-variant-numeric: tabular-nums; }
-  .pill.gold strong { color: #fbbf24; }
+  .pill.gold strong { color: #fde047; }
+  .pill.cyan strong { color: #67e8f9; }
   .stage { position: relative; flex: 1; width: 100%; max-width: 560px; min-height: 0; }
-  canvas { display: block; width: 100%; height: 100%; border-radius: 16px; border: 2px solid rgba(52,211,153,0.28); background: #0b1121; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 16px; border: 2px solid rgba(34,211,238,0.45); background: #151238; touch-action: none; }
   .deck { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  button { background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 10px 16px; font-size: 13px; font-weight: 800; cursor: pointer; }
-  button:active { transform: scale(0.96); }
-  button.primary { flex: 1; background: #10b981; color: #052e16; border: none; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; box-shadow: 0 8px 20px rgba(16,185,129,0.25); }
-  button.primary:disabled { opacity: 0.45; }
-  .toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(8,12,20,0.92); border: 1px solid rgba(251,191,36,0.45); color: #fde68a; border-radius: 99px; padding: 6px 14px; font-size: 12px; font-weight: 800; pointer-events: none; opacity: 0; transition: opacity 220ms; white-space: nowrap; }
+  button { background: linear-gradient(180deg,#312e81,#1e1b4b); color: #f8fafc; border: 1px solid rgba(165,180,252,0.35); border-radius: 12px; padding: 10px 15px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #0f0d2b; }
+  button:active:not(:disabled) { transform: translateY(2px); }
+  button.primary { flex: 1; background: linear-gradient(180deg,#6ee7b7,#10b981); color: #052e16; border-color: rgba(209,250,229,0.7); box-shadow: 0 4px 0 #047857; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  button.gold { flex: 1; background: linear-gradient(180deg,#fde047,#f59e0b); color: #1e1304; border-color: rgba(254,249,195,0.7); box-shadow: 0 4px 0 #b45309; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(18,15,48,0.95); border: 1.5px solid rgba(253,224,71,0.55); color: #fef08a; border-radius: 99px; padding: 6px 14px; font-size: 12px; font-weight: 800; pointer-events: none; opacity: 0; transition: opacity 220ms; white-space: nowrap; }
   .toast.show { opacity: 1; }
 </style>
 </head>
@@ -28,30 +30,34 @@
 <div class="wrap">
   <div class="hud">
     <div class="pills">
-      <div class="pill">Grabs<strong id="grabsEl">0</strong></div>
-      <div class="pill gold">Won<strong id="wonEl">0 Tokens</strong></div>
+      <div class="pill gold">Wallet<strong id="walletEl">--</strong></div>
+      <div class="pill cyan">Grabs Left<strong id="creditsEl">0</strong></div>
+      <div class="pill">Won<strong id="wonEl">0</strong></div>
       <div class="pill">Score<strong id="scoreEl">0</strong></div>
     </div>
     <div style="display:flex;gap:6px">
-      <button id="muteBtn" style="padding:5px 10px;font-size:12px" type="button">SFX On</button>
-      <button id="restockBtn" style="padding:5px 10px;font-size:12px" type="button">Restock Pit</button>
+      <button id="muteBtn" style="padding:5px 10px;font-size:11.5px" type="button">SFX On</button>
+      <button id="restockBtn" style="padding:5px 10px;font-size:11.5px" type="button">Restock</button>
     </div>
   </div>
   <div class="stage">
     <canvas id="c"></canvas>
-    <div class="toast" id="toast">Nice grab!</div>
+    <div class="toast" id="toast">Insert 10 Tokens for 3 Grabs!</div>
   </div>
   <div class="deck">
     <button id="leftBtn" type="button">&larr; Left</button>
-    <button id="dropBtn" class="primary" type="button">DROP CLAW (SPACE)</button>
+    <button id="dropBtn" class="gold" type="button">INSERT 10 TOKENS (3 GRABS)</button>
     <button id="rightBtn" type="button">Right &rarr;</button>
   </div>
 </div>
 <script>
 (() => {
+  const ENTRY_COST = 10;
+  const GRABS_PER_CREDIT = 3;
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
-  const grabsEl = document.getElementById('grabsEl');
+  const walletEl = document.getElementById('walletEl');
+  const creditsEl = document.getElementById('creditsEl');
   const wonEl = document.getElementById('wonEl');
   const scoreEl = document.getElementById('scoreEl');
   const toast = document.getElementById('toast');
@@ -60,14 +66,15 @@
 
   let W = 520, H = 400, chuteW = 104, floorY = 360;
   let claw = { x: 240, y: 54, open: 1, state: 'idle', holding: null, targetY: 320 };
-  let moveDir = 0, prizes = [], particles = [], grabs = 0, tokensWon = 0, score = 0, muted = false, audioCtx = null;
+  let moveDir = 0, prizes = [], particles = [], credits = 0, tokensWon = 0, score = 0, muted = false, audioCtx = null;
+  let walletTokens = null, pendingSpendCb = null, spendReqId = 0;
 
   const PRIZE_TYPES = [
     { label: 'Plush Pod', color: '#34d399', accent: '#a7f3d0', tokens: 15, pts: 150, r: 21 },
-    { label: 'Neon Capsule', color: '#38bdf8', accent: '#bae6fd', tokens: 20, pts: 220, r: 22 },
-    { label: 'Berry Orb', color: '#f472b6', accent: '#fbcfe8', tokens: 25, pts: 280, r: 21 },
-    { label: 'Gold Cube', color: '#fbbf24', accent: '#fef08a', tokens: 35, pts: 450, r: 20 },
-    { label: 'Mythic Egg', color: '#a855f7', accent: '#fde047', tokens: 50, pts: 750, r: 23, mythic: true },
+    { label: 'Neon Capsule', color: '#38bdf8', accent: '#bae6fd', tokens: 22, pts: 240, r: 22 },
+    { label: 'Berry Orb', color: '#f472b6', accent: '#fbcfe8', tokens: 28, pts: 300, r: 21 },
+    { label: 'Gold Cube', color: '#fbbf24', accent: '#fef08a', tokens: 40, pts: 480, r: 20 },
+    { label: 'Mythic Egg', color: '#a855f7', accent: '#fde047', tokens: 65, pts: 800, r: 23, mythic: true },
   ];
 
   function sfx(freq, dur = 0.08, type = 'triangle') {
@@ -88,8 +95,75 @@
     toast.textContent = msg;
     toast.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 2400);
   }
+
+  function syncButton() {
+    creditsEl.textContent = credits;
+    if (claw.state !== 'idle') {
+      dropBtn.disabled = true;
+      return;
+    }
+    dropBtn.disabled = false;
+    if (credits > 0) {
+      dropBtn.className = 'primary';
+      dropBtn.textContent = `DROP CLAW (${credits} LEFT · SPACE)`;
+    } else {
+      dropBtn.className = 'gold';
+      dropBtn.textContent = `INSERT ${ENTRY_COST} TOKENS (${GRABS_PER_CREDIT} GRABS)`;
+    }
+  }
+
+  function setWalletDisplay(val) {
+    walletTokens = typeof val === 'number' ? val : 0;
+    walletEl.textContent = walletTokens.toLocaleString();
+  }
+
+  function requestWallet() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'VIBEARCADE_REQUEST_WALLET' }, window.location.origin);
+      } else {
+        const raw = localStorage.getItem('vibearcade_wallet_v1');
+        setWalletDisplay(raw ? JSON.parse(raw).tokens : 60);
+      }
+    } catch {}
+  }
+
+  function buyCredit(cb) {
+    if (window.parent && window.parent !== window) {
+      spendReqId++;
+      pendingSpendCb = cb;
+      window.parent.postMessage({
+        type: 'VIBEARCADE_SPEND',
+        amount: ENTRY_COST,
+        reason: 'Neon Claw (3 Grabs)',
+        source: 'neon-claw',
+        requestId: spendReqId
+      }, window.location.origin);
+    } else {
+      try {
+        const raw = localStorage.getItem('vibearcade_wallet_v1');
+        const w = raw ? JSON.parse(raw) : { tokens: 60 };
+        if ((w.tokens || 0) >= ENTRY_COST) {
+          w.tokens -= ENTRY_COST;
+          localStorage.setItem('vibearcade_wallet_v1', JSON.stringify(w));
+          setWalletDisplay(w.tokens);
+          cb(true);
+        } else cb(false);
+      } catch { cb(true); }
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== window.location.origin || !e.data) return;
+    if (e.data.type === 'VIBEARCADE_WALLET') setWalletDisplay(e.data.tokens);
+    else if (e.data.type === 'VIBEARCADE_SPEND_RESULT') {
+      setWalletDisplay(e.data.tokens);
+      const fn = pendingSpendCb; pendingSpendCb = null;
+      if (fn) fn(Boolean(e.data.ok));
+    }
+  });
 
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect();
@@ -106,7 +180,7 @@
     prizes = [];
     for (let i = 0; i < 16; i++) {
       const roll = Math.random();
-      const def = roll < 0.1 ? PRIZE_TYPES[4] : roll < 0.28 ? PRIZE_TYPES[3] : PRIZE_TYPES[Math.floor(Math.random() * 3)];
+      const def = roll < 0.12 ? PRIZE_TYPES[4] : roll < 0.3 ? PRIZE_TYPES[3] : PRIZE_TYPES[Math.floor(Math.random() * 3)];
       prizes.push({
         ...def,
         x: chuteW + 34 + Math.random() * (W - chuteW - 68),
@@ -121,10 +195,25 @@
 
   function dropClaw() {
     if (claw.state !== 'idle') return;
+    if (credits <= 0) {
+      buyCredit((ok) => {
+        if (!ok) {
+          sfx(150, 0.2, 'sawtooth');
+          showToast('Need 10 Tokens! Earn free tokens in Arcade Originals.');
+          return;
+        }
+        credits += GRABS_PER_CREDIT;
+        sfx(880, 0.08); setTimeout(() => sfx(1320, 0.12), 75);
+        showToast('CLINK! 3 Claw Grabs loaded — aim & drop!');
+        syncButton();
+      });
+      return;
+    }
+    credits--;
     claw.state = 'descending';
     claw.open = 1;
     claw.targetY = floorY - 26;
-    dropBtn.disabled = true;
+    syncButton();
     sfx(260, 0.14, 'sine');
   }
 
@@ -161,39 +250,32 @@
     const dt = Math.min(0.035, (now - last) / 1000);
     last = now;
 
-    // Move claw horizontally when idle
     if (claw.state === 'idle' && moveDir !== 0) {
       claw.x = Math.max(chuteW + 26, Math.min(W - 32, claw.x + moveDir * 210 * dt));
     }
 
-    // Claw state machine
     if (claw.state === 'descending') {
       claw.y += 230 * dt;
-      // Check early contact with top prize
       let hit = null;
       for (const p of prizes) {
         if (Math.hypot(p.x - claw.x, p.y - (claw.y + 22)) < p.r + 12) { hit = p; break; }
       }
       if (hit || claw.y >= claw.targetY) {
-        claw.state = 'grabbing';
-        claw.grabTimer = 0.28;
-        sfx(420, 0.08);
+        claw.state = 'grabbing'; claw.grabTimer = 0.28; sfx(420, 0.08);
       }
     } else if (claw.state === 'grabbing') {
       claw.open = Math.max(0.25, claw.open - dt * 3.2);
       claw.grabTimer -= dt;
       if (claw.grabTimer <= 0) {
-        // Find closest prize under claw center
         let best = null, bestD = 32;
         for (const p of prizes) {
           const d = Math.hypot(p.x - claw.x, p.y - (claw.y + 20));
           if (d < bestD) { bestD = d; best = p; }
         }
         if (best) {
-          // Precision determines grip strength!
           const centered = bestD < 15;
           best.grabbed = true;
-          best.slipChance = centered ? 0.06 : 0.34;
+          best.slipChance = centered ? 0.05 : 0.3;
           claw.holding = best;
         }
         claw.state = 'ascending';
@@ -201,12 +283,9 @@
     } else if (claw.state === 'ascending') {
       claw.y -= 185 * dt;
       if (claw.holding) {
-        claw.holding.x = claw.x;
-        claw.holding.y = claw.y + 24;
+        claw.holding.x = claw.x; claw.holding.y = claw.y + 24;
         if (claw.y < H * 0.48 && Math.random() < claw.holding.slipChance * dt * 2.5) {
-          claw.holding.grabbed = false;
-          claw.holding.vy = 20;
-          claw.holding = null;
+          claw.holding.grabbed = false; claw.holding.vy = 20; claw.holding = null;
           sfx(180, 0.14, 'sawtooth');
           showToast('Oh! It slipped — aim dead center!');
         }
@@ -214,20 +293,16 @@
       if (claw.y <= 54) {
         claw.y = 54;
         claw.state = claw.holding ? 'carrying' : 'idle';
-        if (!claw.holding) { claw.open = 1; dropBtn.disabled = false; }
+        if (!claw.holding) { claw.open = 1; syncButton(); }
       }
     } else if (claw.state === 'carrying') {
       claw.x -= 210 * dt;
       if (claw.holding) { claw.holding.x = claw.x; claw.holding.y = claw.y + 24; }
       if (claw.x <= chuteW / 2) {
-        claw.x = chuteW / 2;
-        claw.state = 'releasing';
-        claw.releaseTimer = 0.35;
+        claw.x = chuteW / 2; claw.state = 'releasing'; claw.releaseTimer = 0.35;
         if (claw.holding) {
-          claw.holding.grabbed = false;
-          claw.holding.inChute = true;
-          claw.holding.vx = 0; claw.holding.vy = 40;
-          claw.holding = null;
+          claw.holding.grabbed = false; claw.holding.inChute = true;
+          claw.holding.vx = 0; claw.holding.vy = 40; claw.holding = null;
         }
       }
     } else if (claw.state === 'releasing') {
@@ -236,33 +311,24 @@
       if (claw.releaseTimer <= 0) claw.state = 'returning';
     } else if (claw.state === 'returning') {
       claw.x += 240 * dt;
-      if (claw.x >= chuteW + 50) {
-        claw.state = 'idle';
-        dropBtn.disabled = false;
-      }
+      if (claw.x >= chuteW + 50) { claw.state = 'idle'; syncButton(); }
     }
 
-    // Prize pile physics
     for (let i = prizes.length - 1; i >= 0; i--) {
       const p = prizes[i];
       if (p.grabbed) continue;
-      p.vy += 680 * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vx *= 0.96;
+      p.vy += 680 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96;
 
       if (p.inChute) {
         if (p.y > H - 10) {
-          grabs++;
-          tokensWon += p.tokens;
-          score += p.pts;
-          grabsEl.textContent = grabs;
-          wonEl.textContent = tokensWon + ' Tokens';
+          tokensWon += p.tokens; score += p.pts;
+          wonEl.textContent = '+' + tokensWon;
           scoreEl.textContent = score.toLocaleString();
           spawnSparkles(chuteW / 2, H - 40, p.color);
           sfx(660, 0.1); setTimeout(() => sfx(880, 0.14), 80);
           showToast(`WON ${p.label}! +${p.tokens} Vibe Tokens!`);
           try {
-            window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: p.tokens, source: 'neon-claw' }, window.location.origin);
+            window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: p.tokens, reason: `Neon Claw: ${p.label}`, source: 'neon-claw' }, window.location.origin);
             window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'neon-claw', score }, window.location.origin);
           } catch {}
           prizes.splice(i, 1);
@@ -276,7 +342,6 @@
       }
     }
 
-    // Simple circle-circle separation so capsules pile nicely
     for (let i = 0; i < prizes.length; i++) {
       for (let j = i + 1; j < prizes.length; j++) {
         const a = prizes[i], b = prizes[j];
@@ -287,75 +352,61 @@
         if (d < minD) {
           const push = (minD - d) * 0.5;
           const nx = dx / d, ny = dy / d;
-          a.x -= nx * push; a.y -= ny * push;
-          b.x += nx * push; b.y += ny * push;
+          a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
         }
       }
     }
 
-    // Draw machine interior
     ctx.clearRect(0, 0, W, H);
-    // Back marquee stripes
-    ctx.fillStyle = 'rgba(52,211,153,0.035)';
+    ctx.fillStyle = 'rgba(236,72,153,0.06)';
     for (let x = 0; x < W; x += 48) ctx.fillRect(x, 0, 20, H);
 
-    // Top gantry rail
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 26, W, 10);
-    ctx.fillStyle = '#34d399'; ctx.fillRect(claw.x - 16, 22, 32, 18);
+    ctx.fillStyle = '#312e81'; ctx.fillRect(0, 26, W, 10);
+    ctx.fillStyle = '#22d3ee'; ctx.fillRect(claw.x - 16, 22, 32, 18);
 
-    // Chute glass divider
-    ctx.fillStyle = 'rgba(16,185,129,0.08)';
+    ctx.fillStyle = 'rgba(34,211,238,0.12)';
     ctx.fillRect(0, H - 150, chuteW, 150);
-    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(chuteW, H - 150); ctx.lineTo(chuteW, H); ctx.stroke();
-    ctx.fillStyle = '#34d399'; ctx.font = '800 10px Inter, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#67e8f9'; ctx.font = '800 10px Inter, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('PRIZE', chuteW / 2, H - 126);
     ctx.fillText('CHUTE', chuteW / 2, H - 113);
 
-    // Floor
-    ctx.fillStyle = '#131d33'; ctx.fillRect(chuteW, floorY, W - chuteW, H - floorY);
+    ctx.fillStyle = '#1e1b4b'; ctx.fillRect(chuteW, floorY, W - chuteW, H - floorY);
 
-    // Prizes
     for (const p of prizes) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.fillStyle = p.color;
-      ctx.strokeStyle = '#070b14'; ctx.lineWidth = 2.4;
+      ctx.save(); ctx.translate(p.x, p.y);
+      ctx.fillStyle = p.color; ctx.strokeStyle = '#0f0c29'; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = p.accent;
       ctx.beginPath(); ctx.arc(0, 0, p.r * 0.85, Math.PI, 0); ctx.fill();
-      ctx.strokeStyle = '#070b14'; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#0f0c29'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(-p.r, 0); ctx.lineTo(p.r, 0); ctx.stroke();
-      // Cute sprite eyes inside capsule!
-      ctx.fillStyle = '#070b14';
+      ctx.fillStyle = '#0f0c29';
       ctx.beginPath(); ctx.arc(-5, -4, 2.2, 0, Math.PI * 2); ctx.arc(5, -4, 2.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = '900 9px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff'; ctx.font = '900 9.5px Inter, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('+' + p.tokens, 0, 11);
       ctx.restore();
     }
 
-    // Steel cable + 3-prong mechanical claw
-    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(claw.x, 38); ctx.lineTo(claw.x, claw.y); ctx.stroke();
 
     const spread = 14 + claw.open * 16;
-    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(claw.x - 6, claw.y + 4); ctx.lineTo(claw.x - spread, claw.y + 20); ctx.lineTo(claw.x - spread * 0.55, claw.y + 34);
     ctx.moveTo(claw.x + 6, claw.y + 4); ctx.lineTo(claw.x + spread, claw.y + 20); ctx.lineTo(claw.x + spread * 0.55, claw.y + 34);
     ctx.stroke();
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#f472b6';
     ctx.beginPath(); ctx.arc(claw.x, claw.y + 2, 9, 0, Math.PI * 2); ctx.fill();
 
-    // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const s = particles[i]; s.life += dt;
       if (s.life > 0.6) { particles.splice(i, 1); continue; }
       s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt;
       ctx.globalAlpha = 1 - s.life / 0.6;
-      ctx.fillStyle = s.color;
-      ctx.fillRect(s.x, s.y, 5, 5);
+      ctx.fillStyle = s.color; ctx.fillRect(s.x, s.y, 5, 5);
     }
     ctx.globalAlpha = 1;
     requestAnimationFrame(loop);
@@ -364,6 +415,8 @@
   window.addEventListener('resize', resize);
   resize();
   restock();
+  requestWallet();
+  syncButton();
   requestAnimationFrame(loop);
 })();
 </script>

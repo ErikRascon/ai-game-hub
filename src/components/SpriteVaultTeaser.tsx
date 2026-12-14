@@ -76,7 +76,7 @@ export default function SpriteVaultTeaser() {
             Collect <span className="text-amber-300">{ARCADE_SPRITES.length.toLocaleString()}</span> Living Sprites
           </h2>
           <p className="mt-1 max-w-xl text-xs text-slate-400 sm:text-sm">
-            Win free Vibe Tokens at the Carnival Midway &amp; Arcade, vend any A1&ndash;D3 coil on the Vibe Vending Machine, and watch your unlocked companions hang out in Sprite World.
+            Every sprite has its own personality, backstory &amp; favorite item &mdash; win them from Holo-Glass Vending or the 25-Token Lotto Wheel and watch them interact in Sprite World!
           </p>
         </div>
 

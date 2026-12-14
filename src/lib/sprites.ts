@@ -1,5 +1,142 @@
 export type SpriteRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type SpriteMotion = 'bob' | 'hop' | 'glide' | 'groove';
+export type SpritePersonalityId =
+  | 'hyper'
+  | 'chill'
+  | 'mischievous'
+  | 'shy'
+  | 'showoff'
+  | 'foodie'
+  | 'dreamer'
+  | 'loyal';
+
+export interface SpritePersonalityMeta {
+  id: SpritePersonalityId;
+  label: string;
+  vibe: string;
+  badgeClass: string;
+  accent: string;
+  speedMult: number;
+}
+
+export const PERSONALITY_META: Record<SpritePersonalityId, SpritePersonalityMeta> = {
+  hyper: {
+    id: 'hyper',
+    label: 'Hyper',
+    vibe: 'Zooms non-stop & challenges everyone',
+    badgeClass: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
+    accent: '#fb7185',
+    speedMult: 1.38,
+  },
+  chill: {
+    id: 'chill',
+    label: 'Chill',
+    vibe: 'Mellow lounger & cozy vibemaker',
+    badgeClass: 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200',
+    accent: '#22d3ee',
+    speedMult: 0.78,
+  },
+  mischievous: {
+    id: 'mischievous',
+    label: 'Mischievous',
+    vibe: 'Cheeky prankster & tag instigator',
+    badgeClass: 'border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-200',
+    accent: '#e879f9',
+    speedMult: 1.22,
+  },
+  shy: {
+    id: 'shy',
+    label: 'Shy',
+    vibe: 'Gentle sweetheart who loves quiet pets',
+    badgeClass: 'border-pink-300/50 bg-pink-500/20 text-pink-100',
+    accent: '#f9a8d4',
+    speedMult: 0.86,
+  },
+  showoff: {
+    id: 'showoff',
+    label: 'Showoff',
+    vibe: 'Spotlight star, DJ ace & totem stacker',
+    badgeClass: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
+    accent: '#fbbf24',
+    speedMult: 1.15,
+  },
+  foodie: {
+    id: 'foodie',
+    label: 'Foodie',
+    vibe: 'First to every snack & campfire s’more',
+    badgeClass: 'border-orange-400/50 bg-orange-500/20 text-orange-200',
+    accent: '#fb923c',
+    speedMult: 1.05,
+  },
+  dreamer: {
+    id: 'dreamer',
+    label: 'Dreamer',
+    vibe: 'Stargazer lost in cosmic daydreams',
+    badgeClass: 'border-violet-400/50 bg-violet-500/20 text-violet-200',
+    accent: '#a78bfa',
+    speedMult: 0.88,
+  },
+  loyal: {
+    id: 'loyal',
+    label: 'Loyal',
+    vibe: 'Best buddy who shares gift coins & cheers',
+    badgeClass: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+    accent: '#34d399',
+    speedMult: 1.08,
+  },
+};
+
+const PERSONALITY_IDS: readonly SpritePersonalityId[] = [
+  'hyper',
+  'chill',
+  'mischievous',
+  'shy',
+  'showoff',
+  'foodie',
+  'dreamer',
+  'loyal',
+];
+
+const FAVORITE_ITEMS_BY_SERIES: Record<SpriteSeriesId, readonly string[]> = {
+  ocean: ['Glowing Sea Pearl', 'Bubble Wand', 'Kelp Smoothie', 'Mini Surfboard', 'Golden Clam Shell'],
+  pets: ['Squeaky Star Plush', 'Honey Waffle', 'Velvet Cushion', 'Golden Tennis Ball', 'Warm Knit Scarf'],
+  aliens: ['Moon Cheese Cube', 'Mini UFO Remote', 'Stardust Soda', 'Gravity Yo-Yo', 'Cosmic Kazoo'],
+  toons: ['Giant Rubber Mallet', 'Cream Pie Tin', 'Springy Sneakers', 'Pocket Trumpet', 'Acme Confetti Cannon'],
+  legends: ['Lucky Arcade Quarter', 'Golden Joystick', '8-Bit Cartridge', '1-Up Mushroom Cap', 'High-Score Trophy'],
+  pop: ['Vinyl Synth Record', 'Neon Boombox', 'Pixel Skate Deck', 'Autograph Sharpie', 'VIP Backstage Pass'],
+  bots: ['RGB Mechanical Keycap', 'Overclock Battery', 'Holo Floppy Disk', 'Thermal Paste Shake', 'Laser Pointer'],
+  mythic: ['Starlight Compass', 'Phoenix Feather Quill', 'Crystal Prism Shard', 'Ancient Spell Scroll', 'Moonstone Amulet'],
+  snacks: ['Strawberry Boba', 'Extra-Crispy Ramen Cup', 'Rainbow Donut', 'Toasted S’more Stick', 'Matcha Parfait'],
+  dinos: ['Glowing Amber Gem', 'Volcano Hot Sauce', 'Prehistoric Leaf Wrap', 'Meteor Pebble', 'Fossil Drumstick'],
+  fantasy: ['Mana Potion Flask', 'Lucky d20 Die', 'Mini Treasure Chest', 'Guild Tavern Mug', 'Enchanted Lantern'],
+  club: ['Founding Hologram Pin', 'Golden VIP Ticket', 'Friday Drop Confetti', 'Starburst Shades', 'Prism Crown Polish'],
+};
+
+const ORIGIN_SPOTS: Record<SpriteSeriesId, readonly string[]> = {
+  ocean: ['a sunlit tide pool beneath the boardwalk', 'the sunken arcade reef', 'a bioluminescent coral cavern'],
+  pets: ['a cozy corner behind the prize counter', 'a sunbeam next to the campfire', 'a velvet cushion in the arcade lounge'],
+  aliens: ['an orbiting neon nebula', 'a glowing crater near Starlight Station', 'a saucer parked behind the roof sign'],
+  toons: ['a Saturday-morning inkwell', 'a runaway spring-loaded prize box', 'the slapstick backlot of VibeArcade'],
+  legends: ['a glowing 1984 arcade motherboard', 'Level 99 of a forgotten cartridge', 'a secret warp pipe behind Stacker Tower'],
+  pop: ['a rooftop synthwave studio', 'the front row of a midnight concert', 'a freshly opened Friday vinyl crate'],
+  bots: ['a glowing CRT repair bench', 'the overclocked server rack', 'a spare-parts tray inside the claw machine'],
+  mythic: ['an astral crystal spire', 'the hidden aurora above Cozy Meadow', 'a moonlit sanctuary older than the boardwalk'],
+  snacks: ['the midnight boardwalk food truck', 'a steaming boba shop window', 'the warm glow of a marshmallow campfire'],
+  dinos: ['a lush neon fern valley', 'a crystal-lined volcano ridge', 'an amber fossil awakened by arcade music'],
+  fantasy: ['the cozy candlelit guild tavern', 'a hidden chest inside a pixel dungeon', 'an alchemist’s glowing potion shelf'],
+  club: ['the exclusive Friday Drop vault', 'a holographic laser beam at midnight', 'the center spotlight of the main stage'],
+};
+
+const PERSONALITY_QUIRKS: Record<SpritePersonalityId, readonly string[]> = {
+  hyper: ['never walks when it can triple-hop', 'challenges every passerby to beat its high score', 'vibrates whenever music starts'],
+  chill: ['turns any quiet corner into an instant nap zone', 'hums slow lo-fi melodies all afternoon', 'keeps everyone calm during boss waves'],
+  mischievous: ['loves sneaking up for surprise tag chases', 'occasionally rearranges shiny coins when nobody looks', 'always has a cheeky grin ready'],
+  shy: ['peeks out gently until you offer a pat on the head', 'collects tiny sparkles to gift to close friends', 'blushes brightly whenever cheered on'],
+  showoff: ['always aims for the DJ decks or top of a totem stack', 'strikes a victory pose after every single jump', 'lives for dance party spotlights'],
+  foodie: ['can spot a dropped treat from across the entire biome', 'insists every campfire session needs extra marshmallows', 'grades every hangout by snack quality'],
+  dreamer: ['spends hours counting shooting stars and floating bubbles', 'writes tiny wishes on glowing petals', 'swears the constellations spell out secret cheat codes'],
+  loyal: ['never leaves a fellow sprite hanging out alone', 'loves cheering friends on and dropping lucky gift coins', 'memorizes everyone else’s favorite hangout spot'],
+};
 
 export type SpriteSeriesId =
   | 'ocean'
@@ -40,6 +177,9 @@ export interface ArcadeSprite {
   color: string;
   accent: string;
   tagline: string;
+  personality: SpritePersonalityId;
+  favoriteItem: string;
+  backstory: string;
   readonly svgInner: string;
 }
 
@@ -1638,6 +1778,14 @@ function buildCatalog(): ArcadeSprite[] {
 
         const displayName = ed.prefix ? `${ed.prefix} ${base.name}` : base.name;
         const propText = propDef.id !== 'none' ? ` + ${propDef.label}` : '';
+        const personality = PERSONALITY_IDS[(h >>> 5) % PERSONALITY_IDS.length];
+        const seriesItems = FAVORITE_ITEMS_BY_SERIES[base.series];
+        const favoriteItem = seriesItems[(h >>> 9) % seriesItems.length];
+        const seriesOrigins = ORIGIN_SPOTS[base.series];
+        const origin = seriesOrigins[(h >>> 13) % seriesOrigins.length];
+        const quirks = PERSONALITY_QUIRKS[personality];
+        const quirk = quirks[(h >>> 17) % quirks.length];
+        const backstory = `Born in ${origin}, ${displayName} treasures its ${favoriteItem} and ${quirk}.`;
 
         list.push({
           id,
@@ -1654,6 +1802,9 @@ function buildCatalog(): ArcadeSprite[] {
           color: c1,
           accent: c2,
           tagline: `${ed.label} (${ed.accessoryLabel}${propText}) — ${base.note}`,
+          personality,
+          favoriteItem,
+          backstory,
           get svgInner() {
             return getSpriteSvgInner(this);
           },
@@ -1713,13 +1864,23 @@ export function getSpritesBySeries(seriesId: SpriteSeriesId | 'all'): ArcadeSpri
   return ARCADE_SPRITES.filter((s) => s.series === seriesId);
 }
 
-export function rollCapsuleSprite(seriesId: SpriteSeriesId | 'all' = 'all'): ArcadeSprite {
+export function rollCapsuleSprite(
+  seriesId: SpriteSeriesId | 'all' = 'all',
+  minRarity?: SpriteRarity
+): ArcadeSprite {
   const roll = Math.random() * 100;
   let rarity: SpriteRarity = 'common';
-  if (roll < 1.5) rarity = 'mythic';
-  else if (roll < 7) rarity = 'legendary';
-  else if (roll < 20) rarity = 'epic';
-  else if (roll < 48) rarity = 'rare';
+  if (minRarity === 'rare') {
+    if (roll < 5) rarity = 'mythic';
+    else if (roll < 20) rarity = 'legendary';
+    else if (roll < 52) rarity = 'epic';
+    else rarity = 'rare';
+  } else {
+    if (roll < 1.5) rarity = 'mythic';
+    else if (roll < 7) rarity = 'legendary';
+    else if (roll < 20) rarity = 'epic';
+    else if (roll < 48) rarity = 'rare';
+  }
 
   const scoped =
     seriesId === 'all' ? ARCADE_SPRITES : ARCADE_SPRITES.filter((s) => s.series === seriesId);

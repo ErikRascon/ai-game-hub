@@ -72,10 +72,10 @@ const totalPlayable = carnivalGames.length + arcadeOriginals.length;
         <div>
           <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/12 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-amber-200">
             <Icon name="flame" class="h-3 w-3 text-amber-300" />
-            <span>New &middot; Carnival Midway Token Booths</span>
+            <span>Carnival Midway Booths &middot; 10 Tokens / Play</span>
           </div>
           <h2 class="mt-1.5 font-display text-xl font-extrabold text-white sm:text-2xl">
-            Stack, Grab &amp; Push for Big Token Jackpots
+            Drop 10 Tokens &mdash; Win Big Jackpots Up to +120!
           </h2>
         </div>
         <a
@@ -103,10 +103,10 @@ const totalPlayable = carnivalGames.length + arcadeOriginals.length;
               </a>
               <div class="p-4">
                 <div class="flex items-center justify-between gap-2 text-xs">
-                  <span class="font-semibold text-amber-300">Carnival Midway</span>
+                  <span class="font-semibold text-amber-300">10 Tokens / Play</span>
                   <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                     <Icon name="gift" class="h-2.5 w-2.5 text-amber-300" />
-                    <span>Big Token Payouts</span>
+                    <span>{game.id === 'stacker-tower' ? 'Win up to +120!' : game.id === 'neon-claw' ? '3 Grabs · +65' : '20 Quarters · +35'}</span>
                   </span>
                 </div>
                 <h3 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-amber-200">
@@ -137,7 +137,7 @@ const totalPlayable = carnivalGames.length + arcadeOriginals.length;
   <section aria-label="VibeArcade Originals">
     <div class="mb-4 flex items-center justify-between gap-2">
       <h2 class="font-display text-xl font-extrabold text-white">
-        VibeArcade Originals ({arcadeOriginals.length})
+        Free Arcade Originals ({arcadeOriginals.length}) &middot; <span class="text-emerald-300">Free Play, Earns Tokens</span>
       </h2>
       <a
         href="/games"
