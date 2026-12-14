@@ -21,16 +21,17 @@ export default function WeeklyDropBanner({
   onSpinWeekly,
   compact = false,
 }: Props) {
-  const [now, setNow] = useState<number>(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
+    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, []);
 
-  const wave = useMemo(() => getActiveWeeklyDrop(now), [now]);
-  const nextTs = useMemo(() => getNextDropTimestamp(now), [now]);
-  const countdown = formatDropCountdown(nextTs, now);
+  const wave = useMemo(() => getActiveWeeklyDrop(now ?? Date.UTC(2026, 11, 11, 16, 0, 0)), [now]);
+  const nextTs = useMemo(() => (now !== null ? getNextDropTimestamp(now) : null), [now]);
+  const countdown = nextTs !== null && now !== null ? formatDropCountdown(nextTs, now) : 'Every Friday';
   const featuredSprites = useMemo(() => getDropFeaturedSprites(wave).slice(0, 5), [wave]);
   const isExternalClub = clubUrl.startsWith('http');
 

@@ -102,6 +102,7 @@ function sampleRandomSprites(pool: readonly ArcadeSprite[], count: number): Arca
 
 export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }: Props) {
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [biome, setBiome] = useState<BiomeId>('arcade');
   const [mode, setMode] = useState<'mine' | 'tour'>('mine');
   const [seriesFilter, setSeriesFilter] = useState<SpriteSeriesId | 'all'>('all');
@@ -130,6 +131,7 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
   feedClaimedRef.current = feedClaimed;
 
   useEffect(() => {
+    setHydrated(true);
     setWallet(readWallet());
     try {
       const todayKey = new Date().toISOString().slice(0, 10);
@@ -161,6 +163,16 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
         ? ARCADE_SPRITES
         : ARCADE_SPRITES.filter((s) => s.series === seriesFilter);
 
+    // Keep initial SSR & first client hydration pass 100% deterministic (zero React #418 mismatch)
+    if (!hydrated) {
+      const deterministic = pool.filter((_, idx) => idx % 20 === 0).slice(0, 14);
+      return {
+        activeList: deterministic.map((sprite) => ({ sprite, owned: false })),
+        ownedInWorldCount: 0,
+        guestCount: deterministic.length,
+      };
+    }
+
     if (mode === 'tour') {
       const sampled = sampleRandomSprites(pool, 26);
       const list = sampled.map((sprite) => ({
@@ -187,7 +199,7 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
       ownedInWorldCount: mine.length,
       guestCount: guests.length,
     };
-  }, [wallet, mode, seriesFilter, shuffleSeed]);
+  }, [wallet, hydrated, mode, seriesFilter, shuffleSeed]);
 
   // Synchronize canvas actors whenever activeList changes
   useEffect(() => {
