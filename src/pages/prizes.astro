@@ -1,68 +1,12 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import VibePrizeMachine from '../components/VibePrizeMachine';
 import GearShopPanel from '../components/GearShopPanel';
-import HuntBountyPanel from '../components/HuntBountyPanel';
-import CloudSyncPanel from '../components/CloudSyncPanel';
-import Icon from '../components/Icon.astro';
-
-const games = await getCollection('games');
-const PRIORITY_EARN = [
-  'vibe-jokers',
-  'prism-blocks',
-  'neon-turf',
-  'pulse-dash',
-  'stacker-tower',
-  'neon-claw',
-  'coin-dozer',
-  'vibe-beatbox',
-];
-
-const earnGames = games
-  .filter((g) => g.data.hostingType === 'self-hosted')
-  .sort((a, b) => {
-    const pa = PRIORITY_EARN.indexOf(a.id);
-    const pb = PRIORITY_EARN.indexOf(b.id);
-    if (pa !== -1 || pb !== -1) {
-      if (pa === -1) return 1;
-      if (pb === -1) return -1;
-      return pa - pb;
-    }
-    return b.data.editorScore - a.data.editorScore;
-  })
-  .slice(0, 8)
-  .map((g) => ({ id: g.id, title: g.data.title }));
 ---
 
 <BaseLayout
-  title="Holo-Glass Vending & Lotto Wheel"
-  description="Holo-Glass Mystery Vending and 25-Token Lotto Ball Tumbler & Prize Wheel."
+  title="3D Vault & Armory"
+  description="Crack open 3D holographic loot crates, equip 5-slot visual gear, and manage your 30 Hero Sprites."
+  gameClientMode={true}
 >
-  <section class="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-      Vending &amp; <span class="bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">Lotto</span>
-    </h1>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <a href="/play#carnival" class="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2 text-xs">
-        <Icon name="play-filled" class="h-3 w-3 text-amber-300" />
-        <span>Carnival</span>
-      </a>
-      <a href="/world" class="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs">
-        <Icon name="sparkles" class="h-3.5 w-3.5" />
-        <span>Sprite World</span>
-      </a>
-    </div>
-  </section>
-
-  <VibePrizeMachine client:load earnGames={earnGames} />
-
   <GearShopPanel client:load />
-
-  <div class="mt-6">
-    <HuntBountyPanel client:load compact />
-  </div>
-
-  <CloudSyncPanel client:load />
 </BaseLayout>

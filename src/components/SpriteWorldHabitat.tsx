@@ -21,6 +21,7 @@ import {
   Moon,
   Music,
   PartyPopper,
+  Rocket,
   Shirt,
   Snowflake,
   Sparkles,
@@ -29,6 +30,7 @@ import {
   Sunset,
   Swords,
   Target,
+  Trees,
   Volume2,
   VolumeX,
   Wind,
@@ -70,6 +72,8 @@ import {
   createWorldSimState,
   getLowNeedIcon,
   getTimeOfDayInfo,
+  getWorldPortals,
+  getWorldZones,
   hitWorldThreat,
   placeCampfireInWorld,
   resetActorToWander,
@@ -107,9 +111,9 @@ interface SpriteWorldHabitatProps {
 
 const BIOMES: readonly { id: WorldBiomeId; name: string; accent: string }[] = [
   { id: 'meadow', name: 'Vibe Park', accent: '#34d399' },
-  { id: 'arcade', name: 'Arcade', accent: '#38bdf8' },
-  { id: 'reef', name: 'Lagoon', accent: '#22d3ee' },
-  { id: 'space', name: 'Starlight', accent: '#a855f7' },
+  { id: 'starship', name: 'Starship Odyssey', accent: '#a855f7' },
+  { id: 'arcade', name: 'Neon Park', accent: '#38bdf8' },
+  { id: 'reef', name: 'Lagoon Park', accent: '#22d3ee' },
 ];
 
 interface Treat { id: number; x: number; y: number; color: string; age: number; }
@@ -436,7 +440,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const height = canvas ? canvas.clientHeight || 640 : 640;
+    const height = canvas ? canvas.clientHeight || 680 : 680;
+    const spawnLayout = computeWorldLayout(height, biomeRef.current);
+    const activeZones = getWorldZones(biomeRef.current);
 
     for (const item of roster) {
       if (!imgCacheRef.current.has(item.sprite.id)) {
@@ -449,17 +455,23 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     const existing = new Map(actorsRef.current.map((a) => [a.sprite.id, a]));
     const nextActors: SimActor[] = roster.map(({ sprite: sp, isNeighbor }, idx) => {
       const prev = existing.get(sp.id);
-      if (prev) { prev.isNeighbor = isNeighbor; return prev; }
-      const zone = WORLD_ZONES[idx % WORLD_ZONES.length];
+      if (prev) {
+        prev.isNeighbor = isNeighbor;
+        if (prev.state !== 'climb_up' && prev.state !== 'tree_perch' && prev.state !== 'climb_down') {
+          prev.y = Math.max(spawnLayout.minY, Math.min(spawnLayout.maxY, prev.y));
+        }
+        return prev;
+      }
+      const zone = activeZones[idx % activeZones.length];
       const x = zone.xStart + 90 + Math.random() * (zone.xEnd - zone.xStart - 180);
-      const y = height * 0.48 + Math.random() * (height * 0.36);
+      const y = spawnLayout.minY + Math.random() * (spawnLayout.maxY - spawnLayout.minY);
       const speed = 24 + Math.random() * 24;
       const angle = Math.random() * Math.PI * 2;
       return {
         sprite: sp,
         isNeighbor,
         x: Math.max(60, Math.min(WORLD_WIDTH - 60, x)),
-        y: Math.max(height * 0.4, Math.min(height - 36, y)),
+        y: Math.max(spawnLayout.minY, Math.min(spawnLayout.maxY, y)),
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed * 0.45,
         facing: Math.cos(angle) >= 0 ? 1 : -1,
@@ -507,7 +519,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         pendingWelcomeIdRef.current = null;
         const viewW = canvas?.clientWidth || 1040;
         newcomer.x = cameraXRef.current + viewW * 0.5;
-        newcomer.y = height * 0.6;
+        newcomer.y = spawnLayout.minY + (spawnLayout.maxY - spawnLayout.minY) * 0.45;
         newcomer.hopVel = 240;
         newcomer.welcomeTimer = 8.0;
         speak(newcomer, 'Hey everyone!!', 3.4, 'happy');
@@ -520,7 +532,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   }, [roster]);
 
   function jumpToZone(zone: ZoneId) {
-    const z = WORLD_ZONES.find((item) => item.id === zone);
+    const z = getWorldZones(biomeRef.current).find((item) => item.id === zone);
     if (!z) return;
     setFollowSelected(false);
     const viewW = canvasRef.current?.clientWidth || 1040;
@@ -529,11 +541,24 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     setActiveZone(zone);
   }
 
+  function switchWorldMap(targetBiome: WorldBiomeId) {
+    if (biome === targetBiome) return;
+    setBiome(targetBiome);
+    biomeRef.current = targetBiome;
+    playChirp(targetBiome === 'starship' ? 5 : 3, 'triangle');
+    setLiveTicker(
+      targetBiome === 'starship'
+        ? '🚀 Warped to Starship Odyssey — Observation Deck, Asteroid Bay & Holodeck online!'
+        : '🌳 Landed in Vibe Park — Deep Woods, Crystal Quarry & Turf Stadium ready!'
+    );
+  }
+
   function hitTestPortal(worldX: number, py: number, canvasH: number): WorldPortalId | null {
-    for (const p of WORLD_PORTALS) {
+    const portals = getWorldPortals(biomeRef.current);
+    for (const p of portals) {
       const px = p.x;
       const portY = p.ny * canvasH;
-      if (Math.abs(worldX - px) <= 58 && Math.abs(py - (portY - 24)) <= 56) {
+      if (Math.abs(worldX - px) <= 60 && Math.abs(py - (portY - 36)) <= 60) {
         return p.id;
       }
     }
@@ -544,16 +569,23 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     const res = consumeSupply('campfire_kit');
     setEconomy(res.economy);
     if (!res.ok) {
-      setLiveTicker('🔥 Out of Campfire Kits — grab more in Loot Boxes or /prizes Shop!');
+      setLiveTicker('🔥 Out of Campfire Kits — grab more in the 3D Vault or /prizes Armory!');
       return;
     }
     const viewW = canvasRef.current?.clientWidth || 1040;
-    const viewH = canvasRef.current?.clientHeight || 600;
-    placeCampfireInWorld(simRef.current, cameraXRef.current + viewW * 0.5, viewH * 0.64, true, {
-      onTicker: (m) => setLiveTicker(m),
-      onBurst: spawnBurst,
-      onChirp: playChirp,
-    });
+    const viewH = canvasRef.current?.clientHeight || 680;
+    const layout = computeWorldLayout(viewH, biomeRef.current);
+    placeCampfireInWorld(
+      simRef.current,
+      cameraXRef.current + viewW * 0.5,
+      layout.minY + (layout.maxY - layout.minY) * 0.48,
+      true,
+      {
+        onTicker: (m) => setLiveTicker(m),
+        onBurst: spawnBurst,
+        onChirp: playChirp,
+      }
+    );
   }
 
   function handleGiftSupply(supplyId: SupplyItemId) {
@@ -597,10 +629,13 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   }
 
   function dropTreatAt(worldX: number, y: number) {
+    const h = canvasRef.current?.clientHeight || 680;
+    const layout = computeWorldLayout(h, biomeRef.current);
+    const clampedY = Math.max(layout.minY + 8, Math.min(layout.maxY - 8, y));
     const colors = ['#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a855f7'];
-    treatsRef.current.push({ id: Date.now() + Math.random(), x: worldX, y, color: colors[Math.floor(Math.random() * colors.length)], age: 0 });
+    treatsRef.current.push({ id: Date.now() + Math.random(), x: worldX, y: clampedY, color: colors[Math.floor(Math.random() * colors.length)], age: 0 });
     if (treatsRef.current.length > 18) treatsRef.current.shift();
-    spawnBurst(worldX, y, '#fbbf24');
+    spawnBurst(worldX, clampedY, '#fbbf24');
     playChirp(2);
     if (!feedClaimedRef.current && actorsRef.current.length > 0) {
       setWallet(awardVibeTokens(15));
@@ -613,14 +648,21 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
   function handleDropTreatsButton() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 600;
-    for (let i = 0; i < 4; i++) dropTreatAt(cameraXRef.current + 120 + Math.random() * (w - 240), h * 0.5 + Math.random() * (h * 0.32));
+    const h = canvasRef.current?.clientHeight || 680;
+    const layout = computeWorldLayout(h, biomeRef.current);
+    for (let i = 0; i < 4; i++) {
+      dropTreatAt(
+        cameraXRef.current + 120 + Math.random() * Math.max(120, w - 240),
+        layout.minY + 12 + Math.random() * Math.max(20, layout.maxY - layout.minY - 24)
+      );
+    }
   }
 
   function handleTossBeachBall() {
     const w = canvasRef.current?.clientWidth || 960;
-    const h = canvasRef.current?.clientHeight || 600;
-    ballRef.current = { x: cameraXRef.current + w * 0.5, y: h * 0.6, vx: (Math.random() > 0.5 ? 1 : -1) * 200, vy: (Math.random() - 0.5) * 90, z: 95, vz: 120, rot: 0, active: true };
+    const h = canvasRef.current?.clientHeight || 680;
+    const layout = computeWorldLayout(h, biomeRef.current);
+    ballRef.current = { x: cameraXRef.current + w * 0.5, y: layout.minY + (layout.maxY - layout.minY) * 0.5, vx: (Math.random() > 0.5 ? 1 : -1) * 200, vy: (Math.random() - 0.5) * 90, z: 95, vz: 120, rot: 0, active: true };
     setBallActive(true); playChirp(4, 'triangle'); setLiveTicker('🏖️ Beach ball in play!');
   }
 
@@ -903,13 +945,113 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       size: 1.5 + Math.random() * 2.2,
     }));
 
-    function drawParallaxSkyAndHorizon(w: number, h: number, camX: number, t: number, sim: WorldSimState) {
+    function drawParallaxSkyAndHorizon(w: number, h: number, layout: WorldLayout, camX: number, t: number, sim: WorldSimState) {
+      const horizonY = layout.horizonY;
+      const isShip = layout.biome === 'starship';
+
+      if (isShip) {
+        // ========== STARSHIP ODYSSEY: PANORAMIC DEEP-SPACE VIEWPORTS ==========
+        const spaceBg = ctx!.createLinearGradient(0, 0, 0, horizonY);
+        spaceBg.addColorStop(0, '#050414');
+        spaceBg.addColorStop(0.55, '#120a33');
+        spaceBg.addColorStop(1, '#1c1147');
+        ctx!.fillStyle = spaceBg;
+        ctx!.fillRect(0, 0, w, horizonY + 8);
+
+        // Slow-Drifting Colorful Nebulae (0.08x parallax)
+        const nebX1 = (((360 - camX * 0.08 + t * 4) % (w + 420)) + (w + 420)) % (w + 420) - 210;
+        const neb1 = ctx!.createRadialGradient(nebX1, horizonY * 0.36, 12, nebX1, horizonY * 0.36, 190);
+        neb1.addColorStop(0, 'rgba(168, 85, 247, 0.36)');
+        neb1.addColorStop(0.5, 'rgba(34, 211, 238, 0.16)');
+        neb1.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = neb1;
+        ctx!.fillRect(0, 0, w, horizonY);
+
+        const nebX2 = (((880 - camX * 0.11 - t * 3) % (w + 440)) + (w + 440)) % (w + 440) - 220;
+        const neb2 = ctx!.createRadialGradient(nebX2, horizonY * 0.52, 10, nebX2, horizonY * 0.52, 165);
+        neb2.addColorStop(0, 'rgba(236, 72, 153, 0.32)');
+        neb2.addColorStop(0.55, 'rgba(99, 102, 241, 0.14)');
+        neb2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = neb2;
+        ctx!.fillRect(0, 0, w, horizonY);
+
+        // Twinkling Starfield
+        for (const s of skyStars) {
+          const tw = 0.4 + 0.6 * Math.sin(t * 2.8 + s.phase);
+          ctx!.fillStyle = `rgba(224, 242, 254, ${(0.95 * tw).toFixed(2)})`;
+          ctx!.beginPath();
+          ctx!.arc((((s.x * 1800 - camX * 0.06) % w) + w) % w, s.y * (horizonY * 2.4), s.r, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+
+        // Giant Ringed Planet in Observation Viewport (0.14x parallax)
+        const planetX = (((310 - camX * 0.14) % (w + 500)) + (w + 500)) % (w + 500) - 120;
+        const planetY = horizonY * 0.44;
+        const pg = ctx!.createRadialGradient(planetX - 18, planetY - 16, 8, planetX, planetY, 56);
+        pg.addColorStop(0, '#67e8f9');
+        pg.addColorStop(0.55, '#6366f1');
+        pg.addColorStop(1, '#1e1b4b');
+        ctx!.fillStyle = pg;
+        ctx!.beginPath();
+        ctx!.arc(planetX, planetY, 50, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = 'rgba(253, 224, 71, 0.62)';
+        ctx!.lineWidth = 6;
+        ctx!.beginPath();
+        ctx!.ellipse(planetX, planetY + 3, 94, 18, -0.22, 0.15, Math.PI - 0.15);
+        ctx!.stroke();
+
+        // Passing Shooting Comet
+        const cometPhase = (t * 0.22) % 1;
+        if (cometPhase < 0.35) {
+          const cf = cometPhase / 0.35;
+          const cx = w * 0.1 + cf * w * 0.85;
+          const cy = horizonY * (0.18 + cf * 0.24);
+          ctx!.strokeStyle = 'rgba(103, 232, 249, 0.72)';
+          ctx!.lineWidth = 2.4;
+          ctx!.beginPath();
+          ctx!.moveTo(cx, cy);
+          ctx!.lineTo(cx - 56, cy - 16);
+          ctx!.stroke();
+          ctx!.fillStyle = '#ffffff';
+          ctx!.beginPath();
+          ctx!.arc(cx, cy, 3, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+
+        // Brushed Gunmetal Spaceship Viewport Frame & Curved Ribs (0.45x parallax)
+        const ribOff = -((camX * 0.45) % 280);
+        ctx!.fillStyle = '#181e36';
+        ctx!.fillRect(0, 0, w, 24);
+        ctx!.fillStyle = '#242e4f';
+        ctx!.fillRect(0, horizonY - 22, w, 26);
+        ctx!.fillStyle = '#22d3ee';
+        ctx!.globalAlpha = 0.55;
+        ctx!.fillRect(0, horizonY - 22, w, 2.5);
+        ctx!.globalAlpha = 1;
+        for (let rx = ribOff - 40; rx < w + 280; rx += 280) {
+          ctx!.fillStyle = '#1b223d';
+          ctx!.beginPath();
+          ctx!.moveTo(rx - 14, 0);
+          ctx!.lineTo(rx + 14, 0);
+          ctx!.lineTo(rx + 26, horizonY - 20);
+          ctx!.lineTo(rx - 26, horizonY - 20);
+          ctx!.closePath();
+          ctx!.fill();
+          ctx!.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+          ctx!.lineWidth = 1.5;
+          ctx!.stroke();
+        }
+        return;
+      }
+
+      // ========== VIBE PARK: DAY -> SUNSET -> NIGHT -> DAWN SKY & PARALLAX MOUNTAINS ==========
       const tod = getTimeOfDayInfo(sim.timeOfDay);
-      const sky = ctx!.createLinearGradient(0, 0, 0, h * 0.48);
+      const sky = ctx!.createLinearGradient(0, 0, 0, horizonY + 12);
       sky.addColorStop(0, tod.skyTop);
       sky.addColorStop(1, tod.skyMid);
       ctx!.fillStyle = sky;
-      ctx!.fillRect(0, 0, w, h * 0.48);
+      ctx!.fillRect(0, 0, w, horizonY + 12);
 
       // Twinkling Stars at Sunset / Night / Dawn
       if (tod.starAlpha > 0.02) {
@@ -917,14 +1059,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           const tw = 0.45 + 0.55 * Math.sin(t * 2.4 + s.phase);
           ctx!.fillStyle = `rgba(255, 255, 255, ${(tod.starAlpha * tw).toFixed(2)})`;
           ctx!.beginPath();
-          ctx!.arc(((s.x * 1600 - camX * 0.08) % w + w) % w, s.y * h, s.r, 0, Math.PI * 2);
+          ctx!.arc(((s.x * 1600 - camX * 0.08) % w + w) % w, s.y * (horizonY * 2.2), s.r, 0, Math.PI * 2);
           ctx!.fill();
         }
       }
 
       // Celestial Sun / Moon Orb
       const orbX = w * (0.15 + ((sim.timeOfDay * 1.1) % 0.72));
-      const orbY = h * (0.14 + Math.sin(sim.timeOfDay * Math.PI * 2) * 0.05);
+      const orbY = horizonY * (0.28 + Math.sin(sim.timeOfDay * Math.PI * 2) * 0.08);
       ctx!.fillStyle = tod.phase === 'night' ? '#fef9c3' : '#fde047';
       ctx!.beginPath();
       ctx!.arc(orbX, orbY, tod.phase === 'night' ? 18 : 22, 0, Math.PI * 2);
@@ -934,7 +1076,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       ctx!.fillStyle = tod.phase === 'night' ? 'rgba(148, 163, 184, 0.12)' : 'rgba(255, 255, 255, 0.22)';
       for (const cl of clouds) {
         const cx = (((cl.x + t * cl.spd - camX * 0.15) % (w + 260)) + (w + 260)) % (w + 260) - 130;
-        const cy = cl.y * h;
+        const cy = cl.y * (horizonY * 1.65);
         ctx!.beginPath();
         ctx!.ellipse(cx, cy, cl.w * 0.5, 14, 0, 0, Math.PI * 2);
         ctx!.ellipse(cx - cl.w * 0.24, cy + 4, cl.w * 0.34, 11, 0, 0, Math.PI * 2);
@@ -942,288 +1084,314 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         ctx!.fill();
       }
 
-      // Far Parallax Mountain Ridge & Distant Arcade Skyline (0.28x parallax)
+      // Far Parallax Mountain Ridge anchored cleanly to horizonY (0.28x parallax)
       const paraX = -(camX * 0.28);
       ctx!.fillStyle = tod.phase === 'night' ? '#131036' : tod.phase === 'sunset' ? '#2c184c' : '#1e3a5f';
       ctx!.beginPath();
-      ctx!.moveTo(0, h * 0.45);
+      ctx!.moveTo(0, horizonY);
       for (let i = -1; i <= 14; i++) {
         const px = paraX + i * 210;
-        const peakY = h * (0.26 + ((i * 37) % 10) * 0.01);
-        ctx!.lineTo(px, h * 0.42);
+        const peakY = horizonY - h * (0.14 + ((i * 37) % 10) * 0.011);
+        ctx!.lineTo(px, horizonY - 4);
         ctx!.lineTo(px + 105, peakY);
       }
-      ctx!.lineTo(w + 200, h * 0.48);
-      ctx!.lineTo(0, h * 0.48);
+      ctx!.lineTo(w + 200, horizonY + 8);
+      ctx!.lineTo(0, horizonY + 8);
       ctx!.closePath();
       ctx!.fill();
     }
 
-    function drawDiegeticPortals(h: number, t: number) {
-      for (const p of WORLD_PORTALS) {
-        const x = p.x;
-        const y = p.ny * h;
-        const isHov = hoveredPortalRef.current === p.id;
-        const pulse = Math.sin(t * 4) * 3;
+    function drawSinglePortal(p: (typeof WORLD_PORTALS)[number], h: number, t: number, isShip: boolean) {
+      const x = p.x;
+      const y = p.ny * h;
+      const isHov = hoveredPortalRef.current === p.id;
+      const pulse = Math.sin(t * 4) * 3;
 
-        ctx!.save();
-        // Ground glowing portal pad
-        ctx!.fillStyle = p.glow;
-        ctx!.globalAlpha = isHov ? 0.55 : 0.28;
-        ctx!.beginPath();
-        ctx!.ellipse(x, y + 10, isHov ? 52 : 42, 14, 0, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.globalAlpha = 1;
+      ctx!.save();
+      // Floor Contact Shadow + Glowing Ground Pad
+      ctx!.fillStyle = 'rgba(6, 4, 24, 0.45)';
+      ctx!.beginPath();
+      ctx!.ellipse(x, y + 6, 46, 13, 0, 0, Math.PI * 2);
+      ctx!.fill();
+      ctx!.fillStyle = p.glow;
+      ctx!.globalAlpha = isHov ? 0.58 : 0.3;
+      ctx!.beginPath();
+      ctx!.ellipse(x, y + 5, isHov ? 54 : 44, 13, 0, 0, Math.PI * 2);
+      ctx!.fill();
+      ctx!.globalAlpha = 1;
 
-        if (p.id === 'crypt-of-sparks') {
-          // Ancient Stone Crypt Archway + Swirling Violet Portal!
+      if (p.id === 'crypt-of-sparks') {
+        if (isShip) {
+          // Warp Gate: Spinning Violet Wormhole Ring!
+          ctx!.strokeStyle = isHov ? '#fef08a' : '#c084fc';
+          ctx!.lineWidth = 6;
+          ctx!.beginPath();
+          ctx!.arc(x, y - 36, 34, 0, Math.PI * 2);
+          ctx!.stroke();
+          const wg = ctx!.createRadialGradient(x, y - 36, 4, x, y - 36, 30);
+          wg.addColorStop(0, '#fef08a');
+          wg.addColorStop(0.5, '#a855f7');
+          wg.addColorStop(1, '#1e1b4b');
+          ctx!.fillStyle = wg;
+          ctx!.beginPath();
+          ctx!.arc(x, y - 36, 28, 0, Math.PI * 2);
+          ctx!.fill();
+        } else {
           ctx!.fillStyle = '#334155';
           ctx!.strokeStyle = isHov ? '#fef08a' : '#94a3b8';
           ctx!.lineWidth = isHov ? 3 : 2;
           ctx!.beginPath();
-          ctx!.roundRect(x - 36, y - 62, 72, 72, [34, 34, 4, 4]);
+          ctx!.roundRect(x - 36, y - 66, 72, 72, [34, 34, 4, 4]);
           ctx!.fill();
           ctx!.stroke();
-          // Swirling inner portal vortex
-          const vg = ctx!.createRadialGradient(x, y - 22, 4, x, y - 22, 26);
+          const vg = ctx!.createRadialGradient(x, y - 26, 4, x, y - 26, 26);
           vg.addColorStop(0, '#fef08a');
           vg.addColorStop(0.45, '#a855f7');
           vg.addColorStop(1, '#1e1b4b');
           ctx!.fillStyle = vg;
           ctx!.beginPath();
-          ctx!.roundRect(x - 22, y - 48, 44, 56, [22, 22, 2, 2]);
+          ctx!.roundRect(x - 22, y - 52, 44, 56, [22, 22, 2, 2]);
           ctx!.fill();
-          // Twin flickering dungeon torches
           for (const side of [-1, 1]) {
             ctx!.fillStyle = '#fb923c';
             ctx!.beginPath();
-            ctx!.arc(x + side * 32, y - 34, 4.5 + Math.sin(t * 14 + side) * 1.2, 0, Math.PI * 2);
+            ctx!.arc(x + side * 32, y - 38, 4.5 + Math.sin(t * 14 + side) * 1.2, 0, Math.PI * 2);
             ctx!.fill();
           }
-        } else if (p.id === 'deadblock-outpost') {
-          // Quarantine Watchtower + Rotating Amber Spotlight!
+        }
+      } else if (p.id === 'deadblock-outpost') {
+        if (isShip) {
+          // Drop Pod Airlock Bay
+          ctx!.fillStyle = '#1e293b';
+          ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
+          ctx!.lineWidth = 3;
+          ctx!.beginPath();
+          ctx!.roundRect(x - 34, y - 70, 68, 74, 10);
+          ctx!.fill();
+          ctx!.stroke();
+          ctx!.fillStyle = '#0f172a';
+          ctx!.beginPath();
+          ctx!.roundRect(x - 20, y - 52, 40, 48, 8);
+          ctx!.fill();
+          ctx!.fillStyle = Math.sin(t * 8) > 0 ? '#f59e0b' : '#ef4444';
+          ctx!.beginPath();
+          ctx!.arc(x, y - 62, 5.5, 0, Math.PI * 2);
+          ctx!.fill();
+        } else {
           ctx!.strokeStyle = '#78350f';
           ctx!.lineWidth = 4.5;
           ctx!.beginPath();
-          ctx!.moveTo(x - 20, y + 10); ctx!.lineTo(x - 14, y - 50);
-          ctx!.moveTo(x + 20, y + 10); ctx!.lineTo(x + 14, y - 50);
-          ctx!.moveTo(x - 18, y - 12); ctx!.lineTo(x + 18, y - 34);
-          ctx!.moveTo(x + 18, y - 12); ctx!.lineTo(x - 18, y - 34);
+          ctx!.moveTo(x - 20, y + 4); ctx!.lineTo(x - 14, y - 54);
+          ctx!.moveTo(x + 20, y + 4); ctx!.lineTo(x + 14, y - 54);
+          ctx!.moveTo(x - 18, y - 16); ctx!.lineTo(x + 18, y - 38);
+          ctx!.moveTo(x + 18, y - 16); ctx!.lineTo(x - 18, y - 38);
           ctx!.stroke();
-          // Hazard cabin top
           ctx!.fillStyle = '#1e293b';
           ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
           ctx!.lineWidth = isHov ? 3 : 2;
           ctx!.beginPath();
-          ctx!.roundRect(x - 28, y - 74, 56, 28, 5);
+          ctx!.roundRect(x - 28, y - 78, 56, 28, 5);
           ctx!.fill();
           ctx!.stroke();
           ctx!.fillStyle = '#f59e0b';
-          ctx!.fillRect(x - 24, y - 54, 48, 5);
-          // Rotating spotlight beam
+          ctx!.fillRect(x - 24, y - 58, 48, 5);
           const sweep = Math.sin(t * 1.8) * 44;
           ctx!.fillStyle = 'rgba(251, 191, 36, 0.24)';
           ctx!.beginPath();
-          ctx!.moveTo(x, y - 62);
-          ctx!.lineTo(x + sweep - 26, y + 18);
-          ctx!.lineTo(x + sweep + 26, y + 18);
+          ctx!.moveTo(x, y - 66);
+          ctx!.lineTo(x + sweep - 26, y + 12);
+          ctx!.lineTo(x + sweep + 26, y + 12);
           ctx!.closePath();
           ctx!.fill();
-        } else if (p.id === 'crt-overload') {
-          // Glowing Neon Arcade Cabinet!
-          ctx!.fillStyle = '#141038';
-          ctx!.strokeStyle = isHov ? '#fef08a' : '#22d3ee';
-          ctx!.lineWidth = isHov ? 3 : 2.2;
-          ctx!.beginPath();
-          ctx!.roundRect(x - 26, y - 64, 52, 74, 8);
-          ctx!.fill();
-          ctx!.stroke();
-          ctx!.fillStyle = '#ec4899';
-          ctx!.fillRect(x - 20, y - 58, 40, 9);
-          ctx!.fillStyle = `hsl(${(t * 90) % 360}, 90%, 62%)`;
-          ctx!.fillRect(x - 19, y - 44, 38, 25);
-          ctx!.fillStyle = '#38bdf8';
-          ctx!.fillRect(x - 14, y - 12, 28, 6);
-        } else {
-          // Turf Stadium Arch + Floodlights!
-          ctx!.strokeStyle = isHov ? '#fef08a' : '#34d399';
-          ctx!.lineWidth = isHov ? 5 : 4;
-          ctx!.beginPath();
-          ctx!.arc(x, y - 10, 44, Math.PI, 0);
-          ctx!.stroke();
-          ctx!.fillStyle = '#0f172a';
-          ctx!.strokeStyle = '#34d399';
-          ctx!.lineWidth = 2;
-          ctx!.beginPath();
-          ctx!.roundRect(x - 42, y - 66, 84, 20, 8);
-          ctx!.fill();
-          ctx!.stroke();
-          ctx!.fillStyle = '#fef08a';
-          ctx!.font = '900 10px "Plus Jakarta Sans", sans-serif';
-          ctx!.textAlign = 'center';
-          ctx!.fillText('⚽ STADIUM', x, y - 53);
         }
-
-        // Crisp Floating Nameplate Pill!
-        const plateY = y - 82 + (isHov ? -4 : pulse * 0.35);
-        ctx!.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
-        const label = isHov ? `▶ Play ${p.subtitle.split(' · ')[0]}` : `${p.minimapIcon} ${p.name}`;
-        const pw = Math.max(88, ctx!.measureText(label).width + 20);
-        ctx!.fillStyle = isHov ? p.accent : 'rgba(13, 10, 34, 0.9)';
-        ctx!.strokeStyle = p.accent;
-        ctx!.lineWidth = 1.6;
+      } else if (p.id === 'crt-overload') {
+        ctx!.fillStyle = isShip ? '#0f172a' : '#141038';
+        ctx!.strokeStyle = isHov ? '#fef08a' : '#22d3ee';
+        ctx!.lineWidth = isHov ? 3 : 2.2;
         ctx!.beginPath();
-        ctx!.roundRect(x - pw / 2, plateY - 12, pw, 22, 11);
+        ctx!.roundRect(x - 26, y - 68, 52, 74, 8);
         ctx!.fill();
         ctx!.stroke();
-        ctx!.fillStyle = isHov ? '#09071a' : '#ffffff';
+        ctx!.fillStyle = isShip ? '#38bdf8' : '#ec4899';
+        ctx!.fillRect(x - 20, y - 62, 40, 9);
+        ctx!.fillStyle = `hsl(${(t * 90) % 360}, 90%, 62%)`;
+        ctx!.fillRect(x - 19, y - 48, 38, 25);
+        ctx!.fillStyle = '#38bdf8';
+        ctx!.fillRect(x - 14, y - 16, 28, 6);
+      } else {
+        ctx!.strokeStyle = isHov ? '#fef08a' : '#34d399';
+        ctx!.lineWidth = isHov ? 5 : 4;
+        ctx!.beginPath();
+        ctx!.arc(x, y - 14, 44, Math.PI, 0);
+        ctx!.stroke();
+        ctx!.fillStyle = '#0f172a';
+        ctx!.strokeStyle = '#34d399';
+        ctx!.lineWidth = 2;
+        ctx!.beginPath();
+        ctx!.roundRect(x - 46, y - 70, 92, 20, 8);
+        ctx!.fill();
+        ctx!.stroke();
+        ctx!.fillStyle = '#fef08a';
+        ctx!.font = '900 10px "Plus Jakarta Sans", sans-serif';
         ctx!.textAlign = 'center';
-        ctx!.textBaseline = 'middle';
-        ctx!.fillText(label, x, plateY - 1);
-        ctx!.restore();
+        ctx!.fillText(isShip ? '⚡ HOLODECK' : '⚽ STADIUM', x, y - 57);
       }
+
+      // Crisp Floating Nameplate Pill!
+      const plateY = y - 86 + (isHov ? -4 : pulse * 0.35);
+      ctx!.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
+      const label = isHov ? `▶ Play ${p.subtitle.split(' · ')[0]}` : `${p.minimapIcon} ${p.name}`;
+      const pw = Math.max(88, ctx!.measureText(label).width + 20);
+      ctx!.fillStyle = isHov ? p.accent : 'rgba(13, 10, 34, 0.92)';
+      ctx!.strokeStyle = p.accent;
+      ctx!.lineWidth = 1.6;
+      ctx!.beginPath();
+      ctx!.roundRect(x - pw / 2, plateY - 12, pw, 22, 11);
+      ctx!.fill();
+      ctx!.stroke();
+      ctx!.fillStyle = isHov ? '#09071a' : '#ffffff';
+      ctx!.textAlign = 'center';
+      ctx!.textBaseline = 'middle';
+      ctx!.fillText(label, x, plateY - 1);
+      ctx!.restore();
     }
 
-    function drawWorldZones(layout: WorldLayout, t: number, sim: WorldSimState, viewW: number, camX: number) {
-      const { h, trees, oreNodes, bushes, store, pond, turf, pavement, walls, benches } = layout;
+    function drawFloorSurface(layout: WorldLayout, t: number, sim: WorldSimState, viewW: number, camX: number) {
+      const { h, horizonY, pond, turf, pavement } = layout;
+      const isShip = layout.biome === 'starship';
 
-      // Ground Base
-      const gGrad = ctx!.createLinearGradient(0, h * 0.4, 0, h);
-      gGrad.addColorStop(0, '#1c6348');
-      gGrad.addColorStop(1, '#124030');
-      ctx!.fillStyle = gGrad;
-      ctx!.fillRect(camX, h * 0.4, viewW, h * 0.6);
+      if (isShip) {
+        // ========== STARSHIP ODYSSEY DECK FLOORING ==========
+        const deckGrad = ctx!.createLinearGradient(0, horizonY, 0, h);
+        deckGrad.addColorStop(0, '#1e2640');
+        deckGrad.addColorStop(0.5, '#151b31');
+        deckGrad.addColorStop(1, '#0e1324');
+        ctx!.fillStyle = deckGrad;
+        ctx!.fillRect(camX, horizonY, viewW, h - horizonY);
 
-      // Zone floor treatments
-      ctx!.fillStyle = 'rgba(6, 46, 32, 0.45)'; ctx!.fillRect(0, h * 0.4, 560, h * 0.6);
-      ctx!.fillStyle = 'rgba(30, 41, 59, 0.56)'; ctx!.fillRect(560, h * 0.4, 520, h * 0.6);
-      ctx!.fillStyle = 'rgba(51, 65, 85, 0.35)'; ctx!.fillRect(1080, h * 0.4, 600, h * 0.6);
-      ctx!.fillStyle = '#475569'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
-      ctx!.fillStyle = 'rgba(226, 232, 240, 0.35)'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3.5);
+        // Glowing Perspective Deck Seam Lines
+        ctx!.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx!.lineWidth = 1.2;
+        for (let gx = Math.floor(camX / 96) * 96; gx < camX + viewW + 96; gx += 96) {
+          ctx!.beginPath();
+          ctx!.moveTo(gx, horizonY);
+          ctx!.lineTo(gx, h);
+          ctx!.stroke();
+        }
+        ctx!.beginPath();
+        ctx!.moveTo(camX, layout.minY);
+        ctx!.lineTo(camX + viewW, layout.minY);
+        ctx!.moveTo(camX, (layout.minY + layout.maxY) * 0.5);
+        ctx!.lineTo(camX + viewW, (layout.minY + layout.maxY) * 0.5);
+        ctx!.stroke();
 
-      ctx!.fillStyle = 'rgba(34, 197, 94, 0.25)';
-      ctx!.strokeStyle = 'rgba(134, 239, 172, 0.28)';
-      ctx!.lineWidth = 1.6;
-      ctx!.beginPath(); ctx!.roundRect(turf.xMin, turf.yMin, turf.xMax - turf.xMin, turf.yMax - turf.yMin, 20); ctx!.fill(); ctx!.stroke();
+        // Zone Deck Accents (Observation Pads, Airlock Hazard Bay, Neon Canteen LED Strip, Holodeck Cyber Grid)
+        ctx!.fillStyle = 'rgba(168, 85, 247, 0.12)';
+        ctx!.fillRect(0, horizonY, 560, h - horizonY);
+        ctx!.fillStyle = 'rgba(14, 165, 233, 0.14)';
+        ctx!.fillRect(560, horizonY, 520, h - horizonY);
 
-      // Foraging Bushes
-      for (const bush of bushes) {
-        ctx!.fillStyle = '#15803d';
-        ctx!.beginPath(); ctx!.arc(bush.x, bush.y, 18, 0, Math.PI * 2); ctx!.arc(bush.x - 12, bush.y + 4, 13, 0, Math.PI * 2); ctx!.arc(bush.x + 12, bush.y + 4, 13, 0, Math.PI * 2); ctx!.fill();
-        ctx!.fillStyle = '#c084fc';
-        for (const [ox, oy] of [[-7, -3], [4, -5], [9, 3], [-2, 5]]) { ctx!.beginPath(); ctx!.arc(bush.x + ox, bush.y + oy, 2.8, 0, Math.PI * 2); ctx!.fill(); }
+        // Zero-G Hover Pads on Observation Deck
+        for (const hx of [210, 415]) {
+          ctx!.strokeStyle = '#38bdf8';
+          ctx!.fillStyle = 'rgba(56, 189, 248, 0.18)';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath();
+          ctx!.ellipse(hx, layout.minY + 34, 34, 11, 0, 0, Math.PI * 2);
+          ctx!.fill();
+          ctx!.stroke();
+        }
+
+        // Neon LED Canteen Walkway Strip
+        ctx!.fillStyle = '#1f2847';
+        ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
+        ctx!.fillStyle = '#f472b6';
+        ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3);
+
+        // Holodeck Cyber-Turf Arena
+        ctx!.fillStyle = 'rgba(16, 185, 129, 0.22)';
+        ctx!.strokeStyle = '#34d399';
+        ctx!.lineWidth = 2;
+        ctx!.beginPath();
+        ctx!.roundRect(turf.xMin, turf.yMin, turf.xMax - turf.xMin, turf.yMax - turf.yMin, 16);
+        ctx!.fill();
+        ctx!.stroke();
+
+        // Hydroponics Bio-Basin Water Station
+        ctx!.fillStyle = 'rgba(34, 211, 238, 0.42)';
+        ctx!.strokeStyle = '#67e8f9';
+        ctx!.lineWidth = 2.4;
+        ctx!.beginPath();
+        ctx!.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.stroke();
+      } else {
+        // ========== VIBE PARK GROUND SURFACE ==========
+        const gGrad = ctx!.createLinearGradient(0, horizonY, 0, h);
+        gGrad.addColorStop(0, '#1f6e4f');
+        gGrad.addColorStop(1, '#123e2e');
+        ctx!.fillStyle = gGrad;
+        ctx!.fillRect(camX, horizonY, viewW, h - horizonY);
+
+        ctx!.fillStyle = 'rgba(6, 46, 32, 0.45)'; ctx!.fillRect(0, horizonY, 560, h - horizonY);
+        ctx!.fillStyle = 'rgba(30, 41, 59, 0.56)'; ctx!.fillRect(560, horizonY, 520, h - horizonY);
+        ctx!.fillStyle = 'rgba(51, 65, 85, 0.35)'; ctx!.fillRect(1080, horizonY, 600, h - horizonY);
+        ctx!.fillStyle = '#475569'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
+        ctx!.fillStyle = 'rgba(226, 232, 240, 0.35)'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3.5);
+
+        ctx!.fillStyle = 'rgba(34, 197, 94, 0.26)';
+        ctx!.strokeStyle = 'rgba(134, 239, 172, 0.32)';
+        ctx!.lineWidth = 1.6;
+        ctx!.beginPath(); ctx!.roundRect(turf.xMin, turf.yMin, turf.xMax - turf.xMin, turf.yMax - turf.yMin, 20); ctx!.fill(); ctx!.stroke();
+
+        // Spring Pond
+        ctx!.fillStyle = 'rgba(14, 165, 233, 0.48)'; ctx!.strokeStyle = 'rgba(125, 211, 252, 0.72)'; ctx!.lineWidth = 2;
+        ctx!.beginPath(); ctx!.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
       }
 
-      // Crystal Ore Nodes
-      for (const ore of oreNodes) {
-        ctx!.fillStyle = '#334155'; ctx!.beginPath(); ctx!.ellipse(ore.x, ore.y + 8, 28, 12, 0, 0, Math.PI * 2); ctx!.fill();
-        ctx!.fillStyle = ore.color; ctx!.strokeStyle = '#ffffff'; ctx!.lineWidth = 1.2;
-        ctx!.beginPath(); ctx!.moveTo(ore.x - 14, ore.y + 6); ctx!.lineTo(ore.x - 8, ore.y - 18); ctx!.lineTo(ore.x, ore.y + 4); ctx!.lineTo(ore.x + 7, ore.y - 22); ctx!.lineTo(ore.x + 15, ore.y + 6); ctx!.closePath(); ctx!.fill(); ctx!.stroke();
-      }
-
-      // Corner Store
-      const sx = store.x, sy = store.y;
-      ctx!.fillStyle = '#1e1b4b'; ctx!.strokeStyle = '#f472b6'; ctx!.lineWidth = 2;
-      ctx!.beginPath(); ctx!.roundRect(sx - 78, sy - 76, 156, 86, 8); ctx!.fill(); ctx!.stroke();
-      for (let i = 0; i < 8; i++) { ctx!.fillStyle = i % 2 === 0 ? '#ec4899' : '#f8fafc'; ctx!.fillRect(sx - 82 + i * 20.5, sy - 34, 20.5, 14); }
-      ctx!.fillStyle = '#0f172a'; ctx!.fillRect(sx - 60, sy - 68, 120, 22);
-      ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
-      ctx!.fillText('🏪 CORNER STORE', sx, sy - 53);
-      ctx!.fillStyle = '#fde68a'; ctx!.globalAlpha = 0.72;
-      ctx!.fillRect(sx - 56, sy - 16, 44, 24); ctx!.fillRect(sx + 12, sy - 16, 44, 24);
-      ctx!.globalAlpha = 1;
-
-      for (const wall of walls) {
-        ctx!.fillStyle = '#4c344a'; ctx!.strokeStyle = 'rgba(255,255,255,0.22)'; ctx!.lineWidth = 1.5;
-        ctx!.beginPath(); ctx!.roundRect(wall.x - 26, wall.y - 42, 52, 44, 6); ctx!.fill(); ctx!.stroke();
-      }
-      for (const bench of benches) {
-        ctx!.fillStyle = '#b45309'; ctx!.strokeStyle = '#fbbf24'; ctx!.lineWidth = 1.2;
-        ctx!.beginPath(); ctx!.roundRect(bench.x - 32, bench.y - 16, 64, 9, 3); ctx!.roundRect(bench.x - 34, bench.y - 5, 68, 8, 3); ctx!.fill(); ctx!.stroke();
-      }
-
-      // Spring Pond & Campfires
-      ctx!.fillStyle = 'rgba(14, 165, 233, 0.45)'; ctx!.strokeStyle = 'rgba(125, 211, 252, 0.7)'; ctx!.lineWidth = 2;
-      ctx!.beginPath(); ctx!.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+      // Pond / Hydroponics Ripple
       const rip = (t * 22) % 28;
       ctx!.strokeStyle = 'rgba(224, 242, 254, 0.45)'; ctx!.lineWidth = 1.3;
-      ctx!.beginPath(); ctx!.ellipse(pond.x - 10, pond.y, 12 + rip, 5 + rip * 0.38, 0, 0, Math.PI * 2); ctx!.stroke();
+      ctx!.beginPath(); ctx!.ellipse(pond.x - 10, pond.y, 12 + rip, 5 + rip * 0.36, 0, 0, Math.PI * 2); ctx!.stroke();
 
-      for (const fire of sim.campfires) {
-        ctx!.fillStyle = '#78350f'; ctx!.fillRect(fire.x - 16, fire.y + 4, 32, 7);
-        ctx!.fillStyle = '#f97316'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y - 2, 11 + Math.sin(t * 11) * 2, 0, Math.PI * 2); ctx!.fill();
-        ctx!.fillStyle = '#fef08a'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y, 5.5, 0, Math.PI * 2); ctx!.fill();
-      }
-
-      // 4 Interactive Diegetic World Portals!
-      drawDiegeticPortals(h, t);
-
-      // Climbable Trees
-      for (const tree of trees) {
-        const shakeAmt = sim.treeShake[tree.id] ? Math.sin(t * 36) * 4.5 : 0;
-        ctx!.fillStyle = 'rgba(6, 12, 24, 0.34)'; ctx!.beginPath(); ctx!.ellipse(tree.x + 4, tree.baseY + 10, 48, 15, 0, 0, Math.PI * 2); ctx!.fill();
-        ctx!.fillStyle = '#78350f';
-        ctx!.beginPath(); ctx!.moveTo(tree.x - 13, tree.baseY + 8); ctx!.lineTo(tree.x - 9 + shakeAmt * 0.4, tree.trunkTopY + 14); ctx!.lineTo(tree.x + 9 + shakeAmt * 0.4, tree.trunkTopY + 14); ctx!.lineTo(tree.x + 13, tree.baseY + 8); ctx!.closePath(); ctx!.fill();
-        ctx!.strokeStyle = '#92400e'; ctx!.lineWidth = 7; ctx!.lineCap = 'round';
-        for (const p of tree.perches) { ctx!.beginPath(); ctx!.moveTo(tree.x + shakeAmt * 0.5, tree.trunkTopY + 26); ctx!.lineTo(p.x + shakeAmt, p.y + 8); ctx!.stroke(); }
-        const cx = tree.x + shakeAmt, cy = tree.trunkTopY - 8;
-        ctx!.fillStyle = '#16a34a'; ctx!.beginPath(); ctx!.arc(cx - 26, cy + 12, 30, 0, Math.PI * 2); ctx!.arc(cx + 26, cy + 12, 30, 0, Math.PI * 2); ctx!.arc(cx, cy - 10, 34, 0, Math.PI * 2); ctx!.fill();
-        ctx!.fillStyle = '#22c55e'; ctx!.beginPath(); ctx!.arc(cx - 18, cy + 2, 24, 0, Math.PI * 2); ctx!.arc(cx + 18, cy + 4, 24, 0, Math.PI * 2); ctx!.arc(cx, cy - 14, 26, 0, Math.PI * 2); ctx!.fill();
-      }
-
-      // Hopscotch & Active Event Props
+      // Hopscotch Grid & Pickup Sport Pitch Markings (flat on floor!)
       if (sim.hopscotch) {
         for (const sq of sim.hopscotch.squares) {
-          ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 2; ctx!.strokeRect(sq.x - 10, sq.y - 10, 20, 20);
-          ctx!.fillStyle = '#fff'; ctx!.font = '800 10px Inter, sans-serif'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
+          ctx!.strokeStyle = isShip ? '#38bdf8' : '#fef08a';
+          ctx!.lineWidth = 2;
+          ctx!.strokeRect(sq.x - 10, sq.y - 10, 20, 20);
+          ctx!.fillStyle = '#fff';
+          ctx!.font = '800 10px Inter, sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.textBaseline = 'middle';
           ctx!.fillText(String(sq.num), sq.x, sq.y);
         }
       }
       for (const ev of sim.events) {
         if (ev.kind === 'pickup_sport') {
-          const lx = ev.cx - ev.halfW, rx = ev.cx + ev.halfW, ty = ev.cy - ev.halfH, by = ev.cy + ev.halfH;
-          ctx!.strokeStyle = 'rgba(255,255,255,0.45)'; ctx!.lineWidth = 1.6; ctx!.setLineDash([6, 4]); ctx!.strokeRect(lx, ty, ev.halfW * 2, ev.halfH * 2); ctx!.setLineDash([]);
+          const lx = ev.cx - ev.halfW, ty = ev.cy - ev.halfH;
+          ctx!.strokeStyle = 'rgba(255,255,255,0.48)'; ctx!.lineWidth = 1.6; ctx!.setLineDash([6, 4]); ctx!.strokeRect(lx, ty, ev.halfW * 2, ev.halfH * 2); ctx!.setLineDash([]);
           ctx!.fillStyle = 'rgba(15, 12, 41, 0.92)'; ctx!.beginPath(); ctx!.roundRect(ev.cx - 74, ty - 34, 148, 24, 12); ctx!.fill();
           ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
           ctx!.fillStyle = '#22d3ee'; ctx!.fillText(`CYAN ${ev.scoreA}`, ev.cx - 34, ty - 18);
           ctx!.fillStyle = '#fde047'; ctx!.fillText(ev.sport === 'soccer' ? '⚽' : '🏈', ev.cx, ty - 18);
           ctx!.fillStyle = '#f472b6'; ctx!.fillText(`${ev.scoreB} PINK`, ev.cx + 34, ty - 18);
           ctx!.fillStyle = ev.sport === 'soccer' ? '#fff' : '#9a3412'; ctx!.beginPath(); ctx!.arc(ev.ballX, ev.ballY - ev.ballZ - 4, 7, 0, Math.PI * 2); ctx!.fill();
-        } else if (ev.kind === 'tv_console' && ev.phase !== 'approach') {
-          ctx!.fillStyle = '#1e293b'; ctx!.strokeStyle = '#94a3b8'; ctx!.lineWidth = 1.8;
-          ctx!.beginPath(); ctx!.roundRect(ev.x - 20, ev.y - 26, 40, 28, 5); ctx!.fill(); ctx!.stroke();
-          ctx!.fillStyle = `hsl(${ev.screenHue}, 90%, 62%)`; ctx!.fillRect(ev.x - 16, ev.y - 22, 28, 19);
-        } else if (ev.kind === 'boombox_jam') {
-          ctx!.fillStyle = '#1e1b4b'; ctx!.strokeStyle = '#f472b6'; ctx!.lineWidth = 2;
-          ctx!.beginPath(); ctx!.roundRect(ev.x - 22, ev.y - 14, 44, 22, 6); ctx!.fill(); ctx!.stroke();
         }
-      }
-
-      if (sim.wildAnimal) {
-        const wa = sim.wildAnimal;
-        ctx!.fillStyle = wa.hitFlash > 0 ? '#fff' : '#7c2d12'; ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2;
-        ctx!.beginPath(); ctx!.ellipse(wa.x, wa.y - 16, 24, 15, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
-        ctx!.fillStyle = '#fb7185'; ctx!.fillRect(wa.x - 19, wa.y - 43, 38 * Math.max(0, wa.hp / wa.maxHp), 4);
-      }
-      if (sim.ufo) {
-        const u = sim.ufo;
-        ctx!.fillStyle = '#38bdf8'; ctx!.beginPath(); ctx!.ellipse(u.x, u.y - 8, 20, 13, 0, Math.PI, 0); ctx!.fill();
-        ctx!.fillStyle = '#64748b'; ctx!.strokeStyle = '#4ade80'; ctx!.lineWidth = 2;
-        ctx!.beginPath(); ctx!.ellipse(u.x, u.y, 44, 13, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
-        for (const sc of u.scouts) { ctx!.fillStyle = '#4ade80'; ctx!.beginPath(); ctx!.arc(sc.x, sc.y - 16, 12, 0, Math.PI * 2); ctx!.fill(); }
       }
     }
 
     function drawNightAdditiveLighting(layout: WorldLayout, sim: WorldSimState, actors: SimActor[], camX: number, viewW: number, t: number) {
+      const isShip = layout.biome === 'starship';
       const tod = getTimeOfDayInfo(sim.timeOfDay);
-      if (tod.darkness <= 0.14) return;
+      if (!isShip && tod.darkness <= 0.14) return;
 
-      // Soft nocturnal tint across viewport
       ctx!.save();
-      ctx!.fillStyle = `rgba(9, 7, 28, ${(tod.darkness * 0.45).toFixed(2)})`;
-      ctx!.fillRect(camX, 0, viewW, layout.h);
+      if (!isShip) {
+        ctx!.fillStyle = `rgba(9, 7, 28, ${(tod.darkness * 0.45).toFixed(2)})`;
+        ctx!.fillRect(camX, 0, viewW, layout.h);
+      }
 
-      // Additive Warm Light Halos (Campfires, Store Windows, CRT Screens, Portals, UFO, Headlamp/Holo-Gold Sprites!)
       ctx!.globalCompositeOperation = 'lighter';
       const addHalo = (x: number, y: number, r: number, color: string) => {
         if (x < camX - r || x > camX + viewW + r) return;
@@ -1236,20 +1404,20 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         ctx!.fill();
       };
 
-      for (const f of sim.campfires) addHalo(f.x, f.y - 4, 145 + Math.sin(t * 7) * 8, 'rgba(251, 146, 60, 0.44)');
-      addHalo(layout.store.x, layout.store.y - 10, 150, 'rgba(253, 224, 71, 0.28)');
-      for (const p of WORLD_PORTALS) addHalo(p.x, p.ny * layout.h - 24, 115, p.glow.replace('0.55', '0.32').replace('0.52', '0.32'));
+      for (const f of sim.campfires) addHalo(f.x, f.y - 4, 145 + Math.sin(t * 7) * 8, isShip ? 'rgba(56, 189, 248, 0.36)' : 'rgba(251, 146, 60, 0.44)');
+      addHalo(layout.store.x, layout.store.y - 16, 150, isShip ? 'rgba(244, 114, 182, 0.28)' : 'rgba(253, 224, 71, 0.28)');
+      for (const p of getWorldPortals(layout.biome)) addHalo(p.x, p.ny * layout.h - 24, 115, p.glow.replace('0.55', '0.32').replace('0.52', '0.32').replace('0.58', '0.32'));
       for (const ev of sim.events) {
         if (ev.kind === 'tv_console' && ev.phase !== 'approach') addHalo(ev.x, ev.y - 10, 105, 'rgba(56, 189, 248, 0.36)');
       }
       if (sim.ufo) addHalo(sim.ufo.x, sim.ufo.y + 50, 140, 'rgba(74, 222, 128, 0.34)');
 
-      // Headlamp / Torch Cape / Holo-Gold Gear Halos!
       for (const a of actors) {
         const lo = economyRef.current ? getSpriteLoadout(a.sprite.id, economyRef.current) : undefined;
         if (!lo) continue;
         const hasLight =
           lo.head === 'miners_headlamp' ||
+          lo.head === 'cinder_crown' ||
           lo.back === 'dungeon_torch_cape' ||
           Object.values(lo).some((id) => getGearById(id)?.rarity === 'holo_gold');
         if (hasLight) {
@@ -1268,7 +1436,10 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       if (mm.width !== mw || mm.height !== mh) { mm.width = mw; mm.height = mh; }
       mctx.clearRect(0, 0, mw, mh);
 
-      for (const zn of WORLD_ZONES) {
+      const curZones = getWorldZones(biomeRef.current);
+      const curPortals = getWorldPortals(biomeRef.current);
+
+      for (const zn of curZones) {
         const x0 = (zn.xStart / WORLD_WIDTH) * mw;
         const w0 = ((zn.xEnd - zn.xStart) / WORLD_WIDTH) * mw;
         mctx.fillStyle = `${zn.color}28`;
@@ -1277,15 +1448,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         mctx.strokeRect(x0, 0, w0, mh);
       }
 
-      // 4 Portal Markers on Minimap!
-      for (const p of WORLD_PORTALS) {
+      for (const p of curPortals) {
         mctx.fillStyle = p.accent;
         mctx.beginPath();
         mctx.arc((p.x / WORLD_WIDTH) * mw, mh * 0.28, 3.6, 0, Math.PI * 2);
         mctx.fill();
       }
       for (const f of sim.campfires) {
-        mctx.fillStyle = '#f97316';
+        mctx.fillStyle = biomeRef.current === 'starship' ? '#38bdf8' : '#f97316';
         mctx.beginPath();
         mctx.arc((f.x / WORLD_WIDTH) * mw, mh * 0.68, 3.2, 0, Math.PI * 2);
         mctx.fill();
@@ -1325,6 +1495,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       }
 
       const layout = computeWorldLayout(h, biomeRef.current);
+      const isShip = layout.biome === 'starship';
       const sim = simRef.current;
       const actors = actorsRef.current;
       const dragId = dragRef.current.moved ? dragRef.current.actorId : null;
@@ -1353,7 +1524,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
             const res = recordWorldMilestone(kind);
             setEconomy(res.economy);
             economyRef.current = res.economy;
-            if (res.grantedBox) setLiveTicker('🎁 World Event dropped a Gear Loot Box!');
+            if (res.grantedBox) setLiveTicker('🎁 World Event dropped a Gear Loot Crate!');
           },
           getLoadout: (id) => (economyRef.current ? getSpriteLoadout(id, economyRef.current) : undefined),
         },
@@ -1361,13 +1532,18 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         externalToyActive
       );
 
+      // STRICT FLOOR-PLANE CLAMP: Zero sprites ever float in the sky on desktop or mobile resize!
       for (const a of actors) {
         if (dragId === a.sprite.id) { a.x = dragRef.current.curX; a.y = dragRef.current.curY + a.size * 0.24; a.hopHeight = 14; a.vx = 0; a.vy = 0; continue; }
+        if (a.state !== 'climb_up' && a.state !== 'tree_perch' && a.state !== 'climb_down') {
+          if (a.y < layout.minY) a.y = layout.minY;
+          else if (a.y > layout.maxY) a.y = layout.maxY;
+        }
         if (treatsRef.current.length > 0 && a.state !== 'tree_perch' && a.state !== 'event') {
           const tr = treatsRef.current.find((tItem) => Math.hypot(tItem.x - a.x, tItem.y - a.y) < 260);
           if (tr) {
             const dx = tr.x - a.x, dy = tr.y - a.y, d = Math.hypot(dx, dy) || 1;
-            a.x += (dx / d) * 105 * dt; a.y += (dy / d) * 105 * dt; a.facing = dx >= 0 ? 1 : -1;
+            a.x += (dx / d) * 105 * dt; a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y + (dy / d) * 105 * dt)); a.facing = dx >= 0 ? 1 : -1;
             if (d < 22) {
               const idx = treatsRef.current.indexOf(tr);
               if (idx >= 0) treatsRef.current.splice(idx, 1);
@@ -1383,19 +1559,295 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         if (coinSpawnTimerRef.current <= 0) {
           coinSpawnTimerRef.current = 18 + Math.random() * 10;
           const donor = actors[Math.floor(Math.random() * actors.length)];
-          coinsRef.current.push({ id: Date.now() + Math.random(), x: donor.x + 20, y: Math.min(layout.maxY - 12, donor.y + 8), age: 0, bobPhase: 0 });
+          coinsRef.current.push({ id: Date.now() + Math.random(), x: donor.x + 20, y: Math.max(layout.minY + 10, Math.min(layout.maxY - 12, donor.y + 8)), age: 0, bobPhase: 0 });
         }
       }
 
-      // 1. PARALLAX SKY & HORIZON (SCREEN-SPACE)
+      // 1. PARALLAX SKY / SPACE VIEWPORTS & HORIZON (SCREEN-SPACE)
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawParallaxSkyAndHorizon(w, h, camX, elapsed, sim);
+      drawParallaxSkyAndHorizon(w, h, layout, camX, elapsed, sim);
 
-      // 2. WORLD-SPACE RENDERING
+      // 2. WORLD-SPACE FLOOR + UNIFIED 2.5D Y-DEPTH SORTED ENTITIES!
       ctx!.save();
       ctx!.translate(-camX, 0);
-      drawWorldZones(layout, elapsed, sim, w, camX);
+      drawFloorSurface(layout, elapsed, sim, w, camX);
 
+      // Collect ALL floor-anchored props, buildings, trees/catwalks, portals, threats & sprites for true 2.5D Y-sorting!
+      const renderables: Array<{ sortY: number; draw: () => void }> = [];
+
+      // Corner Store / Neon Canteen & Replicator
+      renderables.push({
+        sortY: layout.store.y,
+        draw: () => {
+          const sx = layout.store.x, sy = layout.store.y;
+          ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)';
+          ctx!.beginPath(); ctx!.ellipse(sx, sy + 6, 86, 16, 0, 0, Math.PI * 2); ctx!.fill();
+          if (isShip) {
+            ctx!.fillStyle = '#141a35'; ctx!.strokeStyle = '#38bdf8'; ctx!.lineWidth = 2.4;
+            ctx!.beginPath(); ctx!.roundRect(sx - 82, sy - 76, 164, 82, 10); ctx!.fill(); ctx!.stroke();
+            ctx!.fillStyle = '#090d20'; ctx!.fillRect(sx - 66, sy - 68, 132, 22);
+            ctx!.fillStyle = '#f472b6'; ctx!.font = '900 10.5px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+            ctx!.fillText('🍱 NEON CANTEEN', sx, sy - 53);
+            ctx!.fillStyle = 'rgba(56, 189, 248, 0.45)';
+            ctx!.fillRect(sx - 58, sy - 32, 46, 30); ctx!.fillRect(sx + 12, sy - 32, 46, 30);
+          } else {
+            ctx!.fillStyle = '#1e1b4b'; ctx!.strokeStyle = '#f472b6'; ctx!.lineWidth = 2;
+            ctx!.beginPath(); ctx!.roundRect(sx - 78, sy - 76, 156, 82, 8); ctx!.fill(); ctx!.stroke();
+            for (let i = 0; i < 8; i++) { ctx!.fillStyle = i % 2 === 0 ? '#ec4899' : '#f8fafc'; ctx!.fillRect(sx - 82 + i * 20.5, sy - 34, 20.5, 14); }
+            ctx!.fillStyle = '#0f172a'; ctx!.fillRect(sx - 60, sy - 68, 120, 22);
+            ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+            ctx!.fillText('🏪 CORNER STORE', sx, sy - 53);
+            ctx!.fillStyle = '#fde68a'; ctx!.globalAlpha = 0.72;
+            ctx!.fillRect(sx - 56, sy - 16, 44, 20); ctx!.fillRect(sx + 12, sy - 16, 44, 20);
+            ctx!.globalAlpha = 1;
+          }
+        },
+      });
+
+      // Walls / Hull Consoles
+      for (const wall of layout.walls) {
+        renderables.push({
+          sortY: wall.y,
+          draw: () => {
+            ctx!.fillStyle = 'rgba(6, 4, 24, 0.36)'; ctx!.beginPath(); ctx!.ellipse(wall.x, wall.y + 4, 30, 8, 0, 0, Math.PI * 2); ctx!.fill();
+            ctx!.fillStyle = isShip ? '#1e293b' : '#4c344a'; ctx!.strokeStyle = isShip ? '#38bdf8' : 'rgba(255,255,255,0.22)'; ctx!.lineWidth = 1.6;
+            ctx!.beginPath(); ctx!.roundRect(wall.x - 26, wall.y - 42, 52, 44, 6); ctx!.fill(); ctx!.stroke();
+          },
+        });
+      }
+
+      // Benches / Sci-Fi Lounge Pods
+      for (const bench of layout.benches) {
+        renderables.push({
+          sortY: bench.y,
+          draw: () => {
+            ctx!.fillStyle = 'rgba(6, 4, 24, 0.38)'; ctx!.beginPath(); ctx!.ellipse(bench.x, bench.y + 4, 34, 8, 0, 0, Math.PI * 2); ctx!.fill();
+            ctx!.fillStyle = isShip ? '#1e293b' : '#b45309'; ctx!.strokeStyle = isShip ? '#22d3ee' : '#fbbf24'; ctx!.lineWidth = 1.4;
+            ctx!.beginPath(); ctx!.roundRect(bench.x - 32, bench.y - 16, 64, 9, 4); ctx!.roundRect(bench.x - 34, bench.y - 5, 68, 8, 4); ctx!.fill(); ctx!.stroke();
+          },
+        });
+      }
+
+      // Bushes / Bio-Pods
+      for (const bush of layout.bushes) {
+        renderables.push({
+          sortY: bush.y,
+          draw: () => {
+            ctx!.fillStyle = 'rgba(6, 4, 24, 0.38)'; ctx!.beginPath(); ctx!.ellipse(bush.x, bush.y + 8, 26, 9, 0, 0, Math.PI * 2); ctx!.fill();
+            if (isShip) {
+              ctx!.fillStyle = '#0f172a'; ctx!.strokeStyle = '#34d399'; ctx!.lineWidth = 2;
+              ctx!.beginPath(); ctx!.roundRect(bush.x - 20, bush.y - 22, 40, 26, 12); ctx!.fill(); ctx!.stroke();
+              ctx!.fillStyle = '#4ade80'; ctx!.beginPath(); ctx!.arc(bush.x, bush.y - 10, 9, 0, Math.PI * 2); ctx!.fill();
+            } else {
+              ctx!.fillStyle = '#15803d';
+              ctx!.beginPath(); ctx!.arc(bush.x, bush.y - 6, 18, 0, Math.PI * 2); ctx!.arc(bush.x - 12, bush.y - 2, 13, 0, Math.PI * 2); ctx!.arc(bush.x + 12, bush.y - 2, 13, 0, Math.PI * 2); ctx!.fill();
+              ctx!.fillStyle = '#c084fc';
+              for (const [ox, oy] of [[-7, -9], [4, -11], [9, -3], [-2, -1]]) { ctx!.beginPath(); ctx!.arc(bush.x + ox, bush.y + oy, 2.8, 0, Math.PI * 2); ctx!.fill(); }
+            }
+          },
+        });
+      }
+
+      // Crystal Ore Nodes / Space-Crystal Asteroids
+      for (const ore of layout.oreNodes) {
+        renderables.push({
+          sortY: ore.y,
+          draw: () => {
+            ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)'; ctx!.beginPath(); ctx!.ellipse(ore.x, ore.y + 6, 30, 11, 0, 0, Math.PI * 2); ctx!.fill();
+            ctx!.fillStyle = isShip ? '#1e293b' : '#334155'; ctx!.beginPath(); ctx!.ellipse(ore.x, ore.y + 4, 28, 11, 0, 0, Math.PI * 2); ctx!.fill();
+            ctx!.fillStyle = ore.color; ctx!.strokeStyle = '#ffffff'; ctx!.lineWidth = 1.4;
+            ctx!.beginPath(); ctx!.moveTo(ore.x - 14, ore.y + 4); ctx!.lineTo(ore.x - 8, ore.y - 22); ctx!.lineTo(ore.x, ore.y + 2); ctx!.lineTo(ore.x + 7, ore.y - 26); ctx!.lineTo(ore.x + 15, ore.y + 4); ctx!.closePath(); ctx!.fill(); ctx!.stroke();
+          },
+        });
+      }
+
+      // Campfires / Thermal Plasma Hearths
+      for (const fire of sim.campfires) {
+        renderables.push({
+          sortY: fire.y,
+          draw: () => {
+            ctx!.fillStyle = 'rgba(6, 4, 24, 0.4)'; ctx!.beginPath(); ctx!.ellipse(fire.x, fire.y + 6, 22, 8, 0, 0, Math.PI * 2); ctx!.fill();
+            if (isShip) {
+              ctx!.fillStyle = '#1e293b'; ctx!.strokeStyle = '#38bdf8'; ctx!.lineWidth = 2;
+              ctx!.beginPath(); ctx!.ellipse(fire.x, fire.y + 2, 19, 8, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+              ctx!.fillStyle = '#38bdf8'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y - 10, 11 + Math.sin(elapsed * 12) * 2, 0, Math.PI * 2); ctx!.fill();
+              ctx!.fillStyle = '#fef08a'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y - 10, 5.5, 0, Math.PI * 2); ctx!.fill();
+            } else {
+              ctx!.fillStyle = '#78350f'; ctx!.fillRect(fire.x - 16, fire.y + 1, 32, 7);
+              ctx!.fillStyle = '#f97316'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y - 5, 11 + Math.sin(elapsed * 11) * 2, 0, Math.PI * 2); ctx!.fill();
+              ctx!.fillStyle = '#fef08a'; ctx!.beginPath(); ctx!.arc(fire.x, fire.y - 3, 5.5, 0, Math.PI * 2); ctx!.fill();
+            }
+          },
+        });
+      }
+
+      // 4 Interactive Diegetic World / Starship Portals!
+      for (const p of getWorldPortals(layout.biome)) {
+        renderables.push({
+          sortY: p.ny * h,
+          draw: () => drawSinglePortal(p, h, elapsed, isShip),
+        });
+      }
+
+      // Climbable Trees (Vibe Park) OR Metal Catwalk Ladders (Starship Odyssey!)
+      for (const tree of layout.trees) {
+        renderables.push({
+          sortY: tree.baseY,
+          draw: () => {
+            const shakeAmt = sim.treeShake[tree.id] ? Math.sin(elapsed * 36) * 4.5 : 0;
+            ctx!.fillStyle = 'rgba(6, 12, 24, 0.4)'; ctx!.beginPath(); ctx!.ellipse(tree.x + 4, tree.baseY + 5, 44, 13, 0, 0, Math.PI * 2); ctx!.fill();
+            if (isShip) {
+              // Climbable Metal Sci-Fi Catwalk Ladder & Upper Deck Platform!
+              ctx!.strokeStyle = '#94a3b8'; ctx!.lineWidth = 4;
+              ctx!.beginPath();
+              ctx!.moveTo(tree.x - 9, tree.baseY + 4); ctx!.lineTo(tree.x - 9, tree.trunkTopY + 4);
+              ctx!.moveTo(tree.x + 9, tree.baseY + 4); ctx!.lineTo(tree.x + 9, tree.trunkTopY + 4);
+              for (let ry = tree.baseY - 12; ry >= tree.trunkTopY + 12; ry -= 16) {
+                ctx!.moveTo(tree.x - 9, ry); ctx!.lineTo(tree.x + 9, ry);
+              }
+              ctx!.stroke();
+              ctx!.fillStyle = '#1e293b'; ctx!.strokeStyle = '#38bdf8'; ctx!.lineWidth = 2.2;
+              ctx!.beginPath(); ctx!.roundRect(tree.x - 46 + shakeAmt, tree.trunkTopY - 2, 92, 13, 4); ctx!.fill(); ctx!.stroke();
+              ctx!.strokeStyle = 'rgba(56, 189, 248, 0.65)'; ctx!.lineWidth = 1.6;
+              ctx!.beginPath(); ctx!.moveTo(tree.x - 44 + shakeAmt, tree.trunkTopY - 14); ctx!.lineTo(tree.x + 44 + shakeAmt, tree.trunkTopY - 14); ctx!.stroke();
+            } else {
+              ctx!.fillStyle = '#78350f';
+              ctx!.beginPath(); ctx!.moveTo(tree.x - 13, tree.baseY + 4); ctx!.lineTo(tree.x - 9 + shakeAmt * 0.4, tree.trunkTopY + 14); ctx!.lineTo(tree.x + 9 + shakeAmt * 0.4, tree.trunkTopY + 14); ctx!.lineTo(tree.x + 13, tree.baseY + 4); ctx!.closePath(); ctx!.fill();
+              ctx!.strokeStyle = '#92400e'; ctx!.lineWidth = 7; ctx!.lineCap = 'round';
+              for (const p of tree.perches) { ctx!.beginPath(); ctx!.moveTo(tree.x + shakeAmt * 0.5, tree.trunkTopY + 26); ctx!.lineTo(p.x + shakeAmt, p.y + 8); ctx!.stroke(); }
+              const cx = tree.x + shakeAmt, cy = tree.trunkTopY - 8;
+              ctx!.fillStyle = '#16a34a'; ctx!.beginPath(); ctx!.arc(cx - 26, cy + 12, 30, 0, Math.PI * 2); ctx!.arc(cx + 26, cy + 12, 30, 0, Math.PI * 2); ctx!.arc(cx, cy - 10, 34, 0, Math.PI * 2); ctx!.fill();
+              ctx!.fillStyle = '#22c55e'; ctx!.beginPath(); ctx!.arc(cx - 18, cy + 2, 24, 0, Math.PI * 2); ctx!.arc(cx + 18, cy + 4, 24, 0, Math.PI * 2); ctx!.arc(cx, cy - 14, 26, 0, Math.PI * 2); ctx!.fill();
+            }
+          },
+        });
+      }
+
+      // Active Event Props (TV Console / Boombox)
+      for (const ev of sim.events) {
+        if (ev.kind === 'tv_console' && ev.phase !== 'approach') {
+          renderables.push({
+            sortY: ev.y,
+            draw: () => {
+              ctx!.fillStyle = '#1e293b'; ctx!.strokeStyle = '#94a3b8'; ctx!.lineWidth = 1.8;
+              ctx!.beginPath(); ctx!.roundRect(ev.x - 20, ev.y - 26, 40, 28, 5); ctx!.fill(); ctx!.stroke();
+              ctx!.fillStyle = `hsl(${ev.screenHue}, 90%, 62%)`; ctx!.fillRect(ev.x - 16, ev.y - 22, 28, 19);
+            },
+          });
+        } else if (ev.kind === 'boombox_jam') {
+          renderables.push({
+            sortY: ev.y,
+            draw: () => {
+              ctx!.fillStyle = '#1e1b4b'; ctx!.strokeStyle = '#f472b6'; ctx!.lineWidth = 2;
+              ctx!.beginPath(); ctx!.roundRect(ev.x - 22, ev.y - 14, 44, 22, 6); ctx!.fill(); ctx!.stroke();
+            },
+          });
+        }
+      }
+
+      // Wild Animal / Rogue Malfunctioning Bot
+      if (sim.wildAnimal) {
+        const wa = sim.wildAnimal;
+        renderables.push({
+          sortY: wa.y,
+          draw: () => {
+            ctx!.fillStyle = 'rgba(6, 4, 24, 0.45)'; ctx!.beginPath(); ctx!.ellipse(wa.x, wa.y + 2, 24, 8, 0, 0, Math.PI * 2); ctx!.fill();
+            if (isShip) {
+              ctx!.fillStyle = wa.hitFlash > 0 ? '#fff' : '#475569'; ctx!.strokeStyle = '#ef4444'; ctx!.lineWidth = 2.2;
+              ctx!.beginPath(); ctx!.roundRect(wa.x - 20, wa.y - 32, 40, 30, 6); ctx!.fill(); ctx!.stroke();
+              ctx!.fillStyle = '#ef4444'; ctx!.beginPath(); ctx!.arc(wa.x + wa.facing * 6, wa.y - 18, 5, 0, Math.PI * 2); ctx!.fill();
+            } else {
+              ctx!.fillStyle = wa.hitFlash > 0 ? '#fff' : '#7c2d12'; ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2;
+              ctx!.beginPath(); ctx!.ellipse(wa.x, wa.y - 16, 24, 15, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+            }
+            ctx!.fillStyle = '#fb7185'; ctx!.fillRect(wa.x - 19, wa.y - 43, 38 * Math.max(0, wa.hp / wa.maxHp), 4);
+          },
+        });
+      }
+
+      // ALL LIVING SPRITES (UNIFIED IN 2.5D Y-DEPTH SORT!)
+      for (const a of actors) {
+        if (a.x < camX - 110 || a.x > camX + w + 110) continue;
+        const perched = a.state === 'tree_perch' || a.state === 'climb_up';
+        const perchedTree = perched && a.treeId ? layout.trees.find((tr) => tr.id === a.treeId) : null;
+        const sortY = perchedTree ? perchedTree.baseY + 4 : a.y;
+
+        renderables.push({
+          sortY,
+          draw: () => {
+            const img = imgCacheRef.current.get(a.sprite.id);
+            const isPerched = a.state === 'tree_perch';
+            const drawX = a.x + (isPerched && a.treeId && sim.treeShake[a.treeId] ? Math.sin(elapsed * 36) * 4.5 : 0);
+            const drawY = a.y - a.hopHeight - (isPerched ? 0 : Math.abs(Math.sin(a.phase)) * 3.0);
+            const loadout = economyRef.current ? getSpriteLoadout(a.sprite.id, economyRef.current) : undefined;
+
+            // Soft dark elliptical contact shadow grounded beneath feet!
+            if (!isPerched) {
+              ctx!.fillStyle = 'rgba(6, 4, 24, 0.46)';
+              ctx!.beginPath();
+              ctx!.ellipse(drawX, a.y - 1, a.size * 0.31, a.size * 0.095, 0, 0, Math.PI * 2);
+              ctx!.fill();
+            }
+            if (selectedIdRef.current === a.sprite.id) {
+              ctx!.strokeStyle = '#fef08a';
+              ctx!.lineWidth = 2.4;
+              ctx!.beginPath();
+              ctx!.ellipse(drawX, a.y - 1, a.size * 0.4, a.size * 0.13, 0, 0, Math.PI * 2);
+              ctx!.stroke();
+            }
+
+            drawArticulatedSpriteWithGear(ctx!, a.sprite, img, {
+              x: drawX,
+              y: drawY,
+              size: a.size,
+              facing: a.facing,
+              elapsed,
+              phase: a.phase,
+              walkPhase: a.walkPhase,
+              moving: Math.hypot(a.vx, a.vy) > 6,
+              dancing: partyRef.current > 0 || boomboxRef.current.active,
+              grabbed: dragId === a.sprite.id,
+              perched: isPerched,
+              smoking: a.state === 'smoke_break',
+              napping: a.state === 'tree_nap' || a.state === 'rest' || a.state === 'dazed',
+              gaming: Boolean(a.eventId && sim.events.some((e) => e.id === a.eventId && e.kind === 'tv_console' && e.phase === 'playing')),
+              mining: a.state === 'mine_ore',
+              hopHeight: a.hopHeight,
+              blinkClosed: a.blinkDuration > 0 || a.faceMood === 'sleepy',
+              happyEyes: a.faceMood === 'happy',
+              battleBrows: a.state === 'defend_threat' || a.state === 'mine_ore',
+              talkOpen: a.talkTimer > 0,
+              surprised: a.faceMood === 'surprised',
+              teamColor: a.team ? (a.team === 'A' ? '#22d3ee' : '#f472b6') : null,
+              umbrellaOpen: sim.weather === 'rain' && a.bag.hasUmbrella && !isPerched && !isShip,
+              loadout,
+            });
+
+            const lowIcon = getLowNeedIcon(a);
+            const badgeIcon = lowIcon || (a.thoughtTimer > 0 ? a.thoughtIcon : '');
+            if (badgeIcon && a.emoteTimer <= 0) {
+              ctx!.save(); ctx!.font = '800 12px Inter, sans-serif';
+              const pw = Math.max(28, ctx!.measureText(badgeIcon).width + 14);
+              const bx = drawX + a.facing * 10, by = drawY - a.size - 4;
+              ctx!.fillStyle = lowIcon ? 'rgba(244, 63, 94, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+              ctx!.beginPath(); ctx!.roundRect(bx - pw / 2, by - 14, pw, 20, 10); ctx!.fill();
+              ctx!.fillStyle = lowIcon ? '#ffffff' : '#0f172a'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
+              ctx!.fillText(badgeIcon, bx, by - 3.5); ctx!.restore();
+            }
+            if (a.emoteTimer > 0 && a.emote) {
+              ctx!.save(); ctx!.font = '800 11px Inter, sans-serif';
+              const pillW = Math.max(36, ctx!.measureText(a.emote).width + 18);
+              const by = drawY - a.size - 4;
+              ctx!.fillStyle = 'rgba(20, 17, 52, 0.94)'; ctx!.strokeStyle = '#67e8f9'; ctx!.lineWidth = 1.5;
+              ctx!.beginPath(); ctx!.roundRect(drawX - pillW / 2, by - 16, pillW, 22, 11); ctx!.fill(); ctx!.stroke();
+              ctx!.fillStyle = '#fef9c3'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
+              ctx!.fillText(a.emote, drawX, by - 5); ctx!.restore();
+            }
+          },
+        });
+      }
+
+      // Draw Treats, Coins, Bubbles & Beach Ball
       for (const tr of treatsRef.current) { tr.age += dt; ctx!.fillStyle = tr.color; ctx!.beginPath(); ctx!.arc(tr.x, tr.y + Math.sin(elapsed * 5 + tr.id) * 2.5, 6.5, 0, Math.PI * 2); ctx!.fill(); }
       for (let i = coinsRef.current.length - 1; i >= 0; i--) {
         const c = coinsRef.current[i]; c.age += dt;
@@ -1406,6 +1858,24 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         ctx!.fillStyle = '#78350f'; ctx!.font = 'bold 9.5px Inter, sans-serif'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
         ctx!.fillText('+5', c.x, c.y + bob + 0.5);
       }
+
+      // EXECUTE 2.5D Y-DEPTH SORTED PASS!
+      renderables.sort((a, b) => a.sortY - b.sortY);
+      for (const r of renderables) r.draw();
+
+      // Overhead UFO / Space Pirate Drone + Scouts
+      if (sim.ufo) {
+        const u = sim.ufo;
+        ctx!.fillStyle = isShip ? '#ef4444' : '#38bdf8';
+        ctx!.beginPath(); ctx!.ellipse(u.x, u.y - 8, 20, 13, 0, Math.PI, 0); ctx!.fill();
+        ctx!.fillStyle = isShip ? '#1e293b' : '#64748b'; ctx!.strokeStyle = isShip ? '#f43f5e' : '#4ade80'; ctx!.lineWidth = 2.2;
+        ctx!.beginPath(); ctx!.ellipse(u.x, u.y, 44, 13, 0, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+        for (const sc of u.scouts) {
+          ctx!.fillStyle = isShip ? '#f43f5e' : '#4ade80';
+          ctx!.beginPath(); ctx!.arc(sc.x, sc.y - 16, 12, 0, Math.PI * 2); ctx!.fill();
+        }
+      }
+
       for (let i = bubblesRef.current.length - 1; i >= 0; i--) {
         const b = bubblesRef.current[i]; b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt;
         if (b.age > 9 || b.y < 16) { bubblesRef.current.splice(i, 1); continue; }
@@ -1418,66 +1888,6 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         b.vx *= Math.pow(0.6, dt); b.vy *= Math.pow(0.6, dt); b.z += b.vz * dt; b.vz -= 520 * dt;
         if (b.z < 0) { b.z = 0; b.vz = Math.abs(b.vz) > 40 ? -b.vz * 0.6 : 0; }
         ctx!.fillStyle = '#38bdf8'; ctx!.beginPath(); ctx!.arc(b.x, b.y - b.z - 8, 12, 0, Math.PI * 2); ctx!.fill();
-      }
-
-      // DEPTH-SORTED LIVING SPRITES WITH 5-SLOT VISUAL GEAR!
-      const drawOrder = [...actors].sort((a, b) => (a.state === 'tree_perch' ? a.y + 120 : a.y) - (b.state === 'tree_perch' ? b.y + 120 : b.y));
-      for (const a of drawOrder) {
-        if (a.x < camX - 110 || a.x > camX + w + 110) continue;
-        const img = imgCacheRef.current.get(a.sprite.id);
-        const perched = a.state === 'tree_perch';
-        const drawX = a.x + (perched && a.treeId && sim.treeShake[a.treeId] ? Math.sin(elapsed * 36) * 4.5 : 0);
-        const drawY = a.y - a.hopHeight - (perched ? 0 : Math.abs(Math.sin(a.phase)) * 3.5);
-        const loadout = economyRef.current ? getSpriteLoadout(a.sprite.id, economyRef.current) : undefined;
-
-        if (!perched) { ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)'; ctx!.beginPath(); ctx!.ellipse(drawX, a.y - 1, a.size * 0.3, a.size * 0.095, 0, 0, Math.PI * 2); ctx!.fill(); }
-        if (selectedIdRef.current === a.sprite.id) { ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 2.4; ctx!.beginPath(); ctx!.ellipse(drawX, a.y - 1, a.size * 0.4, a.size * 0.13, 0, 0, Math.PI * 2); ctx!.stroke(); }
-
-        drawArticulatedSpriteWithGear(ctx!, a.sprite, img, {
-          x: drawX,
-          y: drawY,
-          size: a.size,
-          facing: a.facing,
-          elapsed,
-          phase: a.phase,
-          walkPhase: a.walkPhase,
-          moving: Math.hypot(a.vx, a.vy) > 6,
-          dancing: partyRef.current > 0 || boomboxRef.current.active,
-          grabbed: dragId === a.sprite.id,
-          perched,
-          smoking: a.state === 'smoke_break',
-          napping: a.state === 'tree_nap' || a.state === 'rest' || a.state === 'dazed',
-          gaming: Boolean(a.eventId && sim.events.some((e) => e.id === a.eventId && e.kind === 'tv_console' && e.phase === 'playing')),
-          mining: a.state === 'mine_ore',
-          hopHeight: a.hopHeight,
-          blinkClosed: a.blinkDuration > 0 || a.faceMood === 'sleepy',
-          talkOpen: a.talkTimer > 0,
-          surprised: a.faceMood === 'surprised',
-          teamColor: a.team ? (a.team === 'A' ? '#22d3ee' : '#f472b6') : null,
-          umbrellaOpen: sim.weather === 'rain' && a.bag.hasUmbrella && !perched,
-          loadout,
-        });
-
-        const lowIcon = getLowNeedIcon(a);
-        const badgeIcon = lowIcon || (a.thoughtTimer > 0 ? a.thoughtIcon : '');
-        if (badgeIcon && a.emoteTimer <= 0) {
-          ctx!.save(); ctx!.font = '800 12px Inter, sans-serif';
-          const pw = Math.max(28, ctx!.measureText(badgeIcon).width + 14);
-          const bx = drawX + a.facing * 10, by = drawY - a.size - 4;
-          ctx!.fillStyle = lowIcon ? 'rgba(244, 63, 94, 0.92)' : 'rgba(255, 255, 255, 0.94)';
-          ctx!.beginPath(); ctx!.roundRect(bx - pw / 2, by - 14, pw, 20, 10); ctx!.fill();
-          ctx!.fillStyle = lowIcon ? '#ffffff' : '#0f172a'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
-          ctx!.fillText(badgeIcon, bx, by - 3.5); ctx!.restore();
-        }
-        if (a.emoteTimer > 0 && a.emote) {
-          ctx!.save(); ctx!.font = '800 11px Inter, sans-serif';
-          const pillW = Math.max(36, ctx!.measureText(a.emote).width + 18);
-          const by = drawY - a.size - 4;
-          ctx!.fillStyle = 'rgba(20, 17, 52, 0.94)'; ctx!.strokeStyle = '#67e8f9'; ctx!.lineWidth = 1.5;
-          ctx!.beginPath(); ctx!.roundRect(drawX - pillW / 2, by - 16, pillW, 22, 11); ctx!.fill(); ctx!.stroke();
-          ctx!.fillStyle = '#fef9c3'; ctx!.textAlign = 'center'; ctx!.textBaseline = 'middle';
-          ctx!.fillText(a.emote, drawX, by - 5); ctx!.restore();
-        }
       }
 
       // Particles & Smoke
@@ -1497,17 +1907,19 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       drawNightAdditiveLighting(layout, sim, actors, camX, w, elapsed);
       ctx!.restore();
 
-      // 4. SCREEN-SPACE WEATHER PARTICLES
-      if (sim.weather === 'rain') {
+      // 4. SCREEN-SPACE WEATHER / STARSHIP ANOMALY OVERLAYS
+      if (sim.weather === 'rain' && !isShip) {
         ctx!.fillStyle = 'rgba(15, 23, 42, 0.2)'; ctx!.fillRect(0, 0, w, h);
         ctx!.strokeStyle = 'rgba(125, 211, 252, 0.55)'; ctx!.lineWidth = 1.4;
         for (const d of weatherDrops) { d.y = (d.y + d.spd * dt) % h; d.x = (d.x - 40 * dt + w) % w; ctx!.beginPath(); ctx!.moveTo(d.x, d.y); ctx!.lineTo(d.x - 4, d.y + 12); ctx!.stroke(); }
       } else if (sim.weather === 'blizzard') {
-        ctx!.fillStyle = 'rgba(186, 230, 253, 0.16)'; ctx!.fillRect(0, 0, w, h);
-        ctx!.fillStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx!.fillStyle = isShip ? 'rgba(125, 211, 252, 0.14)' : 'rgba(186, 230, 253, 0.16)';
+        ctx!.fillRect(0, 0, w, isShip ? layout.horizonY : h);
+        ctx!.fillStyle = 'rgba(224, 242, 254, 0.78)';
         for (const d of weatherDrops) { d.y = (d.y + d.spd * 0.35 * dt) % h; d.x = (d.x - 65 * dt + w) % w; ctx!.beginPath(); ctx!.arc(d.x, d.y, d.size, 0, Math.PI * 2); ctx!.fill(); }
       } else if (sim.weather === 'heatwave') {
-        ctx!.fillStyle = 'rgba(251, 146, 60, 0.11)'; ctx!.fillRect(0, 0, w, h);
+        ctx!.fillStyle = isShip ? 'rgba(251, 146, 60, 0.16)' : 'rgba(251, 146, 60, 0.11)';
+        ctx!.fillRect(0, 0, w, isShip ? layout.horizonY : h);
       }
 
       drawMinimap(sim, actors, w, camX);
@@ -1587,7 +1999,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                 VibeArcade.gg
               </div>
               {[
-                { href: '/prizes', label: 'Vending, Lotto & Gear Shop', accent: 'text-amber-200' },
+                { href: '/prizes', label: '3D Vault & Armory', accent: 'text-amber-200' },
                 { href: '/play', label: 'Arcade & All 23 Games', accent: 'text-emerald-200' },
                 { href: '/games', label: 'Full Catalog & Genres', accent: 'text-cyan-200' },
                 { href: '/submit', label: 'Submit a Game', accent: 'text-indigo-100' },
@@ -1622,25 +2034,75 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         </div>
       </div>
 
+      {/* ========== PROMINENT TOP-CENTER WORLD SWITCHER PILL (VIBE PARK / STARSHIP ODYSSEY) ========== */}
+      <div
+        role="group"
+        aria-label="World Map Switcher"
+        className="absolute left-1/2 top-[64px] z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-white/20 bg-[#120e32]/80 p-1 shadow-xl backdrop-blur-xl md:top-3"
+      >
+        <button
+          type="button"
+          onClick={() => switchWorldMap('meadow')}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+            biome !== 'starship'
+              ? 'bg-emerald-400 text-slate-950 shadow'
+              : 'text-indigo-200 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          <Trees className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Vibe Park</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => switchWorldMap('starship')}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+            biome === 'starship'
+              ? 'bg-gradient-to-r from-violet-400 to-cyan-300 text-slate-950 shadow'
+              : 'text-indigo-200 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Starship Odyssey</span>
+        </button>
+      </div>
+
       {isFreeStarterEligible && (
         <button
           type="button"
           onClick={() => setShowStarterModal(true)}
-          className="btn-arcade btn-arcade-mint absolute left-3 top-[66px] z-20 rounded-2xl px-3 py-1.5 text-xs shadow-xl"
+          className="btn-arcade btn-arcade-mint absolute left-3 top-[112px] z-20 rounded-2xl px-3 py-1.5 text-xs shadow-xl md:top-[66px]"
         >
           <Sparkles className="h-3.5 w-3.5" />
           <span>Hatch Starter</span>
         </button>
       )}
 
-      {/* ========== TOP-RIGHT TRANSLUCENT GLASS HUD (TIME + WEATHER + MINIMAP + CRATES/BOUNTIES) ========== */}
+      {/* ========== TOP-RIGHT TRANSLUCENT GLASS HUD (TIME/WEATHER · MINIMAP · 3D VAULT · HUNTS) ========== */}
       <div className="absolute right-3 top-3 z-20 flex items-center justify-end gap-1.5">
         <div className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/75 px-2.5 py-2 text-[11px] font-extrabold text-white shadow-xl backdrop-blur-xl sm:px-3">
-          {timePhase === 'night' ? <Moon className="h-3.5 w-3.5 text-indigo-300" /> : timePhase === 'sunset' ? <Sunset className="h-3.5 w-3.5 text-orange-300" /> : timePhase === 'dawn' ? <Sunrise className="h-3.5 w-3.5 text-pink-300" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
-          <span className="hidden capitalize sm:inline">{timePhase}</span>
+          {biome === 'starship' ? (
+            <Rocket className="h-3.5 w-3.5 text-violet-300" />
+          ) : timePhase === 'night' ? (
+            <Moon className="h-3.5 w-3.5 text-indigo-300" />
+          ) : timePhase === 'sunset' ? (
+            <Sunset className="h-3.5 w-3.5 text-orange-300" />
+          ) : timePhase === 'dawn' ? (
+            <Sunrise className="h-3.5 w-3.5 text-pink-300" />
+          ) : (
+            <Sun className="h-3.5 w-3.5 text-amber-300" />
+          )}
+          <span className="hidden capitalize sm:inline">{biome === 'starship' ? 'Orbit' : timePhase}</span>
           <span className="text-white/30">·</span>
           {weatherState === 'rain' ? <CloudRain className="h-3.5 w-3.5 text-sky-300" /> : weatherState === 'blizzard' ? <Snowflake className="h-3.5 w-3.5 text-cyan-200" /> : weatherState === 'heatwave' ? <Sun className="h-3.5 w-3.5 text-orange-300" /> : <Sparkles className="h-3 w-3 text-emerald-300" />}
-          <span className="hidden capitalize md:inline">{weatherState}</span>
+          <span className="hidden capitalize lg:inline">
+            {biome === 'starship'
+              ? weatherState === 'blizzard'
+                ? 'Cryo Leak'
+                : weatherState === 'heatwave'
+                  ? 'Solar Flare'
+                  : 'Nominal'
+              : weatherState}
+          </span>
         </div>
 
         <button
@@ -1654,22 +2116,38 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           <MapIcon className="h-3.5 w-3.5" />
         </button>
 
+        {/* Direct 3D Loot Vault Trigger! */}
+        <button
+          type="button"
+          onClick={() => setLootBoxOpen(true)}
+          aria-label="Open 3D Loot Vault"
+          className="relative inline-flex items-center gap-1.5 rounded-2xl border border-amber-300/55 bg-[#1a133e]/85 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-xl backdrop-blur-xl transition hover:border-amber-200"
+        >
+          {totalUnopenedBoxes > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-3 w-3">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-80" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-400" />
+            </span>
+          )}
+          <Gift className="h-3.5 w-3.5 text-amber-300" />
+          <span className="hidden sm:inline">Vault</span>
+          <span className="rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] tabular-nums text-amber-200">
+            {totalUnopenedBoxes}
+          </span>
+        </button>
+
+        {/* Compact Hunt Bounties Trigger */}
         <button
           type="button"
           onClick={() => setBountiesOpen(true)}
-          className="relative inline-flex items-center gap-1.5 rounded-2xl border border-amber-300/50 bg-[#18133a]/82 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-xl backdrop-blur-xl transition hover:border-amber-200"
+          aria-label="Hunt Bounties"
+          title="Hunt Bounties & Awards"
+          className="relative inline-flex items-center rounded-2xl border border-emerald-400/45 bg-[#120e32]/82 p-2 text-emerald-300 shadow-xl backdrop-blur-xl transition hover:border-emerald-300"
         >
-          {(totalUnopenedBoxes > 0 || hasClaimableBounty) && (
-            <span className="absolute -right-1 -top-1 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-80" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400" />
-            </span>
+          {hasClaimableBounty && (
+            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400" />
           )}
-          <Target className="h-3.5 w-3.5 text-emerald-300" />
-          <span className="hidden sm:inline">Hunts</span>
-          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] text-amber-200">
-            <Gift className="h-3 w-3" />{totalUnopenedBoxes}
-          </span>
+          <Target className="h-3.5 w-3.5" />
         </button>
       </div>
 
@@ -1797,14 +2275,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
               <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
                 World Portals · Launch in Theater
               </div>
-              {WORLD_PORTALS.map((p) => (
+              {getWorldPortals(biome).map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => { setExpeditionsOpen(false); setTheaterGame(p.id); }}
                   className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
                 >
-                  <span>{p.minimapIcon} {p.subtitle.split(' · ')[0]}</span>
+                  <span>{p.minimapIcon} {p.name}</span>
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] font-extrabold text-cyan-200">{p.badge}</span>
                 </button>
               ))}
@@ -1870,7 +2348,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
         {/* Zone Quick-Jump Strip */}
         <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
-          {WORLD_ZONES.map((z) => (
+          {getWorldZones(biome).map((z) => (
             <button
               key={z.id}
               type="button"

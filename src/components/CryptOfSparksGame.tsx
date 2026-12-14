@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Award,
+  Coins,
+  Crown,
   Flame,
   Gift,
   Heart,
@@ -14,24 +16,32 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  Wrench,
   Zap,
 } from 'lucide-react';
 import { ARCADE_SPRITES, getSpriteById, getSpriteSvgDataUri } from '../lib/sprites';
 import {
+  GEAR_RARITY_META,
   computeSpriteGearStats,
   drawArticulatedSpriteWithGear,
 } from '../lib/spriteGear';
 import {
   BOUNTY_POOL,
+  CRYPT_UPGRADES,
   ECONOMY_EVENT,
+  buyCryptUpgrade,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
+  getUpgradeCost,
+  grantBossEncounterLoot,
   readEconomy,
   recordArcadeRun,
   type ArcadeEconomyState,
+  type BossLootResult,
+  type CryptUpgradeId,
   type GameRunSummary,
 } from '../lib/arcadeEconomy';
-import { readWallet, WALLET_EVENT } from '../lib/vibeTokens';
+import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
 import LootBoxModal from './LootBoxModal';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 
@@ -67,9 +77,22 @@ interface DungeonRoom {
   doors: { n?: number; s?: number; e?: number; w?: number };
 }
 
+type BossArchetype = 'cinder_warden' | 'frost_archon' | 'void_sovereign';
+
+const BOSS_DEFS: readonly { id: BossArchetype; name: string; color: string; accent: string; attackHint: string }[] = [
+  { id: 'cinder_warden', name: 'Cinder Warden', color: '#f97316', accent: '#fef08a', attackHint: 'Radial Fire Rings' },
+  { id: 'frost_archon', name: 'Frost Archon', color: '#0ea5e9', accent: '#bae6fd', attackHint: 'Sweeping Ice Beams' },
+  { id: 'void_sovereign', name: 'Void Sovereign', color: '#9333ea', accent: '#f0abfc', attackHint: 'Summoned Void Orbs' },
+];
+
 interface Enemy {
   id: number;
   kind: EnemyKind;
+  bossType?: BossArchetype;
+  bossName?: string;
+  bossPhase?: 1 | 2;
+  telegraphTimer?: number;
+  telegraphAngle?: number;
   x: number;
   y: number;
   hp: number;
@@ -163,7 +186,12 @@ export default function CryptOfSparksGame() {
   const [skillReady, setSkillReady] = useState(true);
   const [muted, setMuted] = useState(false);
   const [summary, setSummary] = useState<GameRunSummary | null>(null);
+  const [bossLoot, setBossLoot] = useState<BossLootResult | null>(null);
+  const [lastBossName, setLastBossName] = useState('Cinder Warden');
+  const [forgeOpen, setForgeOpen] = useState(false);
+  const [forgeMsg, setForgeMsg] = useState('');
   const [economy, setEconomy] = useState<ArcadeEconomyState | null>(null);
+  const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [lootOpen, setLootOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [runSeed, setRunSeed] = useState(0);
@@ -193,7 +221,10 @@ export default function CryptOfSparksGame() {
   phaseRef.current = phase;
 
   useEffect(() => {
-    const sync = () => setEconomy(readEconomy());
+    const sync = () => {
+      setEconomy(readEconomy());
+      setWallet(readWallet());
+    };
     sync();
     window.addEventListener(ECONOMY_EVENT, sync);
     window.addEventListener(WALLET_EVENT, sync);
@@ -203,6 +234,19 @@ export default function CryptOfSparksGame() {
       audioRef.current?.close().catch(() => {});
     };
   }, []);
+
+  function handleBuyForge(id: CryptUpgradeId, useTokens = false) {
+    const res = buyCryptUpgrade(id, useTokens);
+    setEconomy(res.economy);
+    setWallet(res.wallet);
+    if (res.ok) {
+      setForgeMsg('Arcane Forge rank upgraded!');
+      sfx(784, 0.14, 'triangle', 1046);
+    } else {
+      setForgeMsg(res.reason || 'Not enough currency');
+    }
+    window.setTimeout(() => setForgeMsg(''), 2200);
+  }
 
   function sfx(freq: number, dur = 0.1, type: OscillatorType = 'triangle', endFreq?: number) {
     if (mutedRef.current || typeof window === 'undefined') return;
@@ -234,6 +278,8 @@ export default function CryptOfSparksGame() {
 
   function startRun() {
     setSummary(null);
+    setBossLoot(null);
+    setForgeOpen(false);
     setFloor(1);
     setGold(0);
     setLevel(1);
@@ -258,6 +304,7 @@ export default function CryptOfSparksGame() {
       ARCADE_SPRITES[0];
     const loadout = getSpriteLoadout(sprite.id, econ);
     const gearStats = computeSpriteGearStats(loadout);
+    const forge = econ.cryptUpgrades;
     const spriteImg = new Image();
     spriteImg.src = getSpriteSvgDataUri(sprite);
 
@@ -268,7 +315,7 @@ export default function CryptOfSparksGame() {
     const keys = new Set<string>();
     const pointer = { active: false, x: W / 2, y: H / 2 };
 
-    const initMaxHp = 100 + gearStats.defense * 2;
+    const initMaxHp = 100 + gearStats.defense * 2 + forge.vitality * 20;
     setMaxHp(initMaxHp);
     setHp(initMaxHp);
 
@@ -286,11 +333,14 @@ export default function CryptOfSparksGame() {
       facing: 1 as 1 | -1,
       hp: initMaxHp,
       maxHp: initMaxHp,
-      atk: 18 + Math.floor(gearStats.defense * 0.25),
-      armorPct: Math.min(0.45, gearStats.defense * 0.006),
-      speed: 235 * (1 + gearStats.speedPct / 100),
+      atk: Math.round((18 + Math.floor(gearStats.defense * 0.25)) * (1 + forge.power * 0.16)),
+      critChance: 0.08 + forge.nova * 0.06,
+      novaBonus: 1 + forge.nova * 0.18,
+      luckBonus: 1 + forge.luck * 0.22,
+      armorPct: Math.min(0.52, gearStats.defense * 0.006),
+      speed: 235 * (1 + gearStats.speedPct / 100 + forge.haste * 0.06),
       dashCd: 0,
-      dashMaxCd: Math.max(0.85, 1.65 - gearStats.speedPct * 0.012),
+      dashMaxCd: Math.max(0.55, (1.65 - gearStats.speedPct * 0.012) * Math.pow(0.86, forge.haste)),
       dashActive: 0,
       skillCd: 0,
       atkTimer: 0,
@@ -331,20 +381,26 @@ export default function CryptOfSparksGame() {
       if (room.cleared) return;
 
       if (room.type === 'boss') {
-        const bHp = 260 + floorNum * 120;
+        const bDef = BOSS_DEFS[(floorNum - 1) % BOSS_DEFS.length];
+        const bHp = 290 + floorNum * 140;
         enemies.push({
           id: enemyIdSeq++,
           kind: 'boss',
+          bossType: bDef.id,
+          bossName: bDef.name,
+          bossPhase: 1,
+          telegraphTimer: 0,
+          telegraphAngle: 0,
           x: W / 2,
-          y: 155,
+          y: 165,
           hp: bHp,
           maxHp: bHp,
-          speed: 78 + floorNum * 8,
-          r: 34,
-          shootTimer: 1.4,
+          speed: 74 + floorNum * 8,
+          r: 36,
+          shootTimer: 1.5,
           hitFlash: 0,
         });
-        popups.push({ x: W / 2, y: 110, text: `FLOOR ${floorNum} BOSS!`, color: '#fbbf24', life: 1.8 });
+        popups.push({ x: W / 2, y: 112, text: `👑 ${bDef.name.toUpperCase()}!`, color: bDef.color, life: 2.2 });
         return;
       }
 
@@ -428,18 +484,19 @@ export default function CryptOfSparksGame() {
       setSkillReady(false);
       shake = 10;
       sfx(300, 0.22, 'sawtooth', 880);
-      for (let k = 0; k < 12; k++) {
-        const ang = (k / 12) * Math.PI * 2;
+      const novaBolts = 12 + forge.nova * 2;
+      for (let k = 0; k < novaBolts; k++) {
+        const ang = (k / novaBolts) * Math.PI * 2;
         bullets.push({
           x: player.x,
           y: player.y - 12,
-          vx: Math.cos(ang) * 340,
-          vy: Math.sin(ang) * 340,
+          vx: Math.cos(ang) * (340 * Math.min(1.35, player.novaBonus)),
+          vy: Math.sin(ang) * (340 * Math.min(1.35, player.novaBonus)),
           fromPlayer: true,
-          dmg: player.atk * 1.45,
+          dmg: player.atk * 1.45 * player.novaBonus,
           color: weaponColor,
-          r: 7,
-          life: 0.65,
+          r: 7 + forge.nova * 0.6,
+          life: 0.65 * Math.min(1.4, player.novaBonus),
         });
       }
       popups.push({ x: player.x, y: player.y - 34, text: '⚡ SPARK NOVA!', color: '#38bdf8', life: 1.0 });
@@ -679,22 +736,62 @@ export default function CryptOfSparksGame() {
               });
             }
           } else if (en.kind === 'boss') {
-            en.x += (dx / d) * en.speed * dt;
-            en.y += (dy / d) * en.speed * dt;
-            en.shootTimer -= dt;
-            if (en.shootTimer <= 0) {
-              en.shootTimer = 2.0;
-              for (let k = 0; k < 8; k++) {
-                const ang = (k / 8) * Math.PI * 2 + elapsed;
-                bullets.push({
-                  x: en.x, y: en.y,
-                  vx: Math.cos(ang) * 210, vy: Math.sin(ang) * 210,
-                  fromPlayer: false,
-                  dmg: 14 + floorNum * 3,
-                  color: '#f43f5e',
-                  r: 7,
-                  life: 2.5,
-                });
+            // Phase 2 Enrage at <= 50% HP!
+            if (en.bossPhase === 1 && en.hp <= en.maxHp * 0.5) {
+              en.bossPhase = 2;
+              en.speed *= 1.24;
+              shake = 12;
+              popups.push({ x: en.x, y: en.y - 48, text: '⚡ PHASE 2 ENRAGE!', color: '#fef08a', life: 1.8 });
+              sfx(220, 0.28, 'sawtooth', 520);
+            }
+            const spdMult = en.telegraphTimer && en.telegraphTimer > 0 ? 0.35 : 1;
+            en.x += (dx / d) * en.speed * spdMult * dt;
+            en.y += (dy / d) * en.speed * spdMult * dt;
+
+            if (en.telegraphTimer && en.telegraphTimer > 0) {
+              en.telegraphTimer -= dt;
+              if (en.telegraphTimer <= 0) {
+                const p2 = en.bossPhase === 2;
+                if (en.bossType === 'frost_archon') {
+                  // Sweeping Ice Beam fan!
+                  const baseAng = en.telegraphAngle ?? Math.atan2(dy, dx);
+                  const fanCount = p2 ? 7 : 5;
+                  for (let k = 0; k < fanCount; k++) {
+                    const a = baseAng + (k - (fanCount - 1) / 2) * 0.16;
+                    bullets.push({
+                      x: en.x, y: en.y, vx: Math.cos(a) * 285, vy: Math.sin(a) * 285,
+                      fromPlayer: false, dmg: 14 + floorNum * 3, color: '#38bdf8', r: 7, isFrost: true, life: 2.3,
+                    });
+                  }
+                } else if (en.bossType === 'void_sovereign') {
+                  // Summoned Void Orbs + Triple Shadow Bolts!
+                  const bolts = p2 ? 12 : 8;
+                  for (let k = 0; k < bolts; k++) {
+                    const a = (k / bolts) * Math.PI * 2 + elapsed * 1.4;
+                    bullets.push({
+                      x: en.x, y: en.y, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225,
+                      fromPlayer: false, dmg: 15 + floorNum * 3, color: '#c084fc', r: 8, life: 2.8,
+                    });
+                  }
+                } else {
+                  // Cinder Warden Radial Fire Rings!
+                  const ringCount = p2 ? 14 : 9;
+                  for (let k = 0; k < ringCount; k++) {
+                    const a = (k / ringCount) * Math.PI * 2 + (p2 ? elapsed : 0);
+                    bullets.push({
+                      x: en.x, y: en.y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220,
+                      fromPlayer: false, dmg: 14 + floorNum * 3, color: '#fb923c', r: 7.5, life: 2.4,
+                    });
+                  }
+                }
+                sfx(310, 0.14, 'sawtooth', 180);
+              }
+            } else {
+              en.shootTimer -= dt;
+              if (en.shootTimer <= 0) {
+                en.shootTimer = en.bossPhase === 2 ? 1.65 : 2.25;
+                en.telegraphTimer = 0.65;
+                en.telegraphAngle = Math.atan2(dy, dx);
               }
             }
           } else {
@@ -729,14 +826,20 @@ export default function CryptOfSparksGame() {
               x: en.x + 10,
               y: en.y,
               kind: 'gold',
-              value: Math.round((isBoss ? 45 : 7) * (1 + gearStats.miningPct / 100)),
+              value: Math.round((isBoss ? 48 : 7) * (1 + gearStats.miningPct / 100) * player.luckBonus),
             });
             if (Math.random() < 0.18 || isBoss) orbs.push({ x: en.x, y: en.y - 12, kind: 'heal', value: 24 });
             if (isBoss) {
               bossesDefeated += 1;
               floorsCleared = Math.max(floorsCleared, floorNum);
               room.cleared = true;
-              sfx(523, 0.18, 'triangle', 1046);
+              const bName = en.bossName || `Floor ${floorNum} Boss`;
+              setLastBossName(bName);
+              const loot = grantBossEncounterLoot('crypt-of-sparks', bName, floorNum, forge.luck);
+              setBossLoot(loot);
+              setEconomy(loot.economy);
+              setWallet(readWallet());
+              sfx(523, 0.22, 'triangle', 1046);
               setPhase('boss_clear');
             }
           }
@@ -762,12 +865,15 @@ export default function CryptOfSparksGame() {
             let hit = false;
             for (const en of enemies) {
               if (Math.hypot(b.x - en.x, b.y - en.y) < en.r + b.r) {
-                en.hp -= b.dmg;
+                const isCrit = Math.random() < player.critChance;
+                const finalDmg = isCrit ? b.dmg * 1.65 : b.dmg;
+                en.hp -= finalDmg;
                 en.hitFlash = 0.14;
+                if (isCrit) popups.push({ x: en.x, y: en.y - en.r - 10, text: `CRIT ${Math.round(finalDmg)}!`, color: '#fef08a', life: 0.65 });
                 hit = true;
                 if (player.upgrades.has('chain_lightning')) {
                   const other = enemies.find((o) => o.id !== en.id && Math.hypot(o.x - en.x, o.y - en.y) < 130);
-                  if (other) { other.hp -= b.dmg * 0.6; other.hitFlash = 0.14; }
+                  if (other) { other.hp -= finalDmg * 0.6; other.hitFlash = 0.14; }
                 }
                 break;
               }
@@ -883,15 +989,63 @@ export default function CryptOfSparksGame() {
         ctx!.beginPath(); ctx!.arc(o.x, o.y, 6, 0, Math.PI * 2); ctx!.fill();
       }
 
-      // Enemies
+      // Enemies & Named Multi-Phase Floor Bosses (with Telegraphed Attack Indicators!)
       for (const en of enemies) {
-        ctx!.fillStyle = en.hitFlash > 0 ? '#ffffff' : en.kind === 'slime' ? '#4ade80' : en.kind === 'skeleton' ? '#e2e8f0' : en.kind === 'frost_wisp' ? '#38bdf8' : en.kind === 'boss' ? '#e11d48' : '#a855f7';
-        ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2.2;
-        ctx!.beginPath(); ctx!.arc(en.x, en.y, en.r, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
-        // HP Bar
-        ctx!.fillStyle = '#0f172a'; ctx!.fillRect(en.x - en.r, en.y - en.r - 10, en.r * 2, 5);
-        ctx!.fillStyle = en.kind === 'boss' ? '#fbbf24' : '#fb7185';
-        ctx!.fillRect(en.x - en.r, en.y - en.r - 10, en.r * 2 * Math.max(0, en.hp / en.maxHp), 5);
+        if (en.kind === 'boss') {
+          const bDef = BOSS_DEFS.find((d) => d.id === en.bossType) ?? BOSS_DEFS[0];
+          // Telegraphed danger indicator before boss fires!
+          if (en.telegraphTimer && en.telegraphTimer > 0) {
+            ctx!.save();
+            ctx!.strokeStyle = bDef.accent;
+            ctx!.lineWidth = 3;
+            ctx!.setLineDash([7, 5]);
+            if (en.bossType === 'frost_archon') {
+              const ang = en.telegraphAngle ?? 0;
+              ctx!.beginPath();
+              ctx!.moveTo(en.x, en.y);
+              ctx!.lineTo(en.x + Math.cos(ang) * 320, en.y + Math.sin(ang) * 320);
+              ctx!.stroke();
+            } else {
+              ctx!.beginPath();
+              ctx!.arc(en.x, en.y, en.r + 36 + Math.sin(elapsed * 22) * 6, 0, Math.PI * 2);
+              ctx!.stroke();
+            }
+            ctx!.restore();
+          }
+          ctx!.fillStyle = en.hitFlash > 0 ? '#ffffff' : bDef.color;
+          ctx!.strokeStyle = en.bossPhase === 2 ? '#fef08a' : '#0f172a';
+          ctx!.lineWidth = en.bossPhase === 2 ? 4 : 2.8;
+          ctx!.beginPath(); ctx!.arc(en.x, en.y, en.r, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+          // Boss Crown Silhouette
+          ctx!.fillStyle = bDef.accent;
+          ctx!.beginPath();
+          ctx!.moveTo(en.x - 16, en.y - en.r + 2);
+          ctx!.lineTo(en.x - 12, en.y - en.r - 12);
+          ctx!.lineTo(en.x, en.y - en.r - 4);
+          ctx!.lineTo(en.x + 12, en.y - en.r - 12);
+          ctx!.lineTo(en.x + 16, en.y - en.r + 2);
+          ctx!.closePath();
+          ctx!.fill();
+
+          // Top-Center Boss Nameplate & HP Bar!
+          const bw = 340, bx = W / 2 - bw / 2, by = 16;
+          ctx!.fillStyle = 'rgba(10, 8, 28, 0.88)';
+          ctx!.strokeStyle = bDef.color;
+          ctx!.lineWidth = 2;
+          ctx!.beginPath(); ctx!.roundRect(bx - 12, by - 4, bw + 24, 34, 10); ctx!.fill(); ctx!.stroke();
+          ctx!.fillStyle = '#ffffff'; ctx!.font = '900 11.5px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+          ctx!.fillText(`👑 ${en.bossName || 'Floor Boss'} · Phase ${en.bossPhase || 1} (${bDef.attackHint})`, W / 2, by + 10);
+          ctx!.fillStyle = '#1e1b4b'; ctx!.fillRect(bx, by + 16, bw, 8);
+          ctx!.fillStyle = en.bossPhase === 2 ? '#fef08a' : bDef.color;
+          ctx!.fillRect(bx, by + 16, bw * Math.max(0, en.hp / en.maxHp), 8);
+        } else {
+          ctx!.fillStyle = en.hitFlash > 0 ? '#ffffff' : en.kind === 'slime' ? '#4ade80' : en.kind === 'skeleton' ? '#e2e8f0' : en.kind === 'frost_wisp' ? '#38bdf8' : '#a855f7';
+          ctx!.strokeStyle = '#0f172a'; ctx!.lineWidth = 2.2;
+          ctx!.beginPath(); ctx!.arc(en.x, en.y, en.r, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+          ctx!.fillStyle = '#0f172a'; ctx!.fillRect(en.x - en.r, en.y - en.r - 10, en.r * 2, 5);
+          ctx!.fillStyle = '#fb7185';
+          ctx!.fillRect(en.x - en.r, en.y - en.r - 10, en.r * 2 * Math.max(0, en.hp / en.maxHp), 5);
+        }
       }
 
       // Orbiting Spark Blades
@@ -1054,20 +1208,78 @@ export default function CryptOfSparksGame() {
           </div>
         )}
 
-        {/* Ready Overlay */}
+        {/* Ready Overlay with Persistent Arcane Forge Upgrades Tab! */}
         {phase === 'ready' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0c0920]/85 p-4 text-center backdrop-blur-sm">
-            <span className="rounded-full border border-amber-400/45 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
-              Gear-Powered Roguelite RPG
-            </span>
-            <h2 className="mt-2 font-display text-3xl font-extrabold text-white">CRYPT OF SPARKS</h2>
-            <p className="mt-1 max-w-md text-xs text-indigo-100/85">
-              Move with WASD/Arrows or Touch Drag. Auto-attack foes, press Space to Dash, E for Spark Nova! Your equipped Head/Shoulders/Back/Pants/Wrist gear boosts HP, Speed, Gold &amp; Frost Resistance.
-            </p>
-            <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold mt-5 rounded-2xl px-7 py-3 text-sm">
-              <Play className="h-4 w-4" />
-              <span>Enter the Crypt</span>
-            </button>
+          <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#0c0920]/88 p-4 text-center backdrop-blur-sm">
+            <div className="mb-3 flex items-center gap-1.5 rounded-2xl border border-white/15 bg-[#151138] p-1">
+              <button
+                type="button"
+                onClick={() => setForgeOpen(false)}
+                className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${!forgeOpen ? 'bg-amber-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
+              >
+                <Swords className="mr-1 inline h-3.5 w-3.5" />Delve
+              </button>
+              <button
+                type="button"
+                onClick={() => setForgeOpen(true)}
+                className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${forgeOpen ? 'bg-cyan-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
+              >
+                <Wrench className="mr-1 inline h-3.5 w-3.5" />Arcane Forge ({economy?.dungeonSparks ?? 0}⚡)
+              </button>
+            </div>
+
+            {!forgeOpen ? (
+              <>
+                <span className="rounded-full border border-amber-400/45 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
+                  Named Multi-Phase Bosses · Boss-Only Gear
+                </span>
+                <h2 className="mt-2 font-display text-3xl font-extrabold text-white">CRYPT OF SPARKS</h2>
+                <p className="mt-1 max-w-md text-xs text-indigo-100/85">
+                  WASD / Arrows / Touch Drag · Space Dash · E Spark Nova. Defeat Cinder Warden, Frost Archon &amp; Void Sovereign for Rare/Holo-Gold Crates &amp; exclusive Boss Gear!
+                </p>
+                <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold mt-4 rounded-2xl px-7 py-3 text-sm">
+                  <Play className="h-4 w-4" />
+                  <span>Enter the Crypt</span>
+                </button>
+              </>
+            ) : (
+              <div className="w-full max-w-2xl rounded-2xl border border-cyan-300/35 bg-[#141036]/95 p-3.5 text-left">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                  <span className="text-amber-300">⚡ {economy?.dungeonSparks ?? 0} Dungeon Sparks</span>
+                  <span className="text-cyan-200"><Coins className="mr-0.5 inline h-3.5 w-3.5" />{wallet?.tokens ?? 0}T</span>
+                </div>
+                {forgeMsg && <div className="mb-2 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-center text-[11px] font-bold text-emerald-200">{forgeMsg}</div>}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {CRYPT_UPGRADES.map((u) => {
+                    const rank = economy?.cryptUpgrades[u.id] ?? 0;
+                    const maxed = rank >= u.maxRank;
+                    const sCost = getUpgradeCost(u.baseCurrencyCost, rank);
+                    const tCost = getUpgradeCost(u.tokenCostStep, rank);
+                    return (
+                      <div key={u.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-[#0d0a24] px-3 py-2">
+                        <div>
+                          <div className="text-xs font-extrabold text-white">{u.name} <span className="text-cyan-300">Lv.{rank}/{u.maxRank}</span></div>
+                          <div className="text-[10px] text-indigo-200/80">{u.effectLabel}</div>
+                        </div>
+                        {maxed ? (
+                          <span className="rounded-lg bg-emerald-500/20 px-2 py-1 text-[10px] font-extrabold text-emerald-300">MAX</span>
+                        ) : (
+                          <div className="flex shrink-0 gap-1">
+                            <button type="button" onClick={() => handleBuyForge(u.id, false)} className="btn-arcade btn-arcade-cyan rounded-lg px-2 py-1 text-[10px]">{sCost}⚡</button>
+                            <button type="button" onClick={() => handleBuyForge(u.id, true)} className="btn-arcade btn-arcade-gold rounded-lg px-2 py-1 text-[10px]">{tCost}T</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 text-center">
+                  <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold rounded-xl px-6 py-2 text-xs">
+                    <Play className="h-3.5 w-3.5" /><span>Enter Crypt With Upgrades</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1094,23 +1306,46 @@ export default function CryptOfSparksGame() {
           </div>
         )}
 
-        {/* Boss Cleared -> Descend Deeper OR Bank & Extract! */}
+        {/* Boss Cleared -> Boss Loot Chest Explosion + Descend OR Extract! */}
         {phase === 'boss_clear' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#09061a]/86 p-4 backdrop-blur-md">
-            <div className="w-full max-w-md rounded-3xl border-2 border-amber-300/65 bg-[#18133e] p-5 text-center shadow-2xl">
-              <Sparkles className="mx-auto h-8 w-8 text-amber-300" />
-              <h3 className="mt-2 font-display text-2xl font-extrabold text-white">Floor {floor} Boss Vanquished!</h3>
-              <p className="mt-1 text-xs text-indigo-100/85">
-                Descend deeper for bigger multipliers &amp; Holo-Gold Vaults, or Bank &amp; Extract back to Vibe Park right now!
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-                <button type="button" onClick={() => actionsRef.current.descendFloor()} className="btn-arcade btn-arcade-pink rounded-xl px-5 py-2.5 text-xs">
+          <div className="absolute inset-0 flex items-center justify-center bg-[#09061a]/88 p-4 backdrop-blur-md">
+            <div className="w-full max-w-lg rounded-3xl border-2 border-amber-300/65 bg-[#18133e] p-5 text-center shadow-2xl">
+              <Crown className="mx-auto h-8 w-8 text-amber-300" />
+              <h3 className="mt-1 font-display text-2xl font-extrabold text-white">{lastBossName} Vanquished!</h3>
+              {bossLoot && (
+                <div className="mt-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold">
+                    <span className="rounded-xl bg-amber-400/20 px-2.5 py-1 text-amber-200">+{bossLoot.tokensEarned}T</span>
+                    <span className="rounded-xl bg-cyan-500/20 px-2.5 py-1 text-cyan-200">+{bossLoot.currencyEarned}⚡ Sparks</span>
+                    <span className="rounded-xl border border-amber-300/50 bg-amber-400/15 px-2.5 py-1 text-amber-100">
+                      🎁 +1 {bossLoot.crateTier === 'holo_gold' ? 'Holo-Gold' : 'Rare'} Crate
+                    </span>
+                  </div>
+                  {bossLoot.bossGear && (
+                    <div className={`mx-auto max-w-sm rounded-2xl border-2 ${GEAR_RARITY_META[bossLoot.bossGear.rarity].borderClass} bg-[#110d2e] p-2.5`}>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/25 px-2 py-0.5 text-[10px] font-extrabold text-rose-100">
+                        <Crown className="h-3 w-3 text-amber-300" /> BOSS DROP
+                      </span>
+                      <div className="mt-1 font-display text-base font-extrabold text-white">{bossLoot.bossGear.name}</div>
+                      <div className="text-[11px] text-indigo-200/80">
+                        {bossLoot.isDuplicateBossGear ? 'Duplicate → Bonus Tokens refunded!' : 'Unlocked in your Sprite Wardrobe!'}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => actionsRef.current.descendFloor()} className="btn-arcade btn-arcade-pink rounded-xl px-4 py-2 text-xs">
                   <Swords className="h-3.5 w-3.5" />
-                  <span>Descend to Floor {floor + 1}</span>
+                  <span>Floor {floor + 1}</span>
                 </button>
-                <button type="button" onClick={() => actionsRef.current.extractNow()} className="btn-arcade btn-arcade-gold rounded-xl px-5 py-2.5 text-xs">
+                <button type="button" onClick={() => actionsRef.current.extractNow()} className="btn-arcade btn-arcade-gold rounded-xl px-4 py-2 text-xs">
                   <Shield className="h-3.5 w-3.5" />
                   <span>Bank &amp; Extract</span>
+                </button>
+                <button type="button" onClick={() => setLootOpen(true)} className="btn-arcade btn-arcade-cyan rounded-xl px-4 py-2 text-xs">
+                  <Gift className="h-3.5 w-3.5" />
+                  <span>3D Vault ({totalBoxes})</span>
                 </button>
               </div>
             </div>

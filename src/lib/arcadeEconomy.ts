@@ -2,6 +2,7 @@ import {
   GEAR_CATALOG,
   GEAR_RARITY_META,
   computeSpriteGearStats,
+  getBossGearBySource,
   getGearById,
   type GearItem,
   type GearRarity,
@@ -509,9 +510,41 @@ export interface ActiveBounty {
   claimed: boolean;
 }
 
+export type CryptUpgradeId = 'vitality' | 'power' | 'nova' | 'haste' | 'luck';
+export type OutpostUpgradeId = 'armor' | 'turret' | 'squad' | 'scavenge' | 'supplies';
+
+export interface MetaUpgradeDef<TId extends string> {
+  id: TId;
+  name: string;
+  effectLabel: string;
+  maxRank: number;
+  baseCurrencyCost: number;
+  tokenCostStep: number;
+}
+
+export const CRYPT_UPGRADES: readonly MetaUpgradeDef<CryptUpgradeId>[] = [
+  { id: 'vitality', name: 'Max Vitality', effectLabel: '+20 Max HP / rank', maxRank: 5, baseCurrencyCost: 25, tokenCostStep: 20 },
+  { id: 'power', name: 'Weapon Power', effectLabel: '+16% Attack DMG / rank', maxRank: 5, baseCurrencyCost: 30, tokenCostStep: 25 },
+  { id: 'nova', name: 'Crit & Nova Radius', effectLabel: '+18% Nova AoE & Crit / rank', maxRank: 5, baseCurrencyCost: 28, tokenCostStep: 22 },
+  { id: 'haste', name: 'Dash Haste', effectLabel: '-14% Dash CD & +6% Spd / rank', maxRank: 5, baseCurrencyCost: 25, tokenCostStep: 20 },
+  { id: 'luck', name: 'Treasure Luck', effectLabel: '+22% Gold & Boss Drop Odds / rank', maxRank: 5, baseCurrencyCost: 30, tokenCostStep: 25 },
+];
+
+export const OUTPOST_UPGRADES: readonly MetaUpgradeDef<OutpostUpgradeId>[] = [
+  { id: 'armor', name: 'Barricade Armor', effectLabel: '+35% Wall & Base HP / rank', maxRank: 5, baseCurrencyCost: 25, tokenCostStep: 20 },
+  { id: 'turret', name: 'Turret Fire Rate', effectLabel: '+20% Turret DPS / rank', maxRank: 5, baseCurrencyCost: 30, tokenCostStep: 25 },
+  { id: 'squad', name: 'Squad Damage', effectLabel: '+22% Rescued Squad DMG / rank', maxRank: 5, baseCurrencyCost: 28, tokenCostStep: 22 },
+  { id: 'scavenge', name: 'Scavenge Yield', effectLabel: '+20% Crate Wood & Scrap / rank', maxRank: 5, baseCurrencyCost: 25, tokenCostStep: 20 },
+  { id: 'supplies', name: 'Starting Supplies', effectLabel: '+15 Wood & +10 Scrap / rank', maxRank: 5, baseCurrencyCost: 24, tokenCostStep: 20 },
+];
+
 export interface ArcadeEconomyState {
   version: 1;
   points: number;
+  dungeonSparks: number;
+  outpostScrap: number;
+  cryptUpgrades: Record<CryptUpgradeId, number>;
+  outpostUpgrades: Record<OutpostUpgradeId, number>;
   ownedGear: Record<string, number>;
   loadouts: Record<string, SpriteGearLoadout>;
   supplies: Record<SupplyItemId, number>;
@@ -534,6 +567,7 @@ export interface ArcadeEconomyState {
     deadblockMaxNight: number;
     deadblockRescues: number;
     deadblockBuilds: number;
+    deadblockBossesDefeated: number;
   };
 }
 
@@ -560,6 +594,10 @@ function defaultEconomy(): ArcadeEconomyState {
   return {
     version: 1,
     points: 0,
+    dungeonSparks: 30,
+    outpostScrap: 30,
+    cryptUpgrades: { vitality: 0, power: 0, nova: 0, haste: 0, luck: 0 },
+    outpostUpgrades: { armor: 0, turret: 0, squad: 0, scavenge: 0, supplies: 0 },
     ownedGear: {
       cozy_beanie: 1,
       arcade_sweatband: 1,
@@ -601,6 +639,7 @@ function defaultEconomy(): ArcadeEconomyState {
       deadblockMaxNight: 0,
       deadblockRescues: 0,
       deadblockBuilds: 0,
+      deadblockBossesDefeated: 0,
     },
   };
 }
@@ -619,6 +658,22 @@ export function readEconomy(): ArcadeEconomyState {
     return {
       version: 1,
       points: typeof parsed.points === 'number' && parsed.points >= 0 ? Math.floor(parsed.points) : 0,
+      dungeonSparks:
+        typeof parsed.dungeonSparks === 'number' && parsed.dungeonSparks >= 0
+          ? Math.floor(parsed.dungeonSparks)
+          : def.dungeonSparks,
+      outpostScrap:
+        typeof parsed.outpostScrap === 'number' && parsed.outpostScrap >= 0
+          ? Math.floor(parsed.outpostScrap)
+          : def.outpostScrap,
+      cryptUpgrades: {
+        ...def.cryptUpgrades,
+        ...(parsed.cryptUpgrades && typeof parsed.cryptUpgrades === 'object' ? parsed.cryptUpgrades : {}),
+      },
+      outpostUpgrades: {
+        ...def.outpostUpgrades,
+        ...(parsed.outpostUpgrades && typeof parsed.outpostUpgrades === 'object' ? parsed.outpostUpgrades : {}),
+      },
       ownedGear: parsed.ownedGear && typeof parsed.ownedGear === 'object' ? { ...parsed.ownedGear } : def.ownedGear,
       loadouts: parsed.loadouts && typeof parsed.loadouts === 'object' ? { ...parsed.loadouts } : {},
       supplies: {
@@ -847,12 +902,140 @@ export interface GameRunSummary {
   score: number;
   pointsEarned: number;
   tokensEarned: number;
+  sparksEarned?: number;
+  scrapEarned?: number;
+  bossGearDropped?: GearItem | null;
   isNewBest: boolean;
   boxEarned: LootBoxTier | null;
   suppliesEarned: Array<{ id: SupplyItemId; qty: number }>;
   rescuedNames?: string[];
   unlockedAwards: AwardDef[];
   economy: ArcadeEconomyState;
+}
+
+export function getUpgradeCost(baseCost: number, currentRank: number): number {
+  return Math.round(baseCost * (1 + currentRank * 0.75));
+}
+
+export function buyCryptUpgrade(
+  upgradeId: CryptUpgradeId,
+  payWithTokens = false
+): { ok: boolean; reason?: string; economy: ArcadeEconomyState; wallet: VibeWallet } {
+  const def = CRYPT_UPGRADES.find((u) => u.id === upgradeId);
+  const state = readEconomy();
+  if (!def) return { ok: false, reason: 'Invalid upgrade', economy: state, wallet: readWallet() };
+  const rank = state.cryptUpgrades[upgradeId] || 0;
+  if (rank >= def.maxRank) return { ok: false, reason: 'Max rank reached', economy: state, wallet: readWallet() };
+
+  if (payWithTokens) {
+    const tCost = getUpgradeCost(def.tokenCostStep, rank);
+    const spent = spendVibeTokens(tCost);
+    if (!spent.ok) return { ok: false, reason: `Need ${tCost}T`, economy: state, wallet: spent.wallet };
+    state.cryptUpgrades[upgradeId] = rank + 1;
+    return { ok: true, economy: saveEconomy(state), wallet: spent.wallet };
+  }
+
+  const sCost = getUpgradeCost(def.baseCurrencyCost, rank);
+  if (state.dungeonSparks < sCost) {
+    return { ok: false, reason: `Need ${sCost} Sparks`, economy: state, wallet: readWallet() };
+  }
+  state.dungeonSparks -= sCost;
+  state.cryptUpgrades[upgradeId] = rank + 1;
+  return { ok: true, economy: saveEconomy(state), wallet: readWallet() };
+}
+
+export function buyOutpostUpgrade(
+  upgradeId: OutpostUpgradeId,
+  payWithTokens = false
+): { ok: boolean; reason?: string; economy: ArcadeEconomyState; wallet: VibeWallet } {
+  const def = OUTPOST_UPGRADES.find((u) => u.id === upgradeId);
+  const state = readEconomy();
+  if (!def) return { ok: false, reason: 'Invalid upgrade', economy: state, wallet: readWallet() };
+  const rank = state.outpostUpgrades[upgradeId] || 0;
+  if (rank >= def.maxRank) return { ok: false, reason: 'Max rank reached', economy: state, wallet: readWallet() };
+
+  if (payWithTokens) {
+    const tCost = getUpgradeCost(def.tokenCostStep, rank);
+    const spent = spendVibeTokens(tCost);
+    if (!spent.ok) return { ok: false, reason: `Need ${tCost}T`, economy: state, wallet: spent.wallet };
+    state.outpostUpgrades[upgradeId] = rank + 1;
+    return { ok: true, economy: saveEconomy(state), wallet: spent.wallet };
+  }
+
+  const scCost = getUpgradeCost(def.baseCurrencyCost, rank);
+  if (state.outpostScrap < scCost) {
+    return { ok: false, reason: `Need ${scCost} Outpost Scrap`, economy: state, wallet: readWallet() };
+  }
+  state.outpostScrap -= scCost;
+  state.outpostUpgrades[upgradeId] = rank + 1;
+  return { ok: true, economy: saveEconomy(state), wallet: readWallet() };
+}
+
+export interface BossLootResult {
+  tokensEarned: number;
+  currencyEarned: number;
+  crateTier: LootBoxTier;
+  bossGear: GearItem | null;
+  isDuplicateBossGear: boolean;
+  economy: ArcadeEconomyState;
+}
+
+export function grantBossEncounterLoot(
+  gameId: 'crypt-of-sparks' | 'deadblock-outpost',
+  bossName: string,
+  tierLevel: number,
+  luckRank = 0
+): BossLootResult {
+  const state = readEconomy();
+  const tokensEarned = 30 + tierLevel * 12;
+  const currencyEarned = 28 + tierLevel * 14;
+  awardVibeTokens(tokensEarned);
+  if (gameId === 'crypt-of-sparks') {
+    state.dungeonSparks += currencyEarned;
+    state.stats.cryptBossesDefeated += 1;
+  } else {
+    state.outpostScrap += currencyEarned;
+    state.stats.deadblockBossesDefeated += 1;
+    state.supplies.campfire_kit = (state.supplies.campfire_kit || 0) + 1;
+    state.supplies.medkit = (state.supplies.medkit || 0) + 1;
+  }
+
+  const crateTier: LootBoxTier = tierLevel >= 3 ? 'holo_gold' : 'rare';
+  state.lootBoxes[crateTier] = (state.lootBoxes[crateTier] || 0) + 1;
+
+  // Roll exclusive Boss-Only Gear (preferring unowned drops!)
+  let bossGear: GearItem | null = null;
+  let isDuplicateBossGear = false;
+  const bossPool = getBossGearBySource(gameId);
+  const dropOdds = Math.min(0.95, 0.58 + luckRank * 0.08 + (tierLevel - 1) * 0.12);
+  if (bossPool.length > 0 && Math.random() < dropOdds) {
+    const unowned = bossPool.filter((g) => !state.ownedGear[g.id]);
+    const pickPool = unowned.length > 0 ? unowned : bossPool;
+    bossGear = pickPool[Math.floor(Math.random() * pickPool.length)];
+    if (state.ownedGear[bossGear.id]) {
+      isDuplicateBossGear = true;
+      awardVibeTokens(GEAR_RARITY_META[bossGear.rarity].dupeTokens);
+    } else {
+      state.ownedGear[bossGear.id] = 1;
+    }
+  }
+
+  checkAllAwards(state);
+  const saved = saveEconomy(state);
+  emitWorldTicker(
+    bossGear && !isDuplicateBossGear
+      ? `👑 BOSS DROP! Slayed ${bossName} & claimed ${bossGear.name} (+${tokensEarned}T)!`
+      : `🔥 Vanquished ${bossName} for +${tokensEarned}T & a ${crateTier === 'holo_gold' ? 'Holo-Gold' : 'Rare'} Vault Crate!`
+  );
+
+  return {
+    tokensEarned,
+    currencyEarned,
+    crateTier,
+    bossGear,
+    isDuplicateBossGear,
+    economy: saved,
+  };
 }
 
 export function recordArcadeRun(input: {
@@ -883,6 +1066,8 @@ export function recordArcadeRun(input: {
 
   const extraAwards: AwardDef[] = [];
   const suppliesEarned: Array<{ id: SupplyItemId; qty: number }> = [];
+  let sparksEarned = 0;
+  let scrapEarned = 0;
 
   if (input.gameId === 'crt-overload') {
     const combo = input.maxCombo || 0;
@@ -909,6 +1094,8 @@ export function recordArcadeRun(input: {
   } else if (input.gameId === 'crypt-of-sparks') {
     const floors = input.floorsCleared || 0;
     const bosses = input.bossesDefeated || 0;
+    sparksEarned = Math.max(12, Math.floor(14 + floors * 18 + bosses * 16 + input.score / 55));
+    state.dungeonSparks += sparksEarned;
     state.stats.cryptBossesDefeated += bosses;
     if (floors > state.stats.cryptMaxFloor) state.stats.cryptMaxFloor = floors;
     bumpBountyMetric(state, 'crypt_floor', floors, 'max');
@@ -938,6 +1125,8 @@ export function recordArcadeRun(input: {
     const nights = input.nightsSurvived || 0;
     const rescued = input.spritesRescued || 0;
     const built = input.structuresBuilt || 0;
+    scrapEarned = Math.max(12, Math.floor(14 + nights * 16 + rescued * 8 + input.score / 55));
+    state.outpostScrap += scrapEarned;
     if (nights > state.stats.deadblockMaxNight) state.stats.deadblockMaxNight = nights;
     state.stats.deadblockRescues += rescued;
     state.stats.deadblockBuilds += built;
@@ -994,6 +1183,8 @@ export function recordArcadeRun(input: {
     score: input.score,
     pointsEarned,
     tokensEarned,
+    sparksEarned: sparksEarned || undefined,
+    scrapEarned: scrapEarned || undefined,
     isNewBest,
     boxEarned,
     suppliesEarned,
@@ -1065,7 +1256,11 @@ function rollGearForTier(tier: LootBoxTier): GearItem {
     else if (r < 42) rarity = 'rare';
     else rarity = 'common';
   }
-  const pool = GEAR_CATALOG.filter((g) => g.rarity === rarity);
+  const eligible =
+    tier === 'holo_gold'
+      ? GEAR_CATALOG.filter((g) => g.rarity === rarity)
+      : GEAR_CATALOG.filter((g) => g.rarity === rarity && !g.bossDrop);
+  const pool = eligible.length > 0 ? eligible : GEAR_CATALOG.filter((g) => g.rarity === rarity);
   return pool[Math.floor(Math.random() * pool.length)] ?? GEAR_CATALOG[0];
 }
 

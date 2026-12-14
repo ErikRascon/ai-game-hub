@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Award,
+  Coins,
+  Crown,
   Flame,
   Gift,
   Hammer,
@@ -16,26 +18,33 @@ import {
   Users,
   Volume2,
   VolumeX,
+  Wrench,
 } from 'lucide-react';
-import { ARCADE_SPRITES, getSpriteById, getSpriteSvgDataUri, type ArcadeSprite } from '../lib/sprites';
-import { computeSpriteGearStats, drawArticulatedSpriteWithGear } from '../lib/spriteGear';
+import { ARCADE_SPRITES, FEATURED_HERO_ROSTER, getSpriteById, getSpriteSvgDataUri, type ArcadeSprite } from '../lib/sprites';
+import { GEAR_RARITY_META, computeSpriteGearStats, drawArticulatedSpriteWithGear } from '../lib/spriteGear';
 import {
   BOUNTY_POOL,
   ECONOMY_EVENT,
+  OUTPOST_UPGRADES,
   SUPPLY_META,
+  buyOutpostUpgrade,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
+  getUpgradeCost,
+  grantBossEncounterLoot,
   readEconomy,
   recordArcadeRun,
   type ArcadeEconomyState,
+  type BossLootResult,
   type GameRunSummary,
+  type OutpostUpgradeId,
 } from '../lib/arcadeEconomy';
-import { readWallet, WALLET_EVENT } from '../lib/vibeTokens';
+import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
 import LootBoxModal from './LootBoxModal';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 
 type StructureKind = 'barricade' | 'turret' | 'beacon' | 'generator';
-type ZombieKind = 'shambler' | 'runner' | 'brute';
+type ZombieKind = 'shambler' | 'runner' | 'brute' | 'boss_juggernaut' | 'boss_spore';
 
 interface BuildPad {
   id: number;
@@ -79,6 +88,8 @@ interface SquadMember {
 interface Zombie {
   id: number;
   kind: ZombieKind;
+  bossName?: string;
+  summonCd?: number;
   x: number;
   y: number;
   hp: number;
@@ -120,7 +131,12 @@ export default function DeadblockOutpostGame() {
   const [score, setScore] = useState(0);
   const [muted, setMuted] = useState(false);
   const [summary, setSummary] = useState<GameRunSummary | null>(null);
+  const [siegeLoot, setSiegeLoot] = useState<BossLootResult | null>(null);
+  const [siegeBossName, setSiegeBossName] = useState('');
+  const [techOpen, setTechOpen] = useState(false);
+  const [techMsg, setTechMsg] = useState('');
   const [economy, setEconomy] = useState<ArcadeEconomyState | null>(null);
+  const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [lootOpen, setLootOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [runSeed, setRunSeed] = useState(0);
@@ -146,7 +162,10 @@ export default function DeadblockOutpostGame() {
   phaseRef.current = phase;
 
   useEffect(() => {
-    const sync = () => setEconomy(readEconomy());
+    const sync = () => {
+      setEconomy(readEconomy());
+      setWallet(readWallet());
+    };
     sync();
     window.addEventListener(ECONOMY_EVENT, sync);
     window.addEventListener(WALLET_EVENT, sync);
@@ -156,6 +175,19 @@ export default function DeadblockOutpostGame() {
       audioRef.current?.close().catch(() => {});
     };
   }, []);
+
+  function handleBuyTech(id: OutpostUpgradeId, useTokens = false) {
+    const res = buyOutpostUpgrade(id, useTokens);
+    setEconomy(res.economy);
+    setWallet(res.wallet);
+    if (res.ok) {
+      setTechMsg('Base Tech upgraded!');
+      sfx(784, 0.14, 'triangle', 1046);
+    } else {
+      setTechMsg(res.reason || 'Not enough resources');
+    }
+    window.setTimeout(() => setTechMsg(''), 2200);
+  }
 
   function sfx(freq: number, dur = 0.09, type: OscillatorType = 'triangle', endFreq?: number) {
     if (mutedRef.current || typeof window === 'undefined') return;
@@ -186,13 +218,18 @@ export default function DeadblockOutpostGame() {
   }
 
   function startRun() {
+    const econ = readEconomy();
+    const tech = econ.outpostUpgrades;
     setSummary(null);
+    setSiegeLoot(null);
+    setSiegeBossName('');
+    setTechOpen(false);
     setDayNum(1);
     setIsNight(false);
     setPhaseTimer(45);
-    setWood(25);
-    setScrap(20);
-    setBaseHp(200);
+    setWood(25 + tech.supplies * 15);
+    setScrap(20 + tech.supplies * 10);
+    setBaseHp(Math.round(200 * (1 + tech.armor * 0.35)));
     setSquadCount(0);
     setScore(0);
     setPhase('playing');
@@ -214,6 +251,11 @@ export default function DeadblockOutpostGame() {
       ARCADE_SPRITES[0];
     const loadout = getSpriteLoadout(sprite.id, econ);
     const gearStats = computeSpriteGearStats(loadout);
+    const tech = econ.outpostUpgrades;
+    const armorMult = 1 + tech.armor * 0.35;
+    const turretRateMult = 1 + tech.turret * 0.2;
+    const squadDmgMult = 1 + tech.squad * 0.22;
+    const scavengeMult = 1 + tech.scavenge * 0.2;
     const spriteImg = new Image();
     spriteImg.src = getSpriteSvgDataUri(sprite);
 
@@ -264,12 +306,14 @@ export default function DeadblockOutpostGame() {
     let curDay = 1;
     let nightMode = false;
     let timer = 45;
-    let curWood = 25;
-    let curScrap = 20;
-    let curBaseHp = 200;
+    let curWood = 25 + tech.supplies * 15;
+    let curScrap = 20 + tech.supplies * 10;
+    let curBaseHp = Math.round(200 * armorMult);
     let curScore = 0;
     let nightsCleared = 0;
     let builtCount = 0;
+    let siegeBossDefeatedThisNight = false;
+    let activeSiegeBossName = '';
     let rescuedNames: string[] = [];
     let spawnCd = 1.2;
     let zombieIdSeq = 1;
@@ -291,16 +335,16 @@ export default function DeadblockOutpostGame() {
           x: sx + (Math.random() - 0.5) * 36,
           y: sy + (Math.random() - 0.5) * 26,
           isCar: idx % 2 === 1,
-          wood: Math.round((10 + day * 3) * (1 + gearStats.miningPct / 100)),
-          scrap: Math.round((8 + day * 3) * (1 + gearStats.miningPct / 100)),
+          wood: Math.round((10 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult),
+          scrap: Math.round((8 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult),
           hasMedkit: idx === 0 || idx === 4,
         });
       });
 
-      // Spawn 1–2 Stranded Sprites from the real 3,600-sprite catalog calling 🆘!
+      // Spawn 1–2 Stranded Hero Sprites calling 🆘!
       const rescueCount = Math.min(2, 1 + (day % 2));
       for (let r = 0; r < rescueCount; r++) {
-        const pick = ARCADE_SPRITES[Math.floor(Math.random() * ARCADE_SPRITES.length)];
+        const pick = FEATURED_HERO_ROSTER[Math.floor(Math.random() * FEATURED_HERO_ROSTER.length)] ?? ARCADE_SPRITES[0];
         const img = new Image();
         img.src = getSpriteSvgDataUri(pick);
         const angle = Math.random() * Math.PI * 2;
@@ -358,13 +402,13 @@ export default function DeadblockOutpostGame() {
 
       if (pad.kind === 'barricade' && kind === 'barricade') {
         pad.level = 2;
-        pad.maxHp = 220;
-        pad.hp = 220;
+        pad.maxHp = Math.round(220 * armorMult);
+        pad.hp = pad.maxHp;
         popups.push({ x: pad.x, y: pad.y - 22, text: 'STEEL BARRICADE!', color: '#38bdf8', life: 1.1 });
       } else {
         pad.kind = kind;
         pad.level = 1;
-        pad.maxHp = kind === 'barricade' ? 130 : 90;
+        pad.maxHp = Math.round((kind === 'barricade' ? 130 : 90) * armorMult);
         pad.hp = pad.maxHp;
         pad.fireCd = 0;
         popups.push({ x: pad.x, y: pad.y - 22, text: `BUILT ${kind.toUpperCase()}!`, color: '#34d399', life: 1.1 });
@@ -456,16 +500,50 @@ export default function DeadblockOutpostGame() {
         if (timer <= 0) {
           if (!nightMode) {
             nightMode = true;
+            siegeBossDefeatedThisNight = false;
+            activeSiegeBossName = '';
             timer = 26 + curDay * 4;
             setIsNight(true);
-            popups.push({ x: cx, y: 120, text: `🌙 NIGHT ${curDay} — HOLD THE LINE!`, color: '#f59e0b', life: 2.0 });
-            sfx(180, 0.35, 'sawtooth', 120);
+            setSiegeLoot(null);
+            // Every 3rd Night spawns an APEX SIEGE BOSS!
+            if (curDay % 3 === 0) {
+              const isSpore = curDay >= 6 && (curDay / 3) % 2 === 0;
+              const bName = isSpore ? 'Spore Titan' : 'Juggernaut Brute';
+              activeSiegeBossName = bName;
+              const bHp = 480 + curDay * 110;
+              zombies.push({
+                id: zombieIdSeq++,
+                kind: isSpore ? 'boss_spore' : 'boss_juggernaut',
+                bossName: bName,
+                summonCd: 4.5,
+                x: W + 24,
+                y: cy,
+                hp: bHp,
+                maxHp: bHp,
+                speed: isSpore ? 40 : 46,
+                r: 32,
+                hitFlash: 0,
+              });
+              popups.push({ x: cx, y: 112, text: `⚠️ APEX SIEGE: ${bName.toUpperCase()}!`, color: '#f43f5e', life: 2.6 });
+              sfx(110, 0.45, 'sawtooth', 75);
+            } else {
+              popups.push({ x: cx, y: 120, text: `🌙 NIGHT ${curDay} — HOLD THE LINE!`, color: '#f59e0b', life: 2.0 });
+              sfx(180, 0.35, 'sawtooth', 120);
+            }
           } else {
             // Survived the Night!!
             zombies.length = 0;
             nightsCleared += 1;
             curScore += 320 * curDay;
             setScore(Math.round(curScore));
+            if (curDay % 3 === 0 && !siegeBossDefeatedThisNight) {
+              const bName = activeSiegeBossName || 'Apex Siege Boss';
+              setSiegeBossName(bName);
+              const loot = grantBossEncounterLoot('deadblock-outpost', bName, Math.max(1, Math.floor(curDay / 3)));
+              setSiegeLoot(loot);
+              setEconomy(loot.economy);
+              setWallet(readWallet());
+            }
             setPhase('dawn_break');
             sfx(523, 0.16, 'triangle', 1046);
           }
@@ -577,9 +655,9 @@ export default function DeadblockOutpostGame() {
           if (m.fireCd <= 0 && zombies.length > 0) {
             const z = [...zombies].sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
             if (Math.hypot(z.x - m.x, z.y - m.y) < 280) {
-              m.fireCd = 0.65;
+              m.fireCd = 0.62;
               const ang = Math.atan2(z.y - m.y, z.x - m.x);
-              shots.push({ x: m.x, y: m.y - 10, vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440, color: '#38bdf8', dmg: 14, life: 0.75 });
+              shots.push({ x: m.x, y: m.y - 10, vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440, color: '#38bdf8', dmg: Math.round(14 * squadDmgMult), life: 0.75 });
             }
           }
         });
@@ -591,9 +669,9 @@ export default function DeadblockOutpostGame() {
           if (pad.fireCd <= 0 && zombies.length > 0) {
             const z = [...zombies].sort((a, b) => Math.hypot(a.x - pad.x, a.y - pad.y) - Math.hypot(b.x - pad.x, b.y - pad.y))[0];
             if (Math.hypot(z.x - pad.x, z.y - pad.y) < 310) {
-              pad.fireCd = 0.42;
+              pad.fireCd = Math.max(0.18, 0.42 / turretRateMult);
               const ang = Math.atan2(z.y - pad.y, z.x - pad.x);
-              shots.push({ x: pad.x, y: pad.y - 8, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, color: '#34d399', dmg: 18, life: 0.7 });
+              shots.push({ x: pad.x, y: pad.y - 8, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, color: '#34d399', dmg: Math.round(18 * (1 + tech.turret * 0.12)), life: 0.7 });
               sfx(680, 0.04, 'sine', 420);
             }
           }
@@ -628,10 +706,25 @@ export default function DeadblockOutpostGame() {
           if (z.hitFlash > 0) z.hitFlash -= dt;
           const dx = cx - z.x, dy = cy - z.y, dBase = Math.hypot(dx, dy) || 1;
 
+          const isSiegeBoss = z.kind === 'boss_juggernaut' || z.kind === 'boss_spore';
+          if (z.kind === 'boss_spore') {
+            z.summonCd = (z.summonCd ?? 4.5) - dt;
+            if (z.summonCd <= 0) {
+              z.summonCd = 5.5;
+              for (const oy of [-28, 28]) {
+                zombies.push({
+                  id: zombieIdSeq++, kind: 'runner', x: z.x - 12, y: z.y + oy,
+                  hp: 28 + curDay * 6, maxHp: 28 + curDay * 6, speed: 122, r: 13, hitFlash: 0,
+                });
+              }
+              popups.push({ x: z.x, y: z.y - 36, text: 'SPORE SWARM!', color: '#4ade80', life: 1.1 });
+            }
+          }
+
           // Blocked by Barricade / Structure!
           const blockingPad = pads.find((p) => p.kind && Math.hypot(p.x - z.x, p.y - z.y) < z.r + 22);
           if (blockingPad) {
-            blockingPad.hp -= (z.kind === 'brute' ? 24 : 14) * dt;
+            blockingPad.hp -= (isSiegeBoss ? 40 : z.kind === 'brute' ? 24 : 14) * dt;
             if (blockingPad.hp <= 0) {
               blockingPad.kind = null; blockingPad.level = 0;
               popups.push({ x: blockingPad.x, y: blockingPad.y, text: 'BREACHED!', color: '#fb7185', life: 1.0 });
@@ -643,7 +736,7 @@ export default function DeadblockOutpostGame() {
 
           // Hit Player
           if (player.invuln <= 0 && Math.hypot(player.x - z.x, player.y - z.y) < z.r + 18) {
-            const taken = Math.max(3, Math.round(12 * (1 - player.armorPct)));
+            const taken = Math.max(3, Math.round((isSiegeBoss ? 22 : 12) * (1 - player.armorPct)));
             player.hp -= taken; player.invuln = 0.6;
             setHp(Math.max(0, Math.round(player.hp)));
             if (player.hp <= 0) { finishRun(); break; }
@@ -651,15 +744,26 @@ export default function DeadblockOutpostGame() {
 
           // Hit Base Campfire
           if (dBase < 34) {
-            curBaseHp -= (z.kind === 'brute' ? 24 : 14) * dt;
+            curBaseHp -= (isSiegeBoss ? 36 : z.kind === 'brute' ? 24 : 14) * dt;
             setBaseHp(Math.max(0, Math.round(curBaseHp)));
             if (curBaseHp <= 0) { finishRun(); break; }
           }
 
           if (z.hp <= 0) {
             zombies.splice(i, 1);
-            curScore += z.kind === 'brute' ? 65 : 25;
+            curScore += isSiegeBoss ? 420 : z.kind === 'brute' ? 65 : 25;
             setScore(Math.round(curScore));
+            if (isSiegeBoss) {
+              siegeBossDefeatedThisNight = true;
+              const bName = z.bossName || 'Apex Siege Boss';
+              setSiegeBossName(bName);
+              const loot = grantBossEncounterLoot('deadblock-outpost', bName, Math.max(1, Math.floor(curDay / 3)));
+              setSiegeLoot(loot);
+              setEconomy(loot.economy);
+              setWallet(readWallet());
+              popups.push({ x: z.x, y: z.y - 34, text: `👑 ${bName.toUpperCase()} SLAIN! AIR-DROP!`, color: '#fbbf24', life: 2.2 });
+              sfx(523, 0.24, 'triangle', 1046);
+            }
           }
         }
 
@@ -762,11 +866,37 @@ export default function DeadblockOutpostGame() {
         ctx!.beginPath(); ctx!.ellipse(m.x, m.y + 6, 14, 5, 0, 0, Math.PI * 2); ctx!.stroke();
       }
 
-      // Zombies
+      // Zombies & Apex Siege Bosses (with Top Boss HP Bar + Warning Spotlight!)
+      let activeBoss: Zombie | null = null;
       for (const z of zombies) {
-        ctx!.fillStyle = z.hitFlash > 0 ? '#ffffff' : z.kind === 'brute' ? '#9333ea' : z.kind === 'runner' ? '#f59e0b' : '#4ade80';
-        ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2;
+        const isBoss = z.kind === 'boss_juggernaut' || z.kind === 'boss_spore';
+        if (isBoss) activeBoss = z;
+        ctx!.fillStyle =
+          z.hitFlash > 0
+            ? '#ffffff'
+            : z.kind === 'boss_juggernaut'
+              ? '#e11d48'
+              : z.kind === 'boss_spore'
+                ? '#22c55e'
+                : z.kind === 'brute'
+                  ? '#9333ea'
+                  : z.kind === 'runner'
+                    ? '#f59e0b'
+                    : '#4ade80';
+        ctx!.strokeStyle = isBoss ? '#fef08a' : '#09071a';
+        ctx!.lineWidth = isBoss ? 3.5 : 2;
         ctx!.beginPath(); ctx!.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+      }
+      if (activeBoss) {
+        const bw = 340, bx = W / 2 - bw / 2, by = 14;
+        ctx!.fillStyle = 'rgba(20, 8, 18, 0.9)';
+        ctx!.strokeStyle = '#f43f5e';
+        ctx!.lineWidth = 2;
+        ctx!.beginPath(); ctx!.roundRect(bx - 12, by - 2, bw + 24, 34, 10); ctx!.fill(); ctx!.stroke();
+        ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11.5px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+        ctx!.fillText(`⚠️ APEX SIEGE BOSS: ${(activeBoss.bossName || 'SIEGE BOSS').toUpperCase()}`, W / 2, by + 11);
+        ctx!.fillStyle = '#1e1b4b'; ctx!.fillRect(bx, by + 17, bw, 8);
+        ctx!.fillStyle = '#f43f5e'; ctx!.fillRect(bx, by + 17, bw * Math.max(0, activeBoss.hp / activeBoss.maxHp), 8);
       }
 
       // Shots
@@ -906,40 +1036,124 @@ export default function DeadblockOutpostGame() {
           </div>
         )}
 
-        {/* Ready Overlay */}
+        {/* Ready Overlay with Persistent Base Tech Upgrades Tab! */}
         {phase === 'ready' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0d101b]/86 p-4 text-center backdrop-blur-sm">
-            <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
-              Scavenge · Rescue · Rebuild · Survive
-            </span>
-            <h2 className="mt-2 font-display text-3xl font-extrabold text-white">DEADBLOCK OUTPOST</h2>
-            <p className="mt-1 max-w-md text-xs text-indigo-100/85">
-              Loot Wood &amp; Scrap by Day, rescue stranded 🆘 Sprites to grow your Survivor Squad, press 1–4 to build Barricades, Turrets &amp; Beacons, and hold the line through Night zombie waves!
-            </p>
-            <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold mt-5 rounded-2xl px-7 py-3 text-sm">
-              <Play className="h-4 w-4" />
-              <span>Deploy to Outpost</span>
-            </button>
+          <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#0d101b]/88 p-4 text-center backdrop-blur-sm">
+            <div className="mb-3 flex items-center gap-1.5 rounded-2xl border border-white/15 bg-[#151234] p-1">
+              <button
+                type="button"
+                onClick={() => setTechOpen(false)}
+                className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${!techOpen ? 'bg-amber-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
+              >
+                <Shield className="mr-1 inline h-3.5 w-3.5" />Deploy
+              </button>
+              <button
+                type="button"
+                onClick={() => setTechOpen(true)}
+                className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${techOpen ? 'bg-cyan-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
+              >
+                <Wrench className="mr-1 inline h-3.5 w-3.5" />Base Tech ({economy?.outpostScrap ?? 0}⚙️)
+              </button>
+            </div>
+
+            {!techOpen ? (
+              <>
+                <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
+                  Every 3rd Night · Apex Siege Boss &amp; Air-Drop Boss Gear
+                </span>
+                <h2 className="mt-2 font-display text-3xl font-extrabold text-white">DEADBLOCK OUTPOST</h2>
+                <p className="mt-1 max-w-md text-xs text-indigo-100/85">
+                  Scavenge Wood &amp; Scrap by Day, rescue 🆘 Hero Sprites, press 1–4 to fortify, and survive Night 3 Juggernaut Brute &amp; Night 6 Spore Titan sieges for exclusive Boss Gear!
+                </p>
+                <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold mt-4 rounded-2xl px-7 py-3 text-sm">
+                  <Play className="h-4 w-4" />
+                  <span>Deploy to Outpost</span>
+                </button>
+              </>
+            ) : (
+              <div className="w-full max-w-2xl rounded-2xl border border-amber-400/35 bg-[#151234]/95 p-3.5 text-left">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                  <span className="text-cyan-200">⚙️ {economy?.outpostScrap ?? 0} Outpost Scrap</span>
+                  <span className="text-amber-200"><Coins className="mr-0.5 inline h-3.5 w-3.5" />{wallet?.tokens ?? 0}T</span>
+                </div>
+                {techMsg && <div className="mb-2 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-center text-[11px] font-bold text-emerald-200">{techMsg}</div>}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {OUTPOST_UPGRADES.map((u) => {
+                    const rank = economy?.outpostUpgrades[u.id] ?? 0;
+                    const maxed = rank >= u.maxRank;
+                    const sCost = getUpgradeCost(u.baseCurrencyCost, rank);
+                    const tCost = getUpgradeCost(u.tokenCostStep, rank);
+                    return (
+                      <div key={u.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-[#0d0a24] px-3 py-2">
+                        <div>
+                          <div className="text-xs font-extrabold text-white">{u.name} <span className="text-amber-300">Lv.{rank}/{u.maxRank}</span></div>
+                          <div className="text-[10px] text-indigo-200/80">{u.effectLabel}</div>
+                        </div>
+                        {maxed ? (
+                          <span className="rounded-lg bg-emerald-500/20 px-2 py-1 text-[10px] font-extrabold text-emerald-300">MAX</span>
+                        ) : (
+                          <div className="flex shrink-0 gap-1">
+                            <button type="button" onClick={() => handleBuyTech(u.id, false)} className="btn-arcade btn-arcade-cyan rounded-lg px-2 py-1 text-[10px]">{sCost}⚙️</button>
+                            <button type="button" onClick={() => handleBuyTech(u.id, true)} className="btn-arcade btn-arcade-gold rounded-lg px-2 py-1 text-[10px]">{tCost}T</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 text-center">
+                  <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold rounded-xl px-6 py-2 text-xs">
+                    <Play className="h-3.5 w-3.5" /><span>Deploy With Base Tech</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Dawn Survived -> Continue Next Day OR Extract with Supplies! */}
+        {/* Dawn Survived -> Siege Boss Air-Drop Celebration + Continue OR Extract! */}
         {phase === 'dawn_break' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0b0f1c]/86 p-4 backdrop-blur-md">
-            <div className="w-full max-w-md rounded-3xl border-2 border-amber-300/65 bg-[#171336] p-5 text-center shadow-2xl">
-              <Sun className="mx-auto h-8 w-8 text-amber-300" />
-              <h3 className="mt-2 font-display text-2xl font-extrabold text-white">Night {dayNum} Survived!</h3>
-              <p className="mt-1 text-xs text-indigo-100/85">
-                Your {squadCount}-sprite squad held the outpost! Keep rebuilding for bigger loot boxes, or extract your rescued squad &amp; Vibe Park supplies now.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-                <button type="button" onClick={() => actionsRef.current.startNextDay()} className="btn-arcade btn-arcade-mint rounded-xl px-5 py-2.5 text-xs">
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0b0f1c]/88 p-4 backdrop-blur-md">
+            <div className="w-full max-w-lg rounded-3xl border-2 border-amber-300/65 bg-[#171336] p-5 text-center shadow-2xl">
+              {siegeLoot ? <Crown className="mx-auto h-8 w-8 text-amber-300" /> : <Sun className="mx-auto h-8 w-8 text-amber-300" />}
+              <h3 className="mt-1.5 font-display text-2xl font-extrabold text-white">
+                {siegeLoot ? `${siegeBossName} Repelled!` : `Night ${dayNum} Survived!`}
+              </h3>
+              {siegeLoot ? (
+                <div className="mt-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold">
+                    <span className="rounded-xl bg-amber-400/20 px-2.5 py-1 text-amber-200">+{siegeLoot.tokensEarned}T</span>
+                    <span className="rounded-xl bg-cyan-500/20 px-2.5 py-1 text-cyan-200">+{siegeLoot.currencyEarned}⚙️ Scrap</span>
+                    <span className="rounded-xl border border-amber-300/50 bg-amber-400/15 px-2.5 py-1 text-amber-100">
+                      🪂 +1 Air-Drop Crate
+                    </span>
+                  </div>
+                  {siegeLoot.bossGear && (
+                    <div className={`mx-auto max-w-sm rounded-2xl border-2 ${GEAR_RARITY_META[siegeLoot.bossGear.rarity].borderClass} bg-[#110d2e] p-2.5`}>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/70 bg-rose-500/25 px-2 py-0.5 text-[10px] font-extrabold text-rose-100">
+                        <Crown className="h-3 w-3 text-amber-300" /> BOSS DROP
+                      </span>
+                      <div className="mt-1 font-display text-base font-extrabold text-white">{siegeLoot.bossGear.name}</div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-1 text-xs text-indigo-100/85">
+                  Your {squadCount}-sprite squad held the outpost! Keep rebuilding for Night 3/6 Siege Boss air-drops, or extract now.
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => actionsRef.current.startNextDay()} className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs">
                   <Sun className="h-3.5 w-3.5" />
-                  <span>Continue to Day {dayNum + 1}</span>
+                  <span>Day {dayNum + 1}</span>
                 </button>
-                <button type="button" onClick={() => actionsRef.current.extractNow()} className="btn-arcade btn-arcade-gold rounded-xl px-5 py-2.5 text-xs">
+                <button type="button" onClick={() => actionsRef.current.extractNow()} className="btn-arcade btn-arcade-gold rounded-xl px-4 py-2 text-xs">
                   <Shield className="h-3.5 w-3.5" />
-                  <span>Extract &amp; Bank Supplies</span>
+                  <span>Extract &amp; Bank</span>
+                </button>
+                <button type="button" onClick={() => setLootOpen(true)} className="btn-arcade btn-arcade-cyan rounded-xl px-4 py-2 text-xs">
+                  <Gift className="h-3.5 w-3.5" />
+                  <span>3D Vault ({totalBoxes})</span>
                 </button>
               </div>
             </div>

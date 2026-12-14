@@ -9,7 +9,7 @@ import { computeSpriteGearStats, type SpriteGearLoadout } from './spriteGear';
 
 export const WORLD_WIDTH = 2800;
 
-export type WorldBiomeId = 'meadow' | 'arcade' | 'reef' | 'space';
+export type WorldBiomeId = 'meadow' | 'starship' | 'arcade' | 'reef' | 'space';
 export type FaceMood = 'normal' | 'happy' | 'sleepy' | 'surprised';
 export type WeatherKind = 'clear' | 'rain' | 'blizzard' | 'heatwave';
 export type ZoneId = 'woods' | 'mine' | 'town' | 'camp' | 'turf';
@@ -40,7 +40,7 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     subtitle: 'Crypt of Sparks · RPG',
     badge: 'DUNGEON RPG',
     x: 565,
-    ny: 0.43,
+    ny: 0.65,
     zone: 'mine',
     accent: '#fbbf24',
     glow: 'rgba(168, 85, 247, 0.55)',
@@ -52,7 +52,7 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     subtitle: 'Deadblock Outpost · Survival',
     badge: 'ZOMBIE SURVIVAL',
     x: 1035,
-    ny: 0.41,
+    ny: 0.64,
     zone: 'town',
     accent: '#f59e0b',
     glow: 'rgba(245, 158, 11, 0.52)',
@@ -63,8 +63,8 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     name: 'Neon Arcade',
     subtitle: 'CRT Overload · Dodger',
     badge: 'ARCADE',
-    x: 1515,
-    ny: 0.44,
+    x: 1525,
+    ny: 0.66,
     zone: 'town',
     accent: '#22d3ee',
     glow: 'rgba(34, 211, 238, 0.55)',
@@ -76,13 +76,68 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     subtitle: 'Turf Blitz · Street Soccer',
     badge: 'SPORTS',
     x: 2458,
-    ny: 0.42,
+    ny: 0.65,
     zone: 'turf',
     accent: '#34d399',
     glow: 'rgba(52, 211, 153, 0.52)',
     minimapIcon: '⚽',
   },
 ];
+
+export const STARSHIP_PORTALS: readonly WorldPortalDef[] = [
+  {
+    id: 'crypt-of-sparks',
+    name: 'Warp Gate',
+    subtitle: 'Crypt of Sparks · RPG',
+    badge: 'WARP RPG',
+    x: 565,
+    ny: 0.65,
+    zone: 'mine',
+    accent: '#c084fc',
+    glow: 'rgba(168, 85, 247, 0.58)',
+    minimapIcon: '🌀',
+  },
+  {
+    id: 'deadblock-outpost',
+    name: 'Drop Pod Airlock',
+    subtitle: 'Deadblock Outpost · Survival',
+    badge: 'DROP POD',
+    x: 1035,
+    ny: 0.64,
+    zone: 'town',
+    accent: '#f59e0b',
+    glow: 'rgba(245, 158, 11, 0.55)',
+    minimapIcon: '🚀',
+  },
+  {
+    id: 'crt-overload',
+    name: 'Bridge Terminal',
+    subtitle: 'CRT Overload · Dodger',
+    badge: 'ARCADE',
+    x: 1525,
+    ny: 0.66,
+    zone: 'town',
+    accent: '#22d3ee',
+    glow: 'rgba(34, 211, 238, 0.58)',
+    minimapIcon: '🖥️',
+  },
+  {
+    id: 'turf-blitz',
+    name: 'Holodeck Arch',
+    subtitle: 'Turf Blitz · Street Soccer',
+    badge: 'HOLODECK',
+    x: 2458,
+    ny: 0.65,
+    zone: 'turf',
+    accent: '#34d399',
+    glow: 'rgba(52, 211, 153, 0.55)',
+    minimapIcon: '⚡',
+  },
+];
+
+export function getWorldPortals(biome: WorldBiomeId): readonly WorldPortalDef[] {
+  return biome === 'starship' ? STARSHIP_PORTALS : WORLD_PORTALS;
+}
 
 export function getTimeOfDayInfo(timeOfDay: number): {
   phase: TimeOfDayPhase;
@@ -124,6 +179,18 @@ export const WORLD_ZONES: readonly ZoneDef[] = [
   { id: 'camp', label: 'Camp & Pond', short: 'Camp', xStart: 1680, xEnd: 2220, focusX: 1950, color: '#f59e0b' },
   { id: 'turf', label: 'Open Turf Field', short: 'Turf', xStart: 2220, xEnd: 2800, focusX: 2510, color: '#34d399' },
 ];
+
+export const STARSHIP_ZONES: readonly ZoneDef[] = [
+  { id: 'woods', label: 'Observation Deck', short: 'Deck', xStart: 0, xEnd: 560, focusX: 280, color: '#a855f7' },
+  { id: 'mine', label: 'Asteroid Mining Bay', short: 'Bay', xStart: 560, xEnd: 1080, focusX: 820, color: '#38bdf8' },
+  { id: 'town', label: 'Neon Canteen', short: 'Canteen', xStart: 1080, xEnd: 1680, focusX: 1380, color: '#f472b6' },
+  { id: 'camp', label: 'Hydroponics & Core', short: 'Core', xStart: 1680, xEnd: 2220, focusX: 1950, color: '#f59e0b' },
+  { id: 'turf', label: 'Holodeck Arena', short: 'Holo', xStart: 2220, xEnd: 2800, focusX: 2510, color: '#34d399' },
+];
+
+export function getWorldZones(biome: WorldBiomeId): readonly ZoneDef[] {
+  return biome === 'starship' ? STARSHIP_ZONES : WORLD_ZONES;
+}
 
 export type ActorState =
   | 'wander'
@@ -200,6 +267,7 @@ export interface WorldLayout {
   w: number;
   h: number;
   biome: WorldBiomeId;
+  horizonY: number;
   minY: number;
   maxY: number;
   trees: readonly ClimbTree[];
@@ -505,7 +573,7 @@ export function createWorldSimState(): WorldSimState {
     events: [],
     hopscotch: null,
     campfires: [
-      { id: 'camp-starter', x: 1850, y: 318, life: 0, maxLife: 180, byPlayer: false },
+      { id: 'camp-starter', x: 1850, y: 0, life: 0, maxLife: 180, byPlayer: false },
     ],
     timeOfDay: 0.52, // Start at atmospheric golden Sunset transitioning into glowing Night!
     weather: 'clear',
@@ -524,138 +592,143 @@ export function createWorldSimState(): WorldSimState {
 
 export function computeWorldLayout(h: number, biome: WorldBiomeId): WorldLayout {
   const w = WORLD_WIDTH;
-  const isFloat = biome === 'reef' || biome === 'space';
-  const minY = isFloat ? h * 0.25 : h * 0.37;
-  const maxY = h - 22;
+  // Ground-Plane Lock: Horizon sits cleanly around 56% of viewport height;
+  // ALL walkable sprites & floor props stay strictly inside the lower ground band (64%–86%)!
+  const horizonY = h * 0.56;
+  const minY = h * 0.64;
+  const maxY = h * 0.865;
+  const band = maxY - minY;
+  const gy = (frac: number) => minY + band * frac;
 
   const trees: ClimbTree[] = [
-    // Deep Woods climbable trees
+    // Deep Woods climbable trees / Observation Deck catwalk ladders
     {
       id: 'tree-woods-1',
       x: 135,
-      baseY: h * 0.56,
-      trunkTopY: h * 0.56 - 98,
+      baseY: gy(0.32),
+      trunkTopY: gy(0.32) - 96,
       canopyR: 54,
       perches: [
-        { id: 't-w1-p1', x: 111, y: h * 0.56 - 94 },
-        { id: 't-w1-p2', x: 160, y: h * 0.56 - 84 },
+        { id: 't-w1-p1', x: 111, y: gy(0.32) - 92 },
+        { id: 't-w1-p2', x: 160, y: gy(0.32) - 82 },
       ],
-      shadeSpot: { x: 168, y: h * 0.56 + 12 },
+      shadeSpot: { x: 168, y: gy(0.45) },
     },
     {
       id: 'tree-woods-2',
       x: 345,
-      baseY: h * 0.52,
-      trunkTopY: h * 0.52 - 104,
+      baseY: gy(0.22),
+      trunkTopY: gy(0.22) - 102,
       canopyR: 58,
       perches: [
-        { id: 't-w2-p1', x: 318, y: h * 0.52 - 98 },
-        { id: 't-w2-p2', x: 372, y: h * 0.52 - 88 },
+        { id: 't-w2-p1', x: 318, y: gy(0.22) - 96 },
+        { id: 't-w2-p2', x: 372, y: gy(0.22) - 86 },
       ],
-      shadeSpot: { x: 378, y: h * 0.52 + 12 },
+      shadeSpot: { x: 378, y: gy(0.36) },
     },
     {
       id: 'tree-woods-3',
-      x: 505,
-      baseY: h * 0.62,
-      trunkTopY: h * 0.62 - 94,
+      x: 500,
+      baseY: gy(0.54),
+      trunkTopY: gy(0.54) - 92,
       canopyR: 50,
       perches: [
-        { id: 't-w3-p1', x: 482, y: h * 0.62 - 90 },
-        { id: 't-w3-p2', x: 528, y: h * 0.62 - 82 },
+        { id: 't-w3-p1', x: 478, y: gy(0.54) - 88 },
+        { id: 't-w3-p2', x: 524, y: gy(0.54) - 80 },
       ],
-      shadeSpot: { x: 472, y: h * 0.62 + 14 },
+      shadeSpot: { x: 468, y: gy(0.68) },
     },
-    // Town / Camp border shade tree
+    // Town / Canteen edge shade tree / catwalk
     {
       id: 'tree-town-1',
-      x: 1140,
-      baseY: h * 0.54,
-      trunkTopY: h * 0.54 - 94,
+      x: 1145,
+      baseY: gy(0.26),
+      trunkTopY: gy(0.26) - 92,
       canopyR: 50,
       perches: [
-        { id: 't-t1-p1', x: 1118, y: h * 0.54 - 90 },
-        { id: 't-t1-p2', x: 1164, y: h * 0.54 - 82 },
+        { id: 't-t1-p1', x: 1122, y: gy(0.26) - 88 },
+        { id: 't-t1-p2', x: 1168, y: gy(0.26) - 80 },
       ],
-      shadeSpot: { x: 1168, y: h * 0.54 + 12 },
+      shadeSpot: { x: 1172, y: gy(0.40) },
     },
-    // Turf edge scenic oak
+    // Turf / Holodeck edge scenic oak / gantry
     {
       id: 'tree-turf-1',
       x: 2710,
-      baseY: h * 0.57,
-      trunkTopY: h * 0.57 - 96,
+      baseY: gy(0.35),
+      trunkTopY: gy(0.35) - 94,
       canopyR: 52,
       perches: [
-        { id: 't-tf1-p1', x: 2685, y: h * 0.57 - 92 },
-        { id: 't-tf1-p2', x: 2732, y: h * 0.57 - 84 },
+        { id: 't-tf1-p1', x: 2685, y: gy(0.35) - 90 },
+        { id: 't-tf1-p2', x: 2732, y: gy(0.35) - 82 },
       ],
-      shadeSpot: { x: 2676, y: h * 0.57 + 12 },
+      shadeSpot: { x: 2676, y: gy(0.48) },
     },
   ];
 
   const oreNodes: OreNode[] = [
-    { id: 'ore-1', x: 675, y: h * 0.49, color: '#38bdf8' },
-    { id: 'ore-2', x: 830, y: h * 0.58, color: '#a855f7' },
-    { id: 'ore-3', x: 970, y: h * 0.48, color: '#fbbf24' },
+    { id: 'ore-1', x: 675, y: gy(0.28), color: '#38bdf8' },
+    { id: 'ore-2', x: 830, y: gy(0.56), color: '#a855f7' },
+    { id: 'ore-3', x: 965, y: gy(0.32), color: '#fbbf24' },
   ];
 
   const bushes: BerryBush[] = [
-    { id: 'bush-1', x: 235, y: h * 0.67 },
-    { id: 'bush-2', x: 425, y: h * 0.68 },
+    { id: 'bush-1', x: 235, y: gy(0.68) },
+    { id: 'bush-2', x: 425, y: gy(0.74) },
   ];
 
   const store = {
     x: 1380,
-    y: h * 0.44,
+    y: gy(0.14),
     awningXMin: 1295,
     awningXMax: 1465,
   };
 
   const pond = {
     x: 2060,
-    y: h * 0.58,
+    y: gy(0.48),
     rx: 84,
-    ry: 34,
+    ry: 30,
   };
 
   const campClearing = {
     x: 1850,
-    y: h * 0.57,
+    y: gy(0.46),
   };
 
   const turf = {
     xMin: 2250,
     xMax: 2665,
-    yMin: h * 0.45,
-    yMax: h * 0.72,
+    yMin: gy(0.16),
+    yMax: gy(0.84),
     cx: 2458,
-    cy: h * 0.585,
+    cy: gy(0.5),
   };
 
   const pavement = {
     xMin: 1090,
     xMax: 1690,
-    yMin: h * 0.78,
-    yMax: h * 0.92,
-    cy: h * 0.85,
+    yMin: gy(0.64),
+    yMax: gy(0.98),
+    cy: gy(0.81),
   };
 
   const walls: WallSpot[] = [
-    { id: 'wall-town-l', x: 1230, y: h * 0.42, leanDir: 1 },
-    { id: 'wall-town-r', x: 1550, y: h * 0.42, leanDir: -1 },
+    { id: 'wall-town-l', x: 1235, y: gy(0.14), leanDir: 1 },
+    { id: 'wall-town-r', x: 1615, y: gy(0.16), leanDir: -1 },
   ];
 
   const benches: BenchSpot[] = [
-    { id: 'bench-town-1', x: 1250, y: h * 0.67 },
-    { id: 'bench-town-2', x: 1565, y: h * 0.67 },
-    { id: 'bench-camp-1', x: 1755, y: h * 0.45 },
+    { id: 'bench-town-1', x: 1255, y: gy(0.58) },
+    { id: 'bench-town-2', x: 1565, y: gy(0.58) },
+    { id: 'bench-camp-1', x: 1755, y: gy(0.24) },
   ];
 
   return {
     w,
     h,
     biome,
+    horizonY,
     minY,
     maxY,
     trees,
@@ -1507,49 +1580,75 @@ export function stepWorldSimulation(
     sim.treeShake[key] = Math.max(0, sim.treeShake[key] - dt);
   }
 
-  // Update Campfires
+  // Update Campfires & snap cleanly to floor plane on resize/init!
   for (let i = sim.campfires.length - 1; i >= 0; i--) {
     const f = sim.campfires[i];
+    if (f.y <= 0) f.y = layout.campClearing.y;
+    else f.y = Math.max(layout.minY + 10, Math.min(layout.maxY - 10, f.y));
     f.life += dt;
     if (f.life >= f.maxLife && sim.campfires.length > 1) {
       sim.campfires.splice(i, 1);
     }
   }
 
-  // ---------- DYNAMIC WEATHER DIRECTOR ----------
+  // ---------- DYNAMIC WEATHER DIRECTOR (VIBE PARK & STARSHIP ODYSSEY!) ----------
+  const isShip = layout.biome === 'starship';
   sim.weatherTimer -= dt;
   if (sim.weatherTimer <= 0) {
     const prevWeather = sim.weather;
     if (prevWeather === 'blizzard') {
       cb.onMilestone?.('blizzard');
-      cb.onTicker('☀️ Blizzard cleared! Sprites survived the Cold Snap!', '☀️');
+      cb.onTicker(
+        isShip
+          ? '⚡ Cryo Leak sealed! Crew survived the Hull Chill!'
+          : '☀️ Blizzard cleared! Sprites survived the Cold Snap!',
+        '☀️'
+      );
     }
-    const order: WeatherKind[] = ['clear', 'rain', 'blizzard', 'heatwave'];
-    const pool = prevWeather === 'clear' ? (['rain', 'blizzard', 'heatwave'] as WeatherKind[]) : (['clear', 'clear', ...order] as WeatherKind[]);
+    const order: WeatherKind[] = isShip ? ['clear', 'blizzard', 'heatwave'] : ['clear', 'rain', 'blizzard', 'heatwave'];
+    const pool = prevWeather === 'clear' ? (isShip ? (['blizzard', 'heatwave'] as WeatherKind[]) : (['rain', 'blizzard', 'heatwave'] as WeatherKind[])) : (['clear', 'clear', ...order] as WeatherKind[]);
     sim.weather = pool[Math.floor(Math.random() * pool.length)];
     sim.weatherTimer = sim.weather === 'clear' ? 46 + Math.random() * 18 : 26 + Math.random() * 14;
     if (sim.weather === 'rain') cb.onTicker('⛈️ Rainstorm rolled in — umbrellas & tree shelter!', '⛈️');
-    else if (sim.weather === 'blizzard') cb.onTicker('❄️ Cold Snap Blizzard! Warm gear & Campfires protect sprites!', '❄️');
-    else if (sim.weather === 'heatwave') cb.onTicker('☀️ Heatwave hit the park — sprites heading to Spring Pond!', '☀️');
+    else if (sim.weather === 'blizzard')
+      cb.onTicker(
+        isShip
+          ? '❄️ Cryo Leak detected! Hull Chill freezing decks — huddle by the Plasma Core!'
+          : '❄️ Cold Snap Blizzard! Warm gear & Campfires protect sprites!',
+        '❄️'
+      );
+    else if (sim.weather === 'heatwave')
+      cb.onTicker(
+        isShip
+          ? '☀️ Solar Flare sweeping the viewport! Crew cooling off at Hydroponics!'
+          : '☀️ Heatwave hit the park — sprites heading to Spring Pond!',
+        '☀️'
+      );
   }
 
-  // ---------- UNSCRIPTED EVENT DIRECTOR (WILD ANIMALS & UFO VISITS!) ----------
+  // ---------- UNSCRIPTED EVENT DIRECTOR (WILDLIFE / ROGUE BOT & UFO / PIRATE DRONE!) ----------
   sim.eventDirectorTimer -= dt;
   if (sim.eventDirectorTimer <= 0 && !sim.wildAnimal && !sim.ufo && actors.length >= 3) {
     sim.eventDirectorTimer = 34 + Math.random() * 20;
     if (Math.random() < 0.62) {
-      const types: ReadonlyArray<{ kind: WildAnimal['kind']; label: string }> = [
-        { kind: 'boar', label: 'Grumpy Wild Boar' },
-        { kind: 'raccoon', label: 'Scrappy Raccoon' },
-        { kind: 'bear_cub', label: 'Grizzly Cub' },
-      ];
+      const types: ReadonlyArray<{ kind: WildAnimal['kind']; label: string }> = isShip
+        ? [
+            { kind: 'boar', label: 'Rogue Malfunctioning Bot' },
+            { kind: 'raccoon', label: 'Vent Space Critter' },
+            { kind: 'bear_cub', label: 'Cargo Security Mech' },
+          ]
+        : [
+            { kind: 'boar', label: 'Grumpy Wild Boar' },
+            { kind: 'raccoon', label: 'Scrappy Raccoon' },
+            { kind: 'bear_cub', label: 'Grizzly Cub' },
+          ];
       const pick = types[Math.floor(Math.random() * types.length)];
       sim.wildAnimal = {
         id: `animal-${Date.now()}`,
         kind: pick.kind,
         label: pick.label,
         x: 65,
-        y: layout.h * 0.62,
+        y: layout.minY + (layout.maxY - layout.minY) * 0.48,
         vx: 72,
         vy: 0,
         facing: 1,
@@ -1561,14 +1660,19 @@ export function stepWorldSimulation(
         hitFlash: 0,
         attackCooldown: 1.5,
       };
-      cb.onTicker(`🐾 A ${pick.label} wandered out of Deep Woods! Click or gear up to shoo it!`, '🐾');
+      cb.onTicker(
+        isShip
+          ? `🤖 Alert! A ${pick.label} broke loose on the Observation Deck! Click to repel!`
+          : `🐾 A ${pick.label} wandered out of Deep Woods! Click or gear up to shoo it!`,
+        isShip ? '🤖' : '🐾'
+      );
       cb.onChirp(1, 'sawtooth', 0.16);
     } else {
       const targetX = layout.turf.cx + (Math.random() - 0.5) * 180;
       sim.ufo = {
         id: `ufo-${Date.now()}`,
         x: WORLD_WIDTH - 40,
-        y: 88,
+        y: Math.max(76, layout.horizonY * 0.34),
         targetX,
         beamActive: false,
         scouts: [],
@@ -1579,7 +1683,12 @@ export function stepWorldSimulation(
         fleeing: false,
         hitFlash: 0,
       };
-      cb.onTicker('🛸 UFO spotted over Turf Field! Click it or send geared sprites for a Rare/Holo-Gold Box!', '🛸');
+      cb.onTicker(
+        isShip
+          ? '🛸 Space Pirate Drone breached the Holodeck! Click it for a Rare/Holo-Gold Crate!'
+          : '🛸 UFO spotted over Turf Field! Click it or send geared sprites for a Rare/Holo-Gold Box!',
+        '🛸'
+      );
       cb.onChirp(5, 'sine', 0.25);
     }
   }
@@ -2038,9 +2147,14 @@ export function stepWorldSimulation(
         if (a.coins >= 8 && a.bag.medkit < 2) { a.coins -= 8; a.bag.medkit += 1; bought.push('Medkit'); }
         if (a.coins >= 6 && a.bag.firewood < 2) { a.coins -= 6; a.bag.firewood += 1; bought.push('Firewood'); }
         if (bought.length > 0) {
-          speak(a, `Bought ${bought[0]}! 🏪`, 2.0, 'happy');
-          cb.onBurst(a.x, a.y - 24, '#f472b6', '🏪 BOUGHT!');
-          cb.onTicker(`🏪 ${a.sprite.name} bought ${bought.join(' & ')} at the Corner Store!`, '🏪');
+          speak(a, isShip ? `Replicated ${bought[0]}! 🍱` : `Bought ${bought[0]}! 🏪`, 2.0, 'happy');
+          cb.onBurst(a.x, a.y - 24, '#f472b6', isShip ? 'REPLICATED!' : '🏪 BOUGHT!');
+          cb.onTicker(
+            isShip
+              ? `🍱 ${a.sprite.name} stocked ${bought.join(' & ')} at the Neon Canteen!`
+              : `🏪 ${a.sprite.name} bought ${bought.join(' & ')} at the Corner Store!`,
+            isShip ? '🍱' : '🏪'
+          );
           cb.onChirp(5);
         }
         resetActorToWander(a, layout);
@@ -2152,7 +2266,11 @@ export function stepWorldSimulation(
     } else if (a.state === 'climb_down') {
       const ok = moveToward(a, a.targetX, a.targetY, 130, 10);
       a.x += a.vx * dt; a.y += a.vy * dt;
-      if (ok || a.stateTimer <= 0) { a.hopVel = 95; resetActorToWander(a, layout); }
+      if (ok || a.stateTimer <= 0) {
+        a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y));
+        a.hopVel = 95;
+        resetActorToWander(a, layout);
+      }
       continue;
     } else if (a.state === 'hopscotch_draw') {
       if (!sim.hopscotch || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }

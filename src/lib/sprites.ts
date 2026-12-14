@@ -2078,8 +2078,80 @@ export function rollCapsuleSprite(
   return pool[Math.floor(Math.random() * pool.length)] ?? scoped[0] ?? ARCADE_SPRITES[0];
 }
 
-// Curated diverse visiting neighborhood crew so emergent combos (TV+Console, Pickup Sports, Hopscotch,
-// Tree Climbing, Smoke Break, Boombox Jam, Skateboard) trigger naturally even on a fresh visit!
+// =========================================================================
+// CURATED FEATURED HERO ROSTER (30 Distinct High-Detail Named Archetypes)
+// Primary showcase & Starship/Park stars; full ARCADE_SPRITES kept for 100% save compatibility!
+// =========================================================================
+const PREFERRED_HERO_IDS: readonly string[] = [
+  'bots-crt-buddy-classic',
+  'ocean-coral-axolotl-classic',
+  'mythic-ember-fox-neon',
+  'aliens-star-slime-classic',
+  'bots-mecha-cat-neon',
+  'pop-astro-ace-classic',
+  'mythic-emerald-dragon-gold',
+  'aliens-void-moth-classic',
+  'legends-pixel-ghost-cosmic',
+  'legends-time-knight-shadow',
+  'toons-anvil-duck-classic',
+  'mythic-crystal-golem-classic',
+  'mythic-cosmic-phoenix-holo',
+  'mythic-frost-kitsune-classic',
+  'ocean-hermit-crab-classic',
+  'ocean-sea-turtle-neon',
+  'aliens-quasar-squid-classic',
+  'mythic-moon-owl-classic',
+  'bots-neon-drone-classic',
+  'aliens-astro-frog-classic',
+];
+
+function buildFeaturedHeroRoster(): ArcadeSprite[] {
+  const picked: ArcadeSprite[] = [];
+  const usedBase = new Set<string>();
+  const usedId = new Set<string>();
+
+  for (const id of PREFERRED_HERO_IDS) {
+    const found = SPRITE_MAP.get(id);
+    if (found && !usedId.has(found.id)) {
+      usedId.add(found.id);
+      usedBase.add(found.baseName);
+      picked.push(found);
+    }
+  }
+
+  // Round-robin pick distinct classic silhouettes across all series up to exactly 30 Heroes!
+  let pass = 0;
+  while (picked.length < 30 && pass < 8) {
+    for (const s of SPRITE_SERIES) {
+      if (picked.length >= 30) break;
+      const cand = ARCADE_SPRITES.find(
+        (sp) =>
+          sp.series === s.id &&
+          sp.editionId === 'classic' &&
+          !usedId.has(sp.id) &&
+          !usedBase.has(sp.baseName)
+      );
+      if (cand) {
+        usedId.add(cand.id);
+        usedBase.add(cand.baseName);
+        picked.push(cand);
+      }
+    }
+    pass++;
+  }
+  return picked.slice(0, 30);
+}
+
+export const FEATURED_HERO_ROSTER: readonly ArcadeSprite[] = buildFeaturedHeroRoster();
+
+const FEATURED_HERO_SET = new Set<string>(FEATURED_HERO_ROSTER.map((s) => s.id));
+
+export function isFeaturedHero(spriteId: string): boolean {
+  return FEATURED_HERO_SET.has(spriteId);
+}
+
+// Curated diverse visiting neighborhood crew drawn from the 30 Featured Heroes first so
+// emergent combos (TV+Console, Pickup Sports, Hopscotch, Climbing, Smoke Break, Boombox Jam) shine!
 export function getShowcaseNeighbors(excludeIds: Set<string>, needed: number): ArcadeSprite[] {
   if (needed <= 0) return [];
   const picked: ArcadeSprite[] = [];
@@ -2087,9 +2159,10 @@ export function getShowcaseNeighbors(excludeIds: Set<string>, needed: number): A
 
   const tryPick = (predicate: (sp: ArcadeSprite) => boolean) => {
     if (picked.length >= needed) return;
-    const found = ARCADE_SPRITES.find(
-      (sp) => !used.has(sp.id) && sp.editionId === 'classic' && predicate(sp)
-    ) ?? ARCADE_SPRITES.find((sp) => !used.has(sp.id) && predicate(sp));
+    const found =
+      FEATURED_HERO_ROSTER.find((sp) => !used.has(sp.id) && predicate(sp)) ??
+      ARCADE_SPRITES.find((sp) => !used.has(sp.id) && sp.editionId === 'classic' && predicate(sp)) ??
+      ARCADE_SPRITES.find((sp) => !used.has(sp.id) && predicate(sp));
     if (found) {
       used.add(found.id);
       picked.push(found);
@@ -2110,9 +2183,9 @@ export function getShowcaseNeighbors(excludeIds: Set<string>, needed: number): A
   tryPick((s) => s.traits.includes('sports_fan') && s.traits.includes('social'));
   tryPick((s) => s.traits.includes('rebel') && s.traits.includes('gamer'));
 
-  for (const sp of ARCADE_SPRITES) {
+  for (const sp of FEATURED_HERO_ROSTER) {
     if (picked.length >= needed) break;
-    if (!used.has(sp.id) && sp.editionId === 'classic') {
+    if (!used.has(sp.id)) {
       used.add(sp.id);
       picked.push(sp);
     }

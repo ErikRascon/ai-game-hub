@@ -23,6 +23,8 @@ export interface GearItem {
   shopCost: number;
   perks: GearPerks;
   exclusiveSource?: string;
+  bossDrop?: boolean;
+  bossSource?: 'crypt-of-sparks' | 'deadblock-outpost';
 }
 
 export type SpriteGearLoadout = Partial<Record<GearSlot, string>>;
@@ -181,6 +183,21 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     shopCost: 240,
     perks: { warmth: 20, defense: 26, speedPct: 18, miningPct: 25, carryBonus: 1 },
   },
+  {
+    id: 'cinder_crown',
+    name: 'Cinder Crown',
+    slot: 'head',
+    rarity: 'holo_gold',
+    description: 'Molten volcanic circlet forged from the Cinder Warden boss.',
+    primaryColor: '#f97316',
+    secondaryColor: '#fef08a',
+    accentColor: '#ef4444',
+    shopCost: 280,
+    perks: { warmth: 38, defense: 34, speedPct: 16, miningPct: 22, carryBonus: 1 },
+    exclusiveSource: 'Crypt Boss Drop · Cinder Warden',
+    bossDrop: true,
+    bossSource: 'crypt-of-sparks',
+  },
 
   // ================= SHOULDERS (6) =================
   {
@@ -267,6 +284,21 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#ec4899',
     shopCost: 220,
     perks: { warmth: 20, defense: 32, speedPct: 16, miningPct: 20, carryBonus: 0 },
+  },
+  {
+    id: 'void_mantle',
+    name: 'Void Mantle',
+    slot: 'shoulders',
+    rarity: 'epic',
+    description: 'Shadow-forged pauldrons orbited by Void Sovereign crystals.',
+    primaryColor: '#6d28d9',
+    secondaryColor: '#1e1b4b',
+    accentColor: '#e879f9',
+    shopCost: 195,
+    perks: { warmth: 16, defense: 40, speedPct: 14, miningPct: 18, carryBonus: 0 },
+    exclusiveSource: 'Crypt Boss Drop · Void Sovereign',
+    bossDrop: true,
+    bossSource: 'crypt-of-sparks',
   },
 
   // ================= BACK (7) =================
@@ -381,6 +413,36 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     shopCost: 260,
     perks: { warmth: 24, defense: 30, speedPct: 30, miningPct: 15, carryBonus: 1 },
   },
+  {
+    id: 'aegis_wings',
+    name: 'Aegis Wings',
+    slot: 'back',
+    rarity: 'holo_gold',
+    description: 'Radiant sanctuary pinions dropped by Crypt Floor Bosses.',
+    primaryColor: '#38bdf8',
+    secondaryColor: '#fef08a',
+    accentColor: '#fbbf24',
+    shopCost: 290,
+    perks: { warmth: 28, defense: 42, speedPct: 32, miningPct: 20, carryBonus: 1 },
+    exclusiveSource: 'Crypt Boss Drop · Frost Archon',
+    bossDrop: true,
+    bossSource: 'crypt-of-sparks',
+  },
+  {
+    id: 'commander_bio_pack',
+    name: 'Commander Bio-Pack',
+    slot: 'back',
+    rarity: 'epic',
+    description: 'Pressurized bio-core rig salvaged from Apex Siege Titans.',
+    primaryColor: '#15803d',
+    secondaryColor: '#0f172a',
+    accentColor: '#4ade80',
+    shopCost: 200,
+    perks: { warmth: 22, defense: 30, speedPct: 18, miningPct: 32, carryBonus: 2 },
+    exclusiveSource: 'Outpost Boss Drop · Spore Titan',
+    bossDrop: true,
+    bossSource: 'deadblock-outpost',
+  },
 
   // ================= PANTS (6) =================
   {
@@ -468,6 +530,21 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#67e8f9',
     shopCost: 225,
     perks: { warmth: 24, defense: 22, speedPct: 28, miningPct: 25, carryBonus: 1 },
+  },
+  {
+    id: 'apex_exo_legs',
+    name: 'Apex Exo-Legs',
+    slot: 'pants',
+    rarity: 'epic',
+    description: 'Hydraulic survivor exo-frame legs forged from Juggernaut scrap.',
+    primaryColor: '#f59e0b',
+    secondaryColor: '#1e293b',
+    accentColor: '#38bdf8',
+    shopCost: 205,
+    perks: { warmth: 18, defense: 34, speedPct: 32, miningPct: 24, carryBonus: 1 },
+    exclusiveSource: 'Outpost Boss Drop · Juggernaut Brute',
+    bossDrop: true,
+    bossSource: 'deadblock-outpost',
   },
 
   // ================= WRIST (6) =================
@@ -557,6 +634,21 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     perks: { warmth: 12, defense: 45, speedPct: 16, miningPct: 20, carryBonus: 0 },
     exclusiveSource: 'UFO Encounters & Holo-Gold Boxes',
   },
+  {
+    id: 'siege_plasma_cannon',
+    name: 'Siege Plasma Cannon',
+    slot: 'wrist',
+    rarity: 'holo_gold',
+    description: 'Overcharged rotary plasma arm cannon dropped by Siege Bosses.',
+    primaryColor: '#0ea5e9',
+    secondaryColor: '#0f172a',
+    accentColor: '#f43f5e',
+    shopCost: 295,
+    perks: { warmth: 16, defense: 50, speedPct: 18, miningPct: 28, carryBonus: 0 },
+    exclusiveSource: 'Outpost Boss Drop · Apex Siege',
+    bossDrop: true,
+    bossSource: 'deadblock-outpost',
+  },
 ];
 
 const GEAR_MAP = new Map<string, GearItem>(GEAR_CATALOG.map((g) => [g.id, g]));
@@ -568,6 +660,10 @@ export function getGearById(id?: string | null): GearItem | undefined {
 
 export function getGearBySlot(slot: GearSlot): GearItem[] {
   return GEAR_CATALOG.filter((g) => g.slot === slot);
+}
+
+export function getBossGearBySource(source: 'crypt-of-sparks' | 'deadblock-outpost'): GearItem[] {
+  return GEAR_CATALOG.filter((g) => g.bossDrop && g.bossSource === source);
 }
 
 export function computeSpriteGearStats(loadout?: SpriteGearLoadout | null): GearPerks & { equippedCount: number } {
@@ -611,6 +707,8 @@ export interface SpriteRenderOptions {
   blinkClosed?: boolean;
   talkOpen?: boolean;
   surprised?: boolean;
+  happyEyes?: boolean;
+  battleBrows?: boolean;
   teamColor?: string | null;
   umbrellaOpen?: boolean;
   loadout?: SpriteGearLoadout | null;
@@ -736,28 +834,56 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.beginPath();
     ctx.arc(-20, -24, 4.5 + pulse * 1.1, 0, Math.PI * 2);
     ctx.fill();
-  } else if (gear.id === 'dragon_wings') {
+  } else if (gear.id === 'dragon_wings' || gear.id === 'aegis_wings') {
     const flap = Math.sin(t * 7.5) * 6;
     ctx.fillStyle = gear.primaryColor;
     ctx.strokeStyle = gear.secondaryColor;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2;
     // Left wing
     ctx.beginPath();
     ctx.moveTo(-12, -28);
-    ctx.lineTo(-34, -42 - flap);
-    ctx.lineTo(-31, -24 - flap * 0.5);
-    ctx.lineTo(-24, -18);
+    ctx.lineTo(-36, -45 - flap);
+    ctx.lineTo(-32, -24 - flap * 0.5);
+    ctx.lineTo(-24, -17);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     // Right wing peeking behind
     ctx.beginPath();
     ctx.moveTo(10, -28);
-    ctx.lineTo(28, -40 - flap);
-    ctx.lineTo(25, -22 - flap * 0.5);
+    ctx.lineTo(30, -43 - flap);
+    ctx.lineTo(26, -22 - flap * 0.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    if (gear.id === 'aegis_wings') {
+      ctx.strokeStyle = gear.accentColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -29);
+      ctx.lineTo(-31, -39 - flap * 0.85);
+      ctx.moveTo(-15, -24);
+      ctx.lineTo(-27, -27 - flap * 0.45);
+      ctx.stroke();
+    }
+  } else if (gear.id === 'commander_bio_pack') {
+    ctx.fillStyle = gear.secondaryColor;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-29, -37, 17, 25, 5);
+    ctx.fill();
+    ctx.stroke();
+    const pulse = 0.72 + Math.sin(t * 8) * 0.25;
+    ctx.fillStyle = gear.accentColor;
+    ctx.globalAlpha = pulse;
+    ctx.beginPath();
+    ctx.roundRect(-26.5, -33, 4.5, 16, 2);
+    ctx.roundRect(-19, -33, 4.5, 16, 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = gear.primaryColor;
+    ctx.fillRect(-26, -40, 11, 3.5);
   }
   ctx.restore();
 }
@@ -799,15 +925,25 @@ function drawPantsGear(
   ctx.moveTo(-11, -13);
   ctx.lineTo(11, -13);
   ctx.stroke();
-  if (gear.id === 'track_pants' || gear.id === 'cyber_joggers' || gear.id === 'starlight_slacks') {
+  if (gear.id === 'track_pants' || gear.id === 'cyber_joggers' || gear.id === 'starlight_slacks' || gear.id === 'apex_exo_legs') {
     ctx.strokeStyle = gear.secondaryColor;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = gear.id === 'apex_exo_legs' ? 2.4 : 1.5;
     ctx.beginPath();
     ctx.moveTo(-9, -10);
     ctx.lineTo(-9 + legSwing * 0.6, -4 - legLiftL);
     ctx.moveTo(9, -10);
     ctx.lineTo(9 - legSwing * 0.6, -4 - legLiftR);
     ctx.stroke();
+    if (gear.id === 'apex_exo_legs') {
+      ctx.fillStyle = gear.accentColor;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(-8 + legSwing * 0.35, -7 - legLiftL * 0.5, 2.7, 0, Math.PI * 2);
+      ctx.arc(8 - legSwing * 0.35, -7 - legLiftR * 0.5, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -842,6 +978,20 @@ function drawShouldersGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale:
         ctx.lineTo(side * 20, -29);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = gear.primaryColor;
+      } else if (gear.id === 'void_mantle') {
+        const bob = Math.sin(t * 7 + side) * 2.5;
+        ctx.fillStyle = gear.accentColor;
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(side * 19, -43 + bob);
+        ctx.lineTo(side * 23, -37 + bob);
+        ctx.lineTo(side * 19, -31 + bob);
+        ctx.lineTo(side * 15, -37 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = gear.primaryColor;
       } else if (gear.id === 'holo_epaulettes') {
         ctx.fillStyle = gear.accentColor;
@@ -883,18 +1033,22 @@ function drawWristGear(
     ctx.beginPath();
     ctx.arc(1, 0, gear.id === 'arcane_rune_gauntlet' ? 2.8 + Math.sin(t * 14) * 0.8 : 2, 0, Math.PI * 2);
     ctx.fill();
-  } else if (gear.id === 'ray_wrist_blaster') {
+  } else if (gear.id === 'ray_wrist_blaster' || gear.id === 'siege_plasma_cannon') {
     ctx.fillStyle = gear.primaryColor;
-    ctx.strokeStyle = '#09071a';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.roundRect(-4, -4, 13, 8, 3);
+    ctx.roundRect(-5, gear.id === 'siege_plasma_cannon' ? -5.5 : -4, gear.id === 'siege_plasma_cannon' ? 17 : 13, gear.id === 'siege_plasma_cannon' ? 11 : 8, 3.5);
     ctx.fill();
     ctx.stroke();
-    // Pulsing plasma emitter tip
+    if (gear.id === 'siege_plasma_cannon') {
+      ctx.fillStyle = gear.secondaryColor;
+      ctx.fillRect(2, -3.5, 9, 2.2);
+      ctx.fillRect(2, 1.3, 9, 2.2);
+    }
     ctx.fillStyle = gear.accentColor;
     ctx.beginPath();
-    ctx.arc(10, 0, 2.6 + Math.sin(t * 14) * 0.7, 0, Math.PI * 2);
+    ctx.arc(gear.id === 'siege_plasma_cannon' ? 13.5 : 10, 0, (gear.id === 'siege_plasma_cannon' ? 3.5 : 2.6) + Math.sin(t * 16) * 0.85, 0, Math.PI * 2);
     ctx.fill();
   } else if (gear.id === 'holo_pip_watch' || gear.id === 'camp_compass') {
     ctx.fillStyle = gear.secondaryColor;
@@ -1049,27 +1203,35 @@ function drawHeadGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.lineTo(-3, -60);
     ctx.closePath();
     ctx.fill();
-  } else if (gear.id === 'holo_crown') {
+  } else if (gear.id === 'holo_crown' || gear.id === 'cinder_crown') {
     const floatY = Math.sin(t * 5) * 2.2;
     ctx.translate(0, floatY);
     ctx.fillStyle = gear.primaryColor;
-    ctx.strokeStyle = '#fef9c3';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = gear.id === 'cinder_crown' ? '#0f172a' : '#fef9c3';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(-12, -55);
-    ctx.lineTo(-14, -67);
-    ctx.lineTo(-5, -60);
-    ctx.lineTo(0, -70);
-    ctx.lineTo(5, -60);
-    ctx.lineTo(14, -67);
-    ctx.lineTo(12, -55);
+    ctx.moveTo(-13, -54);
+    ctx.lineTo(-16, -68);
+    ctx.lineTo(-6, -60);
+    ctx.lineTo(0, -72);
+    ctx.lineTo(6, -60);
+    ctx.lineTo(16, -68);
+    ctx.lineTo(13, -54);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = gear.accentColor;
     ctx.beginPath();
-    ctx.arc(0, -61, 2.5, 0, Math.PI * 2);
+    ctx.arc(0, -61, 2.8, 0, Math.PI * 2);
     ctx.fill();
+    if (gear.id === 'cinder_crown') {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-11, -70 - Math.abs(Math.sin(t * 12)) * 4, 2.2, 0, Math.PI * 2);
+      ctx.arc(0, -76 - Math.abs(Math.cos(t * 14)) * 5, 2.6, 0, Math.PI * 2);
+      ctx.arc(11, -70 - Math.abs(Math.sin(t * 11 + 1)) * 4, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -1101,6 +1263,8 @@ export function drawArticulatedSpriteWithGear(
     blinkClosed = false,
     talkOpen = false,
     surprised = false,
+    happyEyes = false,
+    battleBrows = false,
     teamColor = null,
     umbrellaOpen = false,
     loadout,
@@ -1114,11 +1278,23 @@ export function drawArticulatedSpriteWithGear(
   const headGear = getGearById(loadout?.head);
   const shimmerTier = hasHighTierGear(loadout);
 
+  // Expressive Squash & Stretch on walk, hop & celebration!
+  const dynamicSquash =
+    squash !== 1
+      ? squash
+      : hopHeight > 3
+        ? 0.91
+        : dancing
+          ? 1 + Math.sin(elapsed * 14 + phase) * 0.07
+          : moving
+            ? 1 + Math.sin(walkPhase * 2) * 0.045
+            : 1 + Math.sin(elapsed * 3.2 + phase) * 0.018;
+
   ctx.save();
   ctx.translate(x, y);
   if (grabbed) ctx.rotate(Math.sin(elapsed * 18) * 0.16);
   else if (smoking) ctx.rotate(-facing * 0.12);
-  ctx.scale(facing * squash, 2 - squash);
+  ctx.scale(facing * dynamicSquash, 2 - dynamicSquash);
 
   // Subtle Epic / Holo-Gold aura shimmer behind decked-out sprite
   if (shimmerTier) {
@@ -1213,14 +1389,37 @@ export function drawArticulatedSpriteWithGear(
   ctx.stroke();
   ctx.restore();
 
-  // LAYER 3: BASE HIGH-RES VECTOR SPRITE BODY
+  // LAYER 3: BASE HIGH-RES VECTOR SPRITE BODY WITH CRISP CEL-SHADED OUTLINE & RIM HIGHLIGHT!
   if (img && img.complete && img.naturalWidth > 0) {
+    ctx.save();
+    ctx.shadowColor = '#0f172a';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2.2 * scale;
     ctx.drawImage(img, -size / 2, -size + 4, size, size);
+    ctx.restore();
+    // Soft cel-shaded inner rim highlight on upper brow
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.lineWidth = 2.2 * scale;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.47, size * 0.31, Math.PI * 1.12, Math.PI * 1.56);
+    ctx.stroke();
+    ctx.restore();
   } else {
     ctx.fillStyle = sprite.color;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3 * scale;
     ctx.beginPath();
     ctx.arc(0, -size * 0.45, size * 0.34, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 2.2 * scale;
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.45, size * 0.27, Math.PI * 1.1, Math.PI * 1.55);
+    ctx.stroke();
   }
 
   // Team Headband for Pickup Sports
@@ -1288,18 +1487,41 @@ export function drawArticulatedSpriteWithGear(
     ctx.restore();
   }
 
-  // Blinking / Sleepy Eyelids
+  // Expressive Animated Eyes: Blinks, Happy Arcs, Battle Brows!
   const eyeY = -size * 0.48;
   if (blinkClosed || napping) {
     ctx.fillStyle = sprite.color;
     ctx.fillRect(-12 * scale, eyeY - 4 * scale, 24 * scale, 7.5 * scale);
-    ctx.strokeStyle = '#09071a';
-    ctx.lineWidth = 2 * scale;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2 * scale;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-9 * scale, eyeY);
+    ctx.moveTo(-9.5 * scale, eyeY);
     ctx.lineTo(-3.5 * scale, eyeY);
     ctx.moveTo(3.5 * scale, eyeY);
-    ctx.lineTo(9 * scale, eyeY);
+    ctx.lineTo(9.5 * scale, eyeY);
+    ctx.stroke();
+  } else if (happyEyes || dancing) {
+    ctx.fillStyle = sprite.color;
+    ctx.fillRect(-12 * scale, eyeY - 4.2 * scale, 24 * scale, 8 * scale);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.3 * scale;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-6.5 * scale, eyeY + 1.4 * scale, 3.6 * scale, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(6.5 * scale, eyeY + 1.4 * scale, 3.6 * scale, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  } else if (battleBrows || mining) {
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4 * scale;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-10.5 * scale, eyeY - 5.2 * scale);
+    ctx.lineTo(-3 * scale, eyeY - 2.6 * scale);
+    ctx.moveTo(10.5 * scale, eyeY - 5.2 * scale);
+    ctx.lineTo(3 * scale, eyeY - 2.6 * scale);
     ctx.stroke();
   }
 
@@ -1350,6 +1572,110 @@ export function drawArticulatedSpriteWithGear(
       ctx.fillStyle = spCol;
       ctx.beginPath();
       ctx.arc(sx, sy, Math.max(0.8, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+// =========================================================================
+// DEDICATED HIGH-RES STANDALONE GEAR SHOWCASE RENDERER
+// Renders ANY 5-slot gear piece large, centered, cel-shaded & animated for
+// the 3D Holographic Vault Reveal and the /prizes Armory Showroom!
+// =========================================================================
+export function drawGearShowcase(
+  ctx: CanvasRenderingContext2D,
+  gear: GearItem,
+  cx: number,
+  cy: number,
+  size: number,
+  elapsed: number
+) {
+  const rMeta = GEAR_RARITY_META[gear.rarity];
+  const floatY = Math.sin(elapsed * 2.8) * (size * 0.032);
+  const pulse = 0.85 + Math.sin(elapsed * 3.6) * 0.15;
+
+  ctx.save();
+  ctx.translate(cx, cy + floatY);
+
+  // Soft Rarity Energy Halo
+  const halo = ctx.createRadialGradient(0, 0, size * 0.06, 0, 0, size * 0.49);
+  halo.addColorStop(0, rMeta.glow);
+  halo.addColorStop(0.55, `${gear.primaryColor}33`);
+  halo.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.49, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle rotating holographic ring for Epic / Holo-Gold / Boss Drops
+  if (gear.rarity === 'epic' || gear.rarity === 'holo_gold' || gear.bossDrop) {
+    ctx.save();
+    ctx.rotate(elapsed * 0.85);
+    ctx.strokeStyle = gear.rarity === 'holo_gold' ? 'rgba(254, 240, 138, 0.55)' : 'rgba(232, 121, 249, 0.52)';
+    ctx.lineWidth = Math.max(1.5, size * 0.016);
+    ctx.setLineDash([size * 0.12, size * 0.08]);
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.39 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Center each gear slot's local anchor coordinates cleanly around (0, 0)
+  const drawScale = size / 44;
+  ctx.save();
+  if (gear.slot === 'head') {
+    const oy = gear.id === 'neon_visor' ? 32 : gear.id === 'retro_headphones' ? 40 : 54;
+    ctx.translate(0, oy * drawScale);
+    drawHeadGear(ctx, gear, drawScale, elapsed);
+  } else if (gear.slot === 'shoulders') {
+    ctx.translate(0, 29 * drawScale);
+    drawShouldersGear(ctx, gear, drawScale * 0.96, elapsed);
+  } else if (gear.slot === 'back') {
+    const ox = gear.id === 'dragon_wings' || gear.id === 'aegis_wings' ? 2 : 19;
+    const oy = gear.id === 'dragon_wings' || gear.id === 'aegis_wings' ? 29 : 25;
+    ctx.translate(ox * drawScale, oy * drawScale);
+    drawBackGear(ctx, gear, drawScale * (gear.id.includes('wings') ? 0.68 : 1.02), elapsed, 0);
+  } else if (gear.slot === 'pants') {
+    ctx.translate(0, 11 * drawScale);
+    drawPantsGear(ctx, gear, drawScale * 1.15, Math.sin(elapsed * 3.5) * 2.5, 0, 0);
+  } else {
+    const ox = gear.id === 'siege_plasma_cannon' || gear.id === 'ray_wrist_blaster' ? -4 : 0;
+    ctx.translate(ox * drawScale, 0);
+    drawWristGear(ctx, gear, drawScale * 1.55, 0, 0, elapsed);
+  }
+  ctx.restore();
+
+  // Diagonal metallic / holo glint sweep
+  const sweepPhase = (elapsed * 0.75) % 2.4;
+  if (sweepPhase < 1) {
+    const sx = -size * 0.42 + sweepPhase * size * 0.84;
+    ctx.save();
+    ctx.globalAlpha = Math.sin(sweepPhase * Math.PI) * 0.45;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, size * 0.032);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx - size * 0.1, -size * 0.24);
+    ctx.lineTo(sx + size * 0.1, size * 0.24);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Orbiting specular sparkle motes on Rare+ items
+  if (gear.rarity !== 'common') {
+    const moteCount = gear.rarity === 'holo_gold' ? 4 : gear.rarity === 'epic' ? 3 : 2;
+    const moteCol = gear.rarity === 'holo_gold' ? '#fef08a' : gear.rarity === 'epic' ? '#f0abfc' : '#67e8f9';
+    for (let i = 0; i < moteCount; i++) {
+      const ang = elapsed * 1.9 + (i * Math.PI * 2) / moteCount;
+      const mx = Math.cos(ang) * size * 0.34;
+      const my = Math.sin(ang * 1.3) * size * 0.28;
+      const r = Math.max(1.2, size * 0.02 * (0.7 + Math.sin(elapsed * 8 + i) * 0.35));
+      ctx.fillStyle = moteCol;
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
       ctx.fill();
     }
   }

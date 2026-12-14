@@ -88,12 +88,34 @@ export function awardVibeTokens(amount: number): VibeWallet {
 }
 
 export function spendVibeTokens(amount: number): { ok: boolean; wallet: VibeWallet } {
-  const safeAmount = Math.max(1, Math.min(200, Math.floor(amount)));
+  const safeAmount = Math.max(1, Math.min(1000, Math.floor(amount)));
   const wallet = readWallet();
   if (wallet.tokens < safeAmount) {
     return { ok: false, wallet };
   }
   wallet.tokens -= safeAmount;
+  return { ok: true, wallet: saveWallet(wallet) };
+}
+
+export function unlockHeroSprite(
+  spriteId: string,
+  tokenCost = 45
+): { ok: boolean; wallet: VibeWallet } {
+  const wallet = readWallet();
+  if (wallet.unlocked[spriteId]) {
+    wallet.equippedSpriteId = spriteId;
+    return { ok: true, wallet: saveWallet(wallet) };
+  }
+  const safeCost = Math.max(0, Math.min(1000, Math.floor(tokenCost)));
+  if (wallet.tokens < safeCost) {
+    return { ok: false, wallet };
+  }
+  wallet.tokens -= safeCost;
+  wallet.unlocked[spriteId] = 1;
+  wallet.equippedSpriteId = spriteId;
+  try {
+    window.localStorage.setItem(NEW_SPRITE_ARRIVAL_KEY, spriteId);
+  } catch {}
   return { ok: true, wallet: saveWallet(wallet) };
 }
 
