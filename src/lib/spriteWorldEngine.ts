@@ -51,7 +51,7 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     name: 'Quarantine Tower',
     subtitle: 'Deadblock Outpost · Survival',
     badge: 'ZOMBIE SURVIVAL',
-    x: 1110,
+    x: 1035,
     ny: 0.41,
     zone: 'town',
     accent: '#f59e0b',

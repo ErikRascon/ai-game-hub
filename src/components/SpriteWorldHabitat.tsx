@@ -1779,15 +1779,17 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       </div>
 
       {/* ========== BOTTOM FLOATING GLASS DOCK (TOYS · CAMPFIRE · WARDROBE · EXPEDITIONS · ZONES) ========== */}
-      <div className="absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-white/20 bg-[#110d2e]/84 p-1.5 shadow-2xl backdrop-blur-xl">
+      <div className="absolute inset-x-2 bottom-3 z-20 mx-auto flex w-fit max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-2xl border border-white/20 bg-[#110d2e]/84 p-1.5 shadow-2xl backdrop-blur-xl">
         {/* Expeditions Launcher Popover */}
-        <div className="relative">
+        <div className="relative shrink-0">
           <button
             type="button"
             onClick={() => { setExpeditionsOpen((v) => !v); setToysOpen(false); }}
-            className="btn-arcade btn-arcade-gold rounded-xl px-3 py-2 text-xs"
+            aria-label="Play Games"
+            title="Play Games"
+            className="btn-arcade btn-arcade-gold shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3"
           >
-            <Swords className="h-3.5 w-3.5" />
+            <Swords className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Play Games</span>
           </button>
           {expeditionsOpen && (
@@ -1817,9 +1819,11 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         <button
           type="button"
           onClick={() => { setWardrobeSpriteId(selectedSprite?.id ?? equippedSprite.id); setWardrobeOpen(true); }}
-          className="btn-arcade btn-arcade-cyan rounded-xl px-3 py-2 text-xs"
+          aria-label="Deck Out Sprite Wardrobe"
+          title="Deck Out"
+          className="btn-arcade btn-arcade-cyan shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3"
         >
-          <Shirt className="h-3.5 w-3.5" />
+          <Shirt className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden sm:inline">Deck Out</span>
         </button>
 
@@ -1827,21 +1831,24 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         <button
           type="button"
           onClick={handlePlaceCampfire}
+          aria-label="Place Campfire"
           title="Place Campfire"
-          className="btn-arcade btn-arcade-pink rounded-xl px-2.5 py-2 text-xs"
+          className="btn-arcade btn-arcade-pink shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs"
         >
-          <Flame className="h-3.5 w-3.5" />
+          <Flame className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden md:inline">Fire ({economy?.supplies.campfire_kit ?? 0})</span>
         </button>
 
         {/* World Toys Popover */}
-        <div className="relative">
+        <div className="relative shrink-0">
           <button
             type="button"
             onClick={() => { setToysOpen((v) => !v); setExpeditionsOpen(false); }}
-            className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-2 text-xs"
+            aria-label="World Toys"
+            title="World Toys"
+            className="btn-arcade btn-arcade-mint shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs"
           >
-            <Cookie className="h-3.5 w-3.5" />
+            <Cookie className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Toys</span>
           </button>
           {toysOpen && (
@@ -1859,16 +1866,16 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         </div>
 
         {/* Divider */}
-        <span className="mx-0.5 h-6 w-px bg-white/15" aria-hidden="true" />
+        <span className="mx-0.5 h-6 w-px shrink-0 bg-white/15" aria-hidden="true" />
 
         {/* Zone Quick-Jump Strip */}
-        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+        <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
           {WORLD_ZONES.map((z) => (
             <button
               key={z.id}
               type="button"
               onClick={() => jumpToZone(z.id)}
-              className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+              className={`shrink-0 whitespace-nowrap rounded-xl px-2 py-1.5 text-[10.5px] font-extrabold transition sm:px-2.5 sm:text-[11px] ${
                 activeZone === z.id ? 'bg-white/22 text-white shadow' : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
               }`}
             >
