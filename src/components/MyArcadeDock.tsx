@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Flame, Gift, Play, Star } from 'lucide-react';
 import { ARCADE_SPRITES, getSpriteById } from '../lib/sprites';
 import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
+import SpriteAvatar from './SpriteAvatar';
 
 interface DockEntry {
   id: string;
@@ -60,12 +61,7 @@ export default function MyArcadeDock() {
             title="View your VibeArcade sprites and avatar"
           >
             {sprite ? (
-              <svg
-                viewBox="0 0 64 64"
-                className="h-4 w-4 shrink-0"
-                aria-hidden="true"
-                dangerouslySetInnerHTML={{ __html: sprite.svgInner }}
-              />
+              <SpriteAvatar sprite={sprite} className="h-5 w-5 shrink-0" />
             ) : (
               <Star className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
             )}

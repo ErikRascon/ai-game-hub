@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import VibePrizeMachine from '../components/VibePrizeMachine';
 import CloudSyncPanel from '../components/CloudSyncPanel';
+import Icon from '../components/Icon.astro';
 
 const games = await getCollection('games');
 const earnGames = games
@@ -10,23 +11,36 @@ const earnGames = games
   .sort((a, b) => b.data.editorScore - a.data.editorScore)
   .map((g) => ({ id: g.id, title: g.data.title }));
 
-const vibeClubUrl = (import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() || '/sponsor#vibe-club';
+const spriteClubUrl =
+  (import.meta.env.PUBLIC_SPRITE_CLUB_URL || import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() ||
+  '/sponsor#sprite-club';
 ---
 
 <BaseLayout
-  title="Vibe Capsule Prize Machine & 1,200 Collectible Sprites"
-  description="Earn free Vibe Tokens playing VibeArcade Originals, crank 8 themed capsule machines, sync progress across devices, and collect 1,200 arcade sprites."
+  title="Vibe Capsule Prize Machine & 3,600 Living Sprites"
+  description="Earn free Vibe Tokens playing VibeArcade Originals, crank 12 themed capsule machines, collect 3,600 living animated sprites with weekly Friday drops, and visit them in Sprite World."
 >
-  <section class="mb-7">
-    <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-      Vibe <span class="text-amber-300">Prize Machine</span>
-    </h1>
-    <p class="mt-2 text-sm text-slate-400">
-      Play Originals to earn free Vibe Tokens, spin 8 themed series capsules, and hunt all 1,200 collectible sprites.
-    </p>
+  <section class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        Vibe <span class="text-amber-300">Prize Machine</span>
+      </h1>
+      <p class="mt-1.5 text-sm text-slate-400">
+        Spin 12 themed capsules to unlock 3,600 living animated sprites, catch Friday Weekly Drops, and watch them play in Sprite World.
+      </p>
+    </div>
+
+    <a
+      href="/world"
+      class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+    >
+      <Icon name="sparkles" class="h-3.5 w-3.5" />
+      <span>Visit Sprite World</span>
+      <Icon name="arrow-right" class="h-3.5 w-3.5" />
+    </a>
   </section>
 
-  <VibePrizeMachine client:load earnGames={earnGames} />
+  <VibePrizeMachine client:load earnGames={earnGames} clubUrl={spriteClubUrl} />
 
-  <CloudSyncPanel client:load vibeClubUrl={vibeClubUrl} />
+  <CloudSyncPanel client:load vibeClubUrl={spriteClubUrl} />
 </BaseLayout>

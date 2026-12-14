@@ -18,8 +18,8 @@ const gameJamMailto =
   'mailto:sponsors@vibearcade.gg?subject=VibeArcade%20Tournament%20%2F%20Hosting%20Sponsorship&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20would%20like%20to%20sponsor%20a%20Weekly%20Leaderboard%20Tournament%20or%20license%20a%20VibeArcade%20Original.%0A%0ACompany%3A%0ABudget%20%2F%20Goal%3A';
 
 const vibeClubUrl =
-  (import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() ||
-  'mailto:sponsors@vibearcade.gg?subject=Vibe%20Club%20Supporter%20Pass%20(%244.99)&body=Hi%20VibeArcade%20Team%2C%0A%0AI%20would%20like%20to%20join%20Vibe%20Club.%0A%0AMy%20Cloud%20Sync%20Code%3A';
+  (import.meta.env.PUBLIC_SPRITE_CLUB_URL || import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() ||
+  'mailto:sponsors@vibearcade.gg?subject=Vibe%20Sprite%20Club%20Membership%20(%244.99%2Fmo)&body=Hi%20VibeArcade%20Team%2C%0A%0AI%20would%20like%20to%20join%20Vibe%20Sprite%20Club.%0A%0AMy%20Cloud%20Sync%20Code%3A';
 ---
 
 <BaseLayout
@@ -182,28 +182,35 @@ const vibeClubUrl =
     </article>
   </section>
 
-  <!-- Player Supporter Tier: Vibe Club -->
-  <section id="vibe-club" class="mt-8 rounded-2xl border border-amber-400/30 bg-[#0e1422]/95 p-6">
-    <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+  <!-- Player Membership Tier: Vibe Sprite Club -->
+  <section id="sprite-club" class="mt-8 rounded-2xl border border-amber-400/35 bg-gradient-to-br from-[#13192c] via-[#0e1422] to-[#0a0f1c] p-6 sm:p-7">
+    <div id="vibe-club" class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
       <div>
-        <span class="inline-flex rounded bg-amber-400/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-200">
-          For Players &middot; Optional
+        <span class="inline-flex rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-200">
+          Player Membership &middot; Weekly Friday Drops
         </span>
-        <h2 class="mt-2 font-display text-2xl font-bold text-white">
-          Vibe Club Supporter Pass <span class="text-amber-300">$4.99</span>
+        <h2 class="mt-2.5 font-display text-2xl font-extrabold text-white sm:text-3xl">
+          Vibe Sprite Club <span class="text-amber-300">$4.99/mo</span>{' '}
+          <span class="text-sm font-medium text-slate-400">(or $39/yr)</span>
         </h2>
         <p class="mt-1.5 max-w-2xl text-sm text-slate-300">
-          Keep VibeArcade fast and indie. Includes an ad-free arcade, a Gold Crown badge next to your 3-letter tag on every leaderboard, and priority Cloud Save Sync. Zero pay-to-win.
+          Join the official VibeArcade collectors club. Every Friday we release a fresh themed drop wave &mdash; Sprite Club members auto-claim the Weekly Club Mythic sprite, unlock 100-sprite Mega Sanctuaries in <a href="/world" class="font-semibold text-emerald-300 hover:underline">Sprite World</a>, earn 2&times; Daily Vibe Tokens + 150 weekly bonus tokens, get an ad-free arcade, and display a Gold Crown next to their leaderboard tag. Zero pay-to-win.
         </p>
+        <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-amber-100">
+          <span class="rounded-lg border border-amber-400/25 bg-[#080c14] px-2.5 py-1">Weekly Club Mythic</span>
+          <span class="rounded-lg border border-amber-400/25 bg-[#080c14] px-2.5 py-1">100-Sprite Mega World</span>
+          <span class="rounded-lg border border-amber-400/25 bg-[#080c14] px-2.5 py-1">2&times; Daily Tokens</span>
+          <span class="rounded-lg border border-amber-400/25 bg-[#080c14] px-2.5 py-1">Gold Crown &amp; Ad-Free</span>
+        </div>
       </div>
 
       <a
         href={vibeClubUrl}
         target={vibeClubUrl.startsWith('http') ? '_blank' : '_self'}
         rel={vibeClubUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-        class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300"
+        class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
       >
-        <span>Join Vibe Club</span>
+        <span>Join Sprite Club</span>
         <Icon name="arrow-up-right" class="h-4 w-4" />
       </a>
     </div>

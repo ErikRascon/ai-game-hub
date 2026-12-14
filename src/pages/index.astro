@@ -49,7 +49,7 @@ const runnerUps = RUNNER_UP_SLUGS
 
 <BaseLayout
   title="Play Free Browser Games Instantly"
-  description="Play VibeArcade Originals live in your browser with zero downloads, discover hot new browser games, and collect 1,200 free arcade sprites."
+  description="Play VibeArcade Originals live in your browser with zero downloads, discover hot new browser games, and collect 3,600 living sprites in Sprite World."
 >
   <!-- 1. LIVE PLAYABLE FEATURED STAGE (ABOVE THE FOLD) -->
   <section aria-label="Featured Playable Game" class="mb-9">
@@ -169,13 +169,22 @@ const runnerUps = RUNNER_UP_SLUGS
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0b101c] px-4 py-2 text-xs text-slate-400">
           <span id="stageGameTagline" class="truncate">{activeStage.tagline}</span>
-          <a
-            href="/prizes"
-            class="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
-          >
-            <Icon name="gift" class="h-3.5 w-3.5" />
-            <span>Spend earned tokens on 1,200 Sprites &rarr;</span>
-          </a>
+          <div class="flex shrink-0 items-center gap-3">
+            <a
+              href="/world"
+              class="inline-flex items-center gap-1 font-semibold text-emerald-400 transition hover:text-emerald-300"
+            >
+              <Icon name="sparkles" class="h-3.5 w-3.5" />
+              <span>Sprite World</span>
+            </a>
+            <a
+              href="/prizes"
+              class="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
+            >
+              <Icon name="gift" class="h-3.5 w-3.5" />
+              <span>3,600 Living Sprites &rarr;</span>
+            </a>
+          </div>
         </div>
       </div>
     )}

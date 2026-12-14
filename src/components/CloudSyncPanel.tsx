@@ -207,20 +207,20 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
         )}
       </div>
 
-      {/* Vibe Club Supporter Pass */}
+      {/* Vibe Sprite Club Membership */}
       <div className="flex flex-col justify-between rounded-2xl border border-amber-400/30 bg-[#0e1422]/95 p-5 lg:col-span-5">
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
               <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Vibe Club Pass</span>
+              <span>Vibe Sprite Club</span>
             </span>
             <span className="rounded bg-amber-400/15 px-2 py-0.5 text-xs font-bold tabular-nums text-amber-200">
-              $4.99
+              $4.99/mo
             </span>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-300">
-            100% optional supporter pass &mdash; zero pay-to-win. Unlock an ad-free arcade, a Gold Crown badge on every global leaderboard, and exclusive supporter cosmetics.
+            Auto-claim every Friday&apos;s Club Mythic Sprite, unlock 100-sprite Mega Sanctuaries in Sprite World, earn 2&times; Daily Tokens, and wear a Gold Crown on leaderboards.
           </p>
         </div>
 
@@ -231,7 +231,7 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
           className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
         >
           <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Join Vibe Club</span>
+          <span>Join Sprite Club</span>
         </a>
       </div>
     </section>

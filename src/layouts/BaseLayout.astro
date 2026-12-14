@@ -34,6 +34,7 @@ const navItems = [
   { href: '/games', label: 'Games', active: path.startsWith('/games') || path.startsWith('/genres') },
   { href: '/play', label: 'Arcade', active: path.startsWith('/play') },
   { href: '/prizes', label: 'Sprites', active: path.startsWith('/prizes'), accent: 'amber' },
+  { href: '/world', label: 'World', active: path.startsWith('/world'), accent: 'emerald' },
 ];
 ---
 
@@ -100,10 +101,14 @@ const navItems = [
                   item.active
                     ? item.accent === 'amber'
                       ? 'bg-amber-400/12 text-amber-200'
-                      : 'bg-white/[0.07] text-white'
+                      : item.accent === 'emerald'
+                        ? 'bg-emerald-500/14 text-emerald-300'
+                        : 'bg-white/[0.07] text-white'
                     : item.accent === 'amber'
                       ? 'text-slate-300 hover:bg-white/[0.04] hover:text-amber-200'
-                      : 'text-slate-300 hover:bg-white/[0.04] hover:text-white',
+                      : item.accent === 'emerald'
+                        ? 'text-slate-300 hover:bg-white/[0.04] hover:text-emerald-300'
+                        : 'text-slate-300 hover:bg-white/[0.04] hover:text-white',
                 ]}
               >
                 {item.label}
@@ -135,7 +140,9 @@ const navItems = [
                 item.active
                   ? item.accent === 'amber'
                     ? 'bg-amber-400/14 text-amber-200'
-                    : 'bg-white/[0.08] text-white'
+                    : item.accent === 'emerald'
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-white/[0.08] text-white'
                   : 'text-slate-400 hover:text-slate-100',
               ]}
             >
@@ -189,8 +196,8 @@ const navItems = [
             <ul class="mt-3 space-y-1.5 text-xs">
               <li><a href="/games" class="text-slate-400 transition hover:text-emerald-300">All Browser Games</a></li>
               <li><a href="/play" class="text-slate-400 transition hover:text-emerald-300">VibeArcade Originals</a></li>
-              <li><a href="/prizes" class="text-slate-400 transition hover:text-amber-200">1,200 Sprite Vault</a></li>
-              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-300">Submit</a> &middot; <a href="/sponsor" class="text-slate-400 transition hover:text-emerald-300">Sponsor</a></li>
+              <li><a href="/prizes" class="text-slate-400 transition hover:text-amber-200">3,600 Sprite Vault</a> &middot; <a href="/world" class="text-slate-400 transition hover:text-emerald-300">Sprite World</a></li>
+              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-300">Submit</a> &middot; <a href="/sponsor#sprite-club" class="text-slate-400 transition hover:text-amber-200">Sprite Club</a></li>
               <li><a href="/about" class="text-slate-400 transition hover:text-emerald-300">About</a> &middot; <a href="/privacy" class="text-slate-400 transition hover:text-emerald-300">Privacy</a></li>
             </ul>
           </div>
