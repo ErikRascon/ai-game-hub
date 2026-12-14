@@ -183,12 +183,15 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     }, 620);
   }
 
+  const ready = Boolean(economy && wallet);
+
   // =========================================================================
   // CLIENT-ONLY THREE.JS 3D HOLOGRAPHIC VAULT ENGINE (ZERO SSR, 1 WEBGL CTX)
   // =========================================================================
   useEffect(() => {
+    if (!ready || webglFailed) return;
     const container = mountRef.current;
-    if (!container || webglFailed) return;
+    if (!container) return;
 
     let cancelled = false;
     let rafId = 0;
@@ -200,6 +203,12 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
         let renderer: InstanceType<typeof THREE.WebGLRenderer>;
         try {
           renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+          const gl = renderer.getContext();
+          if (!gl || gl.isContextLost()) {
+            renderer.dispose();
+            setWebglFailed(true);
+            return;
+          }
         } catch {
           setWebglFailed(true);
           return;
@@ -518,11 +527,11 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
       cancelled = true;
       cleanupFns.forEach((fn) => fn());
     };
-  }, [webglFailed]);
+  }, [webglFailed, ready]);
 
   // 2D Canvas Fallback if WebGL is unavailable
   useEffect(() => {
-    if (!webglFailed) return;
+    if (!ready || !webglFailed) return;
     const canvas = fallbackCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -570,7 +579,7 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [webglFailed]);
+  }, [webglFailed, ready]);
 
   // Stage 3: Live Hovering Gear Levitation Canvas (drawGearShowcase!)
   useEffect(() => {
@@ -806,6 +815,13 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
                 onPointerDown={beginHoldCharge}
                 onPointerUp={releaseHoldCharge}
                 onPointerLeave={releaseHoldCharge}
+                onClick={() => {
+                  if (stageRef.current === 'idle') {
+                    setStatusMsg('');
+                    autoChargeRef.current = true;
+                    setStage('charging');
+                  }
+                }}
                 disabled={stage === 'blasting'}
                 className="btn-arcade btn-arcade-gold rounded-2xl px-7 py-3 text-sm shadow-[0_0_32px_rgba(251,191,36,0.45)]"
               >
