@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   ChevronDown,
@@ -98,11 +99,33 @@ import {
   spinCapsule,
   type VibeWallet,
 } from '../lib/vibeTokens';
+import {
+  AUDIO_EVENT,
+  playSfx,
+  readAudioPrefs,
+  setAmbientWeather,
+  startAmbientScene,
+  stopAmbientAudio,
+  toggleMusicEnabled,
+  toggleSfxEnabled,
+  type AudioPrefs,
+} from '../lib/audioEngine';
+import {
+  GFX_QUALITY_EVENT,
+  detectWebGlSupport,
+  readGfxQuality,
+  saveGfxQuality,
+  type GfxQuality,
+} from '../lib/gfxPrefs';
+import type { World3DControl } from './three/World3D';
 import SpriteAvatar from './SpriteAvatar';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 import LootBoxModal from './LootBoxModal';
 import GameTheaterModal from './GameTheaterModal';
 import HuntBountyPanel from './HuntBountyPanel';
+
+// Lazy-loaded HD-2D 3D Diorama so Three.js + R3F + Postprocessing never block initial paint!
+const World3D = lazy(() => import('./three/World3D'));
 
 interface SpriteWorldHabitatProps {
   heroMode?: boolean;
@@ -186,7 +209,11 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   const [toysOpen, setToysOpen] = useState(false);
   const [expeditionsOpen, setExpeditionsOpen] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(true);
-  const [muted, setMuted] = useState(false);
+  const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>({ sfxEnabled: true, musicEnabled: true, masterVolume: 0.72 });
+  const [gfxQuality, setGfxQuality] = useState<GfxQuality>('high');
+  const [webglOk, setWebglOk] = useState(false);
+  const [world3dReady, setWorld3dReady] = useState(false);
+  const muted = !audioPrefs.sfxEnabled;
 
   const [selectedSprite, setSelectedSprite] = useState<ArcadeSprite | null>(null);
   const [selectedIsNeighbor, setSelectedIsNeighbor] = useState(false);
@@ -248,7 +275,6 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   });
 
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const biomeRef = useRef<WorldBiomeId>(biome);
   const partyRef = useRef<number>(0);
   const mutedRef = useRef<boolean>(muted);
@@ -257,6 +283,66 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   const followRef = useRef<boolean>(false);
   const pendingWelcomeIdRef = useRef<string | null>(null);
   const coinSpawnTimerRef = useRef<number>(13.0);
+
+  // HD-2D 3D Diorama shared refs (strictly client-only; 0 Three.js bundled in entry!)
+  const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const floorCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const floorDirtyRef = useRef<boolean>(true);
+  const floorSyncTickRef = useRef<number>(0);
+  const lastFloorSigRef = useRef<string>('');
+  const viewSizeRef = useRef<{ w: number; h: number }>({ w: 1200, h: 680 });
+  const layoutRef = useRef<WorldLayout>(computeWorldLayout(680, 'meadow'));
+  const elapsedRef = useRef<number>(0);
+  const world3dActiveRef = useRef<boolean>(false);
+
+  // Suspend World3D whenever LootBoxModal or Theater opens -> guarantees 1 active WebGL context max!
+  const mount3D = hydrated && webglOk && !lootBoxOpen && !theaterGame;
+  const world3dActive = mount3D && world3dReady;
+  world3dActiveRef.current = world3dActive;
+
+  useEffect(() => {
+    if (!mount3D) setWorld3dReady(false);
+  }, [mount3D]);
+
+  const handleWorld3dReady = useCallback(() => {
+    setWorld3dReady(true);
+  }, []);
+
+  const world3dCtl = useMemo<World3DControl | null>(() => {
+    if (typeof document === 'undefined') return null;
+    if (!backdropCanvasRef.current) {
+      // Fixed 1024x512 backing canvas so WebGL CanvasTexture NEVER breaks on viewport resize!
+      const bc = document.createElement('canvas');
+      bc.width = 1024;
+      bc.height = 512;
+      backdropCanvasRef.current = bc;
+    }
+    if (!floorCanvasRef.current) {
+      const fc = document.createElement('canvas');
+      fc.width = 2048;
+      fc.height = 256;
+      floorCanvasRef.current = fc;
+    }
+    return {
+      backdrop: backdropCanvasRef.current,
+      floorCanvas: floorCanvasRef.current,
+      isFloorDirty: () => floorDirtyRef.current,
+      clearFloorDirty: () => { floorDirtyRef.current = false; },
+      getView: () => ({ w: viewSizeRef.current.w, h: viewSizeRef.current.h, camX: cameraXRef.current }),
+      getLayout: () => layoutRef.current,
+      getSim: () => simRef.current,
+      getActors: () => actorsRef.current,
+      getImg: (id) => imgCacheRef.current.get(id),
+      getLoadout: (id) => (economyRef.current ? getSpriteLoadout(id, economyRef.current) : undefined),
+      getFlags: () => ({
+        elapsed: elapsedRef.current,
+        dancing: partyRef.current > 0 || boomboxRef.current.active,
+        dragId: dragRef.current.moved ? dragRef.current.actorId : null,
+        selectedId: selectedIdRef.current,
+        hoveredPortal: hoveredPortalRef.current,
+      }),
+    };
+  }, []);
 
   biomeRef.current = biome;
   mutedRef.current = muted;
@@ -269,6 +355,10 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
   useEffect(() => {
     setHydrated(true);
+    setWebglOk(detectWebGlSupport());
+    setGfxQuality(readGfxQuality());
+    setAudioPrefs(readAudioPrefs());
+    startAmbientScene('park');
     if (window.innerWidth < 640) setMinimapOpen(false);
     const initialWallet = readWallet();
     const initialEcon = readEconomy();
@@ -301,6 +391,8 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         }
       } catch {}
     };
+    const syncAudio = () => setAudioPrefs(readAudioPrefs());
+    const syncGfx = () => setGfxQuality(readGfxQuality());
     const onWorldTicker = (e: Event) => {
       const msg = (e as CustomEvent<{ message?: string }>).detail?.message;
       if (msg) setLiveTicker(msg);
@@ -308,16 +400,30 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
     window.addEventListener(WALLET_EVENT, syncAll);
     window.addEventListener(ECONOMY_EVENT, syncAll);
+    window.addEventListener(AUDIO_EVENT, syncAudio);
+    window.addEventListener(GFX_QUALITY_EVENT, syncGfx);
     window.addEventListener('storage', syncAll);
     window.addEventListener(WORLD_TICKER_EVENT, onWorldTicker);
     return () => {
       window.removeEventListener(WALLET_EVENT, syncAll);
       window.removeEventListener(ECONOMY_EVENT, syncAll);
+      window.removeEventListener(AUDIO_EVENT, syncAudio);
+      window.removeEventListener(GFX_QUALITY_EVENT, syncGfx);
       window.removeEventListener('storage', syncAll);
       window.removeEventListener(WORLD_TICKER_EVENT, onWorldTicker);
-      audioCtxRef.current?.close().catch(() => {});
+      stopAmbientAudio();
     };
   }, [heroMode]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    startAmbientScene(biome === 'starship' ? 'starship' : 'park');
+  }, [biome, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setAmbientWeather(weatherState === 'rain' || weatherState === 'blizzard');
+  }, [weatherState, hydrated]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -381,38 +487,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   );
   const playerLevel = getPlayerLevel(economy?.points ?? 0);
 
-  function playChirp(pitchIndex?: number, type: OscillatorType = 'sine', duration = 0.12) {
+  function playChirp(_pitchIndex?: number, type: OscillatorType = 'sine') {
     if (mutedRef.current || typeof window === 'undefined') return;
-    try {
-      let ctx = audioCtxRef.current;
-      if (!ctx) {
-        const Ctor =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!Ctor) return;
-        ctx = new Ctor();
-        audioCtxRef.current = ctx;
-      }
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      const freq =
-        PENTATONIC[
-          typeof pitchIndex === 'number'
-            ? ((pitchIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length
-            : Math.floor(Math.random() * PENTATONIC.length)
-        ];
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.22, now + duration * 0.65);
-      gain.gain.setValueAtTime(0.042, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration + 0.02);
-    } catch {}
+    playSfx(type === 'triangle' ? 'ui_equip' : 'chirp', 0.85);
   }
 
   function spawnBurst(x: number, y: number, color: string, symbol?: string, confetti = false) {
@@ -919,8 +996,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const baseCtx = canvas.getContext('2d');
+    if (!baseCtx) return;
+    let ctx: CanvasRenderingContext2D | null = baseCtx;
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -1187,16 +1265,17 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
     function drawFloorSurface(layout: WorldLayout, t: number, sim: WorldSimState, viewW: number, camX: number) {
       const { h, horizonY, pond, turf, pavement } = layout;
+      const floorEnd = h + 36;
       const isShip = layout.biome === 'starship';
 
       if (isShip) {
         // ========== STARSHIP ODYSSEY DECK FLOORING ==========
-        const deckGrad = ctx!.createLinearGradient(0, horizonY, 0, h);
+        const deckGrad = ctx!.createLinearGradient(0, horizonY, 0, floorEnd);
         deckGrad.addColorStop(0, '#1e2640');
         deckGrad.addColorStop(0.5, '#151b31');
         deckGrad.addColorStop(1, '#0e1324');
         ctx!.fillStyle = deckGrad;
-        ctx!.fillRect(camX, horizonY, viewW, h - horizonY);
+        ctx!.fillRect(camX, horizonY, viewW, floorEnd - horizonY);
 
         // Glowing Perspective Deck Seam Lines
         ctx!.strokeStyle = 'rgba(56, 189, 248, 0.14)';
@@ -1204,7 +1283,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         for (let gx = Math.floor(camX / 96) * 96; gx < camX + viewW + 96; gx += 96) {
           ctx!.beginPath();
           ctx!.moveTo(gx, horizonY);
-          ctx!.lineTo(gx, h);
+          ctx!.lineTo(gx, floorEnd);
           ctx!.stroke();
         }
         ctx!.beginPath();
@@ -1216,9 +1295,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
         // Zone Deck Accents (Observation Pads, Airlock Hazard Bay, Neon Canteen LED Strip, Holodeck Cyber Grid)
         ctx!.fillStyle = 'rgba(168, 85, 247, 0.12)';
-        ctx!.fillRect(0, horizonY, 560, h - horizonY);
+        ctx!.fillRect(0, horizonY, 560, floorEnd - horizonY);
         ctx!.fillStyle = 'rgba(14, 165, 233, 0.14)';
-        ctx!.fillRect(560, horizonY, 520, h - horizonY);
+        ctx!.fillRect(560, horizonY, 520, floorEnd - horizonY);
 
         // Zero-G Hover Pads on Observation Deck
         for (const hx of [210, 415]) {
@@ -1233,7 +1312,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
         // Neon LED Canteen Walkway Strip
         ctx!.fillStyle = '#1f2847';
-        ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
+        ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, floorEnd - pavement.yMin);
         ctx!.fillStyle = '#f472b6';
         ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3);
 
@@ -1256,16 +1335,16 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         ctx!.stroke();
       } else {
         // ========== VIBE PARK GROUND SURFACE ==========
-        const gGrad = ctx!.createLinearGradient(0, horizonY, 0, h);
+        const gGrad = ctx!.createLinearGradient(0, horizonY, 0, floorEnd);
         gGrad.addColorStop(0, '#1f6e4f');
         gGrad.addColorStop(1, '#123e2e');
         ctx!.fillStyle = gGrad;
-        ctx!.fillRect(camX, horizonY, viewW, h - horizonY);
+        ctx!.fillRect(camX, horizonY, viewW, floorEnd - horizonY);
 
-        ctx!.fillStyle = 'rgba(6, 46, 32, 0.45)'; ctx!.fillRect(0, horizonY, 560, h - horizonY);
-        ctx!.fillStyle = 'rgba(30, 41, 59, 0.56)'; ctx!.fillRect(560, horizonY, 520, h - horizonY);
-        ctx!.fillStyle = 'rgba(51, 65, 85, 0.35)'; ctx!.fillRect(1080, horizonY, 600, h - horizonY);
-        ctx!.fillStyle = '#475569'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, h - pavement.yMin);
+        ctx!.fillStyle = 'rgba(6, 46, 32, 0.45)'; ctx!.fillRect(0, horizonY, 560, floorEnd - horizonY);
+        ctx!.fillStyle = 'rgba(30, 41, 59, 0.56)'; ctx!.fillRect(560, horizonY, 520, floorEnd - horizonY);
+        ctx!.fillStyle = 'rgba(51, 65, 85, 0.35)'; ctx!.fillRect(1080, horizonY, 600, floorEnd - horizonY);
+        ctx!.fillStyle = '#475569'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, floorEnd - pavement.yMin);
         ctx!.fillStyle = 'rgba(226, 232, 240, 0.35)'; ctx!.fillRect(pavement.xMin - 15, pavement.yMin, pavement.xMax - pavement.xMin + 30, 3.5);
 
         ctx!.fillStyle = 'rgba(34, 197, 94, 0.26)';
@@ -1424,6 +1503,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       }
 
       const layout = computeWorldLayout(h, biomeRef.current);
+      viewSizeRef.current = { w, h };
+      layoutRef.current = layout;
+      elapsedRef.current = elapsed;
       const isShip = layout.biome === 'starship';
       const sim = simRef.current;
       const actors = actorsRef.current;
@@ -1492,6 +1574,166 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         }
       }
 
+      const use3DPass = world3dActiveRef.current;
+
+      if (use3DPass) {
+        // 1A. Paint Parallax Sky & Horizon into fixed 1024x512 Backdrop Canvas for World3D!
+        const bc = backdropCanvasRef.current;
+        if (bc) {
+          const bctx = bc.getContext('2d');
+          if (bctx) {
+            const skyH = Math.max(120, layout.horizonY + 14);
+            ctx = bctx;
+            ctx.setTransform(bc.width / Math.max(1, w), 0, 0, bc.height / skyH, 0, 0);
+            ctx.clearRect(0, 0, w, skyH);
+            drawParallaxSkyAndHorizon(w, h, layout, camX, elapsed, sim);
+          }
+        }
+
+        // 1B. Paint Lit PBR Ground Texture into fixed 2048x256 Floor Canvas
+        const fc = floorCanvasRef.current;
+        floorSyncTickRef.current += 1;
+        const floorSig = `${layout.biome}:${Math.round(h)}:${Boolean(sim.hopscotch)}:${sim.events.length}`;
+        if (fc && (floorSyncTickRef.current % 3 === 0 || floorSig !== lastFloorSigRef.current)) {
+          lastFloorSigRef.current = floorSig;
+          const fctx = fc.getContext('2d');
+          if (fctx) {
+            const bandH = Math.max(80, h - layout.horizonY + 28);
+            ctx = fctx;
+            ctx.setTransform(fc.width / WORLD_WIDTH, 0, 0, fc.height / bandH, 0, -layout.horizonY * (fc.height / bandH));
+            drawFloorSurface(layout, elapsed, sim, WORLD_WIDTH, 0);
+            floorDirtyRef.current = true;
+          }
+        }
+
+        // 2. Restore transparent Foreground Overlay Canvas (nameplates, emotes, thought icons, toys, weather)
+        ctx = baseCtx;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.translate(-camX, 0);
+
+        // Floating Portal Nameplates aligned over the 3D Watchtower / Drop Pod Airlock
+        for (const p of getWorldPortals(layout.biome)) {
+          const isHov = hoveredPortalRef.current === p.id;
+          const y = p.ny * h;
+          const pulse = Math.sin(elapsed * 4) * 3;
+          const plateY = y - 92 + (isHov ? -4 : pulse * 0.35);
+          ctx.save();
+          ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
+          const label = isHov ? `▶ Play ${p.subtitle.split(' · ')[0]}` : `${p.minimapIcon} ${p.name}`;
+          const pw = Math.max(92, ctx.measureText(label).width + 22);
+          ctx.fillStyle = isHov ? p.accent : 'rgba(10, 9, 28, 0.9)';
+          ctx.strokeStyle = p.accent;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(p.x - pw / 2, plateY - 12, pw, 22, 11);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isHov ? '#09071a' : '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, p.x, plateY - 1);
+          ctx.restore();
+        }
+
+        // Wild Animal HP Bar above 3D beast
+        if (sim.wildAnimal) {
+          const wa = sim.wildAnimal;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          ctx.fillRect(wa.x - 20, wa.y - 44, 40, 6);
+          ctx.fillStyle = '#fb7185';
+          ctx.fillRect(wa.x - 19, wa.y - 43, 38 * Math.max(0, wa.hp / wa.maxHp), 4);
+        }
+
+        // Pickup Sport Scoreboard Pill & Bouncing Ball above 3D pitch
+        for (const ev of sim.events) {
+          if (ev.kind === 'pickup_sport') {
+            const ty = ev.cy - ev.halfH;
+            ctx.fillStyle = 'rgba(12, 10, 34, 0.92)';
+            ctx.beginPath();
+            ctx.roundRect(ev.cx - 74, ty - 34, 148, 24, 12);
+            ctx.fill();
+            ctx.font = '900 11px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#22d3ee'; ctx.fillText(`CYAN ${ev.scoreA}`, ev.cx - 34, ty - 18);
+            ctx.fillStyle = '#fde047'; ctx.fillText(ev.sport === 'soccer' ? '⚽' : '🏈', ev.cx, ty - 18);
+            ctx.fillStyle = '#f472b6'; ctx.fillText(`${ev.scoreB} PINK`, ev.cx + 34, ty - 18);
+            ctx.fillStyle = ev.sport === 'soccer' ? '#fff' : '#9a3412';
+            ctx.beginPath(); ctx.arc(ev.ballX, ev.ballY - ev.ballZ - 4, 7, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Crisp Sprite Thought Badges, Low-Need Alerts & Emote Bubbles above 3D Hero Cutouts
+        for (const a of actors) {
+          if (a.x < camX - 110 || a.x > camX + w + 110) continue;
+          const isPerched = a.state === 'tree_perch';
+          const drawX = a.x + (isPerched && a.treeId && sim.treeShake[a.treeId] ? Math.sin(elapsed * 36) * 4.5 : 0);
+          const drawY = a.y - a.hopHeight - (isPerched ? 0 : Math.abs(Math.sin(a.phase)) * 3.0);
+          const lowIcon = getLowNeedIcon(a);
+          const badgeIcon = lowIcon || (a.thoughtTimer > 0 ? a.thoughtIcon : '');
+          if (badgeIcon && a.emoteTimer <= 0) {
+            ctx.save(); ctx.font = '800 12px Inter, sans-serif';
+            const pw = Math.max(28, ctx.measureText(badgeIcon).width + 14);
+            const bx = drawX + a.facing * 10, by = drawY - a.size - 4;
+            ctx.fillStyle = lowIcon ? 'rgba(244, 63, 94, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+            ctx.beginPath(); ctx.roundRect(bx - pw / 2, by - 14, pw, 20, 10); ctx.fill();
+            ctx.fillStyle = lowIcon ? '#ffffff' : '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(badgeIcon, bx, by - 3.5); ctx.restore();
+          }
+          if (a.emoteTimer > 0 && a.emote) {
+            ctx.save(); ctx.font = '800 11px Inter, sans-serif';
+            const pillW = Math.max(36, ctx.measureText(a.emote).width + 18);
+            const by = drawY - a.size - 4;
+            ctx.fillStyle = 'rgba(15, 13, 42, 0.94)'; ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(drawX - pillW / 2, by - 16, pillW, 22, 11); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fef9c3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(a.emote, drawX, by - 5); ctx.restore();
+          }
+        }
+
+        // Interactive Treats, Gift Coins, Bubbles, Beach Ball, Laser Dot & Particles
+        for (const tr of treatsRef.current) { tr.age += dt; ctx.fillStyle = tr.color; ctx.beginPath(); ctx.arc(tr.x, tr.y + Math.sin(elapsed * 5 + tr.id) * 2.5, 6.5, 0, Math.PI * 2); ctx.fill(); }
+        for (let i = coinsRef.current.length - 1; i >= 0; i--) {
+          const c = coinsRef.current[i]; c.age += dt;
+          if (c.age > 18) { coinsRef.current.splice(i, 1); continue; }
+          const bob = Math.sin(elapsed * 5 + c.bobPhase) * 4;
+          ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(c.x, c.y + bob, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#78350f'; ctx.font = 'bold 9.5px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('+5', c.x, c.y + bob + 0.5);
+        }
+        for (let i = bubblesRef.current.length - 1; i >= 0; i--) {
+          const b = bubblesRef.current[i]; b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.age > 9 || b.y < 16) { bubblesRef.current.splice(i, 1); continue; }
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (ballRef.current.active) {
+          const b = ballRef.current;
+          b.x = Math.max(30, Math.min(WORLD_WIDTH - 30, b.x + b.vx * dt)); b.y = Math.max(layout.minY, Math.min(layout.maxY, b.y + b.vy * dt));
+          b.vx *= Math.pow(0.6, dt); b.vy *= Math.pow(0.6, dt); b.z += b.vz * dt; b.vz -= 520 * dt;
+          if (b.z < 0) { b.z = 0; b.vz = Math.abs(b.vz) > 40 ? -b.vz * 0.6 : 0; }
+          ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(b.x, b.y - b.z - 8, 12, 0, Math.PI * 2); ctx.fill();
+        }
+        if (laserModeRef.current && laserPosRef.current.visible) {
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath(); ctx.arc(laserPosRef.current.x, laserPosRef.current.y, 5.5, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const p of sim.smokePuffs) { ctx.fillStyle = `rgba(226, 232, 240, ${((1 - p.life / p.maxLife) * 0.5).toFixed(2)})`; ctx.fillRect(p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r); }
+        for (const lf of sim.fallingLeaves) { ctx.fillStyle = lf.color; ctx.fillRect(lf.x - 3, lf.y - 2, 6, 4); }
+        for (let i = particlesRef.current.length - 1; i >= 0; i--) {
+          const p = particlesRef.current[i]; p.life += dt;
+          if (p.life >= p.maxLife) { particlesRef.current.splice(i, 1); continue; }
+          p.x += p.vx * dt; p.y += p.vy * dt; if (!p.text) p.vy += 140 * dt;
+          ctx.save(); ctx.globalAlpha = 1 - p.life / p.maxLife;
+          if (p.text) { ctx.fillStyle = p.color; ctx.font = `900 ${p.size}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.fillText(p.text, p.x, p.y); }
+          else { ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size); }
+          ctx.restore();
+        }
+        ctx.restore();
+      } else {
+      ctx = baseCtx;
       // 1. PARALLAX SKY / SPACE VIEWPORTS & HORIZON (SCREEN-SPACE)
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawParallaxSkyAndHorizon(w, h, layout, camX, elapsed, sim);
@@ -1835,6 +2077,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       // 3. SOFT ADDITIVE DUSK/NIGHT LIGHT HALOS!
       drawNightAdditiveLighting(layout, sim, actors, camX, w, elapsed);
       ctx!.restore();
+      }
 
       // 4. SCREEN-SPACE WEATHER / STARSHIP ANOMALY OVERLAYS
       if (sim.weather === 'rain' && !isShip) {
@@ -1870,7 +2113,16 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           : 'cabinet-frame relative h-[560px] w-full overflow-hidden rounded-3xl select-none sm:h-[620px]'
       }
     >
-      {/* FULL-BLEED 60FPS WORLD CANVAS */}
+      {/* LAZY-LOADED HD-2D 3D LIT DIORAMA LAYER (UNMOUNTS CLEANLY WHEN 3D VAULT MODAL OPENS -> 1 WEBGL CTX MAX!) */}
+      {mount3D && world3dCtl && (
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <Suspense fallback={null}>
+            <World3D ctl={world3dCtl} quality={gfxQuality} onReady={handleWorld3dReady} />
+          </Suspense>
+        </div>
+      )}
+
+      {/* FULL-BLEED 60FPS INTERACTION & FOREGROUND OVERLAY CANVAS */}
       <canvas
         ref={canvasRef}
         onPointerDown={handlePointerDown}
@@ -1879,7 +2131,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         onPointerCancel={handlePointerUp}
         onWheel={handleCanvasWheel}
         onPointerLeave={() => { laserPosRef.current.visible = false; setHoveredPortal(null); }}
-        className={`block h-full w-full touch-none ${
+        className={`relative z-10 block h-full w-full touch-none ${
           hoveredPortal ? 'cursor-pointer' : laserMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
         }`}
         aria-label="Full-Viewport Living Sprite World"
@@ -1922,43 +2174,109 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
             <span className="hidden sm:inline">Menu</span>
           </button>
 
-          {menuOpen && (
-            <div className="absolute left-0 top-12 z-30 w-56 rounded-2xl border border-white/20 bg-[#120e32]/95 p-2 shadow-2xl backdrop-blur-xl">
-              <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
-                VibeArcade.gg
-              </div>
-              {[
-                { href: '/vault', label: '3D Vault & Armory', accent: 'text-amber-200' },
-                { href: '/play', label: 'Play Deadblock Outpost', accent: 'text-emerald-200' },
-                { href: '/privacy', label: 'Privacy & Saves', accent: 'text-slate-300' },
-              ].map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  className={`block rounded-xl px-2.5 py-2 text-xs font-bold transition hover:bg-white/10 ${link.accent}`}
-                >
-                  {link.label}
-                </a>
-              ))}
-              <div className="mt-1.5 border-t border-white/10 pt-2">
-                <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
-                  Biome Theme
+          <AnimatePresence>
+            {menuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="absolute left-0 top-12 z-30 w-60 rounded-2xl border border-cyan-400/30 bg-[#0d0a26]/95 p-2.5 shadow-[0_0_32px_rgba(34,211,238,0.18)] backdrop-blur-xl"
+              >
+                <div className="flex items-center justify-between px-2.5 py-1">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-300/85">
+                    VibeArcade.gg
+                  </span>
+                  <span className="rounded-full border border-cyan-400/35 bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-extrabold text-cyan-200">
+                    {world3dActive ? (gfxQuality === 'high' ? 'HD-2D 3D' : '3D ECO') : '2D'}
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1 px-1">
-                  {BIOMES.map((b) => (
+                {[
+                  { href: '/vault', label: '3D Vault & Armory', accent: 'text-amber-200' },
+                  { href: '/play', label: 'Play Deadblock Outpost', accent: 'text-emerald-200' },
+                  { href: '/privacy', label: 'Privacy & Saves', accent: 'text-slate-300' },
+                ].map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => playSfx('ui_tab')}
+                    className={`block rounded-xl px-2.5 py-2 text-xs font-bold transition hover:bg-white/10 ${link.accent}`}
+                  >
+                    {link.label}
+                  </a>
+                ))}
+                <div className="mt-1.5 border-t border-white/10 pt-2">
+                  <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
+                    Display &amp; Audio
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 px-1">
                     <button
-                      key={b.id}
                       type="button"
-                      onClick={() => { setBiome(b.id); setMenuOpen(false); }}
-                      className={`rounded-lg px-2 py-1 text-[11px] font-bold ${biome === b.id ? 'bg-white/20 text-white' : 'text-indigo-200/80 hover:bg-white/10'}`}
+                      onClick={() => {
+                        const next: GfxQuality = gfxQuality === 'high' ? 'low' : 'high';
+                        setGfxQuality(saveGfxQuality(next));
+                        playSfx('ui_click');
+                      }}
+                      className={`rounded-lg border px-1.5 py-1.5 text-[10px] font-extrabold transition ${
+                        gfxQuality === 'high'
+                          ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-100'
+                          : 'border-white/15 bg-white/8 text-slate-300'
+                      }`}
                     >
-                      {b.name}
+                      {gfxQuality === 'high' ? '3D HIGH' : '3D ECO'}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = toggleSfxEnabled();
+                        setAudioPrefs(next);
+                        if (next.sfxEnabled) playSfx('ui_click');
+                      }}
+                      className={`rounded-lg border px-1.5 py-1.5 text-[10px] font-extrabold transition ${
+                        audioPrefs.sfxEnabled
+                          ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100'
+                          : 'border-white/15 bg-white/8 text-slate-400'
+                      }`}
+                    >
+                      SFX {audioPrefs.sfxEnabled ? 'ON' : 'OFF'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = toggleMusicEnabled();
+                        setAudioPrefs(next);
+                        playSfx('ui_click');
+                      }}
+                      className={`rounded-lg border px-1.5 py-1.5 text-[10px] font-extrabold transition ${
+                        audioPrefs.musicEnabled
+                          ? 'border-violet-400/50 bg-violet-500/20 text-violet-100'
+                          : 'border-white/15 bg-white/8 text-slate-400'
+                      }`}
+                    >
+                      AMB {audioPrefs.musicEnabled ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
+                <div className="mt-1.5 border-t border-white/10 pt-2">
+                  <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
+                    Biome Theme
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 px-1">
+                    {BIOMES.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => { switchWorldMap(b.id); setMenuOpen(false); }}
+                        className={`rounded-lg px-2 py-1 text-[11px] font-bold ${biome === b.id ? 'bg-white/20 text-white' : 'text-indigo-200/80 hover:bg-white/10'}`}
+                      >
+                        {b.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -2037,7 +2355,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           type="button"
           onClick={() => setMinimapOpen((v) => !v)}
           aria-label="Toggle Minimap"
-          className={`inline-flex items-center gap-1 rounded-2xl border px-2.5 py-2 text-xs font-extrabold shadow-xl backdrop-blur-xl transition ${
+          className={`hidden items-center gap-1 rounded-2xl border px-2.5 py-2 text-xs font-extrabold shadow-xl backdrop-blur-xl transition sm:inline-flex ${
             minimapOpen ? 'border-cyan-300/60 bg-cyan-500/25 text-white' : 'border-white/20 bg-[#120e32]/75 text-indigo-100'
           }`}
         >
@@ -2093,8 +2411,16 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       )}
 
       {/* CLICK INSPECT CARD (BELOW MINIMAP / TOP-RIGHT!) */}
-      {selectedSprite && (
-        <div className="absolute right-3 top-32 z-20 w-[282px] max-w-[calc(100%-1.5rem)] rounded-2xl border border-white/25 bg-[#120e32]/92 p-3 shadow-2xl backdrop-blur-xl">
+      <AnimatePresence>
+        {selectedSprite && (
+          <motion.div
+            key={selectedSprite.id}
+            initial={{ opacity: 0, x: 18, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 16, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+            className="absolute right-3 top-32 z-20 w-[282px] max-w-[calc(100%-1.5rem)] rounded-2xl border border-cyan-400/35 bg-[#0e0b29]/92 p-3 shadow-[0_0_32px_rgba(34,211,238,0.16)] backdrop-blur-xl"
+          >
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-[#1c184c]">
@@ -2157,13 +2483,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
               <Shirt className="h-3.5 w-3.5" /><span>Deck Out</span>
             </button>
             {!selectedIsNeighbor && (
-              <button type="button" onClick={() => setWallet(equipSprite(selectedSprite.id))} disabled={wallet?.equippedSpriteId === selectedSprite.id} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px] disabled:opacity-55">
+              <button type="button" onClick={() => { playSfx('ui_equip'); setWallet(equipSprite(selectedSprite.id)); }} disabled={wallet?.equippedSpriteId === selectedSprite.id} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px] disabled:opacity-55">
                 <Check className="h-3 w-3" /><span>{wallet?.equippedSpriteId === selectedSprite.id ? 'Active' : 'Co-Pilot'}</span>
               </button>
             )}
           </div>
-        </div>
-      )}
+        </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* SLIM COLLAPSIBLE 1-LINE LIVE TICKER (ABOVE BOTTOM DOCK!) */}
       <div className="absolute bottom-[74px] left-3 z-20 max-w-[calc(100%-1.5rem)] sm:bottom-20">
@@ -2198,27 +2525,35 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
             <Swords className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Play Outpost</span>
           </button>
-          {expeditionsOpen && (
-            <div className="absolute bottom-12 left-0 z-30 w-64 rounded-2xl border border-white/20 bg-[#120e32]/96 p-2 shadow-2xl backdrop-blur-xl">
-              <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                Flagship Survival Mode
-              </div>
-              {getWorldPortals(biome).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => { setExpeditionsOpen(false); setTheaterGame(p.id); }}
-                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
-                >
-                  <span>{p.minimapIcon} Quick Theater</span>
-                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">{p.badge}</span>
-                </button>
-              ))}
-              <a href="/play" className="mt-1 block rounded-xl border-t border-white/10 px-2.5 py-2 text-center text-[11px] font-extrabold text-emerald-300 hover:bg-white/10">
-                Full Client &amp; Leaderboard &rarr;
-              </a>
-            </div>
-          )}
+          <AnimatePresence>
+            {expeditionsOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="absolute bottom-12 left-0 z-30 w-64 rounded-2xl border border-amber-400/35 bg-[#0e0b28]/96 p-2 shadow-[0_0_30px_rgba(245,158,11,0.18)] backdrop-blur-xl"
+              >
+                <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                  Flagship Survival Mode
+                </div>
+                {getWorldPortals(biome).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => { playSfx('portal'); setExpeditionsOpen(false); setTheaterGame(p.id); }}
+                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
+                  >
+                    <span>{p.minimapIcon} Quick Theater</span>
+                    <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">{p.badge}</span>
+                  </button>
+                ))}
+                <a href="/play" onClick={() => playSfx('portal')} className="mt-1 block rounded-xl border-t border-white/10 px-2.5 py-2 text-center text-[11px] font-extrabold text-emerald-300 hover:bg-white/10">
+                  Full Client &amp; Leaderboard &rarr;
+                </a>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Deck Out Wardrobe */}
@@ -2257,18 +2592,37 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
             <Cookie className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Toys</span>
           </button>
-          {toysOpen && (
-            <div className="absolute bottom-12 left-1/2 z-30 flex -translate-x-1/2 flex-wrap justify-center gap-1.5 rounded-2xl border border-white/20 bg-[#120e32]/96 p-2.5 shadow-2xl backdrop-blur-xl w-[240px]">
-              <button type="button" onClick={handleDropTreatsButton} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px]"><Cookie className="h-3 w-3" /><span>{feedClaimed ? 'Treats' : 'Feed +15'}</span></button>
-              <button type="button" onClick={handleTossBeachBall} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'}`}><CircleDot className="h-3 w-3" /><span>Ball</span></button>
-              <button type="button" onClick={handleToggleLaser} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${laserMode ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><Crosshair className="h-3 w-3" /><span>Laser</span></button>
-              <button type="button" onClick={handleToggleBoombox} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${boomboxOn ? 'btn-arcade-gold' : 'btn-arcade-indigo'}`}><Music className="h-3 w-3" /><span>Jam</span></button>
-              <button type="button" onClick={handleBlowBubbles} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Wind className="h-3 w-3 text-cyan-300" /><span>Bubbles</span></button>
-              <button type="button" onClick={handleWhistleGather} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Megaphone className="h-3 w-3 text-amber-300" /><span>Call</span></button>
-              <button type="button" onClick={handleDanceParty} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><PartyPopper className="h-3 w-3" /><span>Party</span></button>
-              <button type="button" onClick={() => setMuted((m) => !m)} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]">{muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3 text-emerald-300" />}<span>{muted ? 'Muted' : 'SFX'}</span></button>
-            </div>
-          )}
+          <AnimatePresence>
+            {toysOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="absolute bottom-12 left-1/2 z-30 flex w-[248px] -translate-x-1/2 flex-wrap justify-center gap-1.5 rounded-2xl border border-cyan-400/30 bg-[#0e0b28]/96 p-2.5 shadow-[0_0_30px_rgba(34,211,238,0.16)] backdrop-blur-xl"
+              >
+                <button type="button" onClick={handleDropTreatsButton} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px]"><Cookie className="h-3 w-3" /><span>{feedClaimed ? 'Treats' : 'Feed +15'}</span></button>
+                <button type="button" onClick={handleTossBeachBall} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'}`}><CircleDot className="h-3 w-3" /><span>Ball</span></button>
+                <button type="button" onClick={handleToggleLaser} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${laserMode ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><Crosshair className="h-3 w-3" /><span>Laser</span></button>
+                <button type="button" onClick={handleToggleBoombox} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${boomboxOn ? 'btn-arcade-gold' : 'btn-arcade-indigo'}`}><Music className="h-3 w-3" /><span>Jam</span></button>
+                <button type="button" onClick={handleBlowBubbles} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Wind className="h-3 w-3 text-cyan-300" /><span>Bubbles</span></button>
+                <button type="button" onClick={handleWhistleGather} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Megaphone className="h-3 w-3 text-amber-300" /><span>Call</span></button>
+                <button type="button" onClick={handleDanceParty} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><PartyPopper className="h-3 w-3" /><span>Party</span></button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = toggleSfxEnabled();
+                    setAudioPrefs(next);
+                    if (next.sfxEnabled) playSfx('ui_click');
+                  }}
+                  className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"
+                >
+                  {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3 text-emerald-300" />}
+                  <span>{muted ? 'Muted' : 'SFX'}</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Divider */}
@@ -2313,22 +2667,39 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       )}
 
       {/* HUNT BOUNTIES & AWARDS FROSTED OVERLAY */}
-      {bountiesOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070516]/82 p-3 backdrop-blur-md sm:p-5" role="dialog" aria-modal="true" aria-label="Hunt Bounties and Awards">
-          <div className="relative max-h-[90dvh] w-full max-w-4xl overflow-y-auto rounded-3xl">
-            <button type="button" onClick={() => setBountiesOpen(false)} aria-label="Close Hunts" className="absolute right-4 top-4 z-10 rounded-xl border border-white/15 bg-[#120e32] p-1.5 text-white hover:bg-white/15">
-              <X className="h-4 w-4" />
-            </button>
-            <HuntBountyPanel
-              compact
-              onOpenLootBoxes={() => {
-                setBountiesOpen(false);
-                setLootBoxOpen(true);
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {bountiesOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#070516]/82 p-3 backdrop-blur-md sm:p-5"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hunt Bounties and Awards"
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 10, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              className="relative max-h-[90dvh] w-full max-w-4xl overflow-y-auto rounded-3xl"
+            >
+              <button type="button" onClick={() => { playSfx('ui_click'); setBountiesOpen(false); }} aria-label="Close Hunts" className="absolute right-4 top-4 z-10 rounded-xl border border-white/15 bg-[#120e32] p-1.5 text-white hover:bg-white/15">
+                <X className="h-4 w-4" />
+              </button>
+              <HuntBountyPanel
+                compact
+                onOpenLootBoxes={() => {
+                  setBountiesOpen(false);
+                  setLootBoxOpen(true);
+                }}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* WARDROBE, LOOT BOX & GAME THEATER OVERLAYS */}
       <SpriteWardrobeModal open={wardrobeOpen} onClose={() => setWardrobeOpen(false)} initialSpriteId={wardrobeSpriteId} onOpenLootBoxes={() => setLootBoxOpen(true)} />

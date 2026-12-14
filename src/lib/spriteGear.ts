@@ -1584,6 +1584,263 @@ export function drawArticulatedSpriteWithGear(
 // Renders ANY 5-slot gear piece large, centered, cel-shaded & animated for
 // the 3D Holographic Vault Reveal and the /prizes Armory Showroom!
 // =========================================================================
+function drawStandaloneGearArt(
+  ctx: CanvasRenderingContext2D,
+  gear: GearItem,
+  size: number,
+  elapsed: number
+) {
+  const s = size / 68;
+  ctx.save();
+  ctx.scale(s, s);
+
+  if (gear.slot === 'head') {
+    const oy =
+      gear.id === 'neon_visor'
+        ? 32
+        : gear.id === 'retro_headphones'
+          ? 42
+          : gear.id === 'alien_antennae'
+            ? 62
+            : gear.id === 'holo_crown' || gear.id === 'cinder_crown'
+              ? 62
+              : 54;
+    const sc = gear.id === 'miners_headlamp' ? 1.18 : gear.id === 'explorer_safari' ? 1.15 : 1.32;
+    ctx.scale(sc, sc);
+    ctx.translate(gear.id === 'miners_headlamp' ? -5 : 0, oy);
+    drawHeadGear(ctx, gear, 1, elapsed);
+  } else if (gear.slot === 'shoulders') {
+    // Draw sculpted dark sci-fi armor yoke/collar connecting both pauldrons so they unmistakably read as shoulder gear!
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = gear.secondaryColor;
+    ctx.lineWidth = 2.2;
+    if (gear.id === 'survivor_vest') {
+      // Tactical vest torso frame with chest pockets & amber buckles
+      ctx.fillStyle = gear.primaryColor;
+      ctx.strokeStyle = '#09071a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-18, -14, 36, 30, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = gear.secondaryColor;
+      ctx.fillRect(-5, -14, 10, 30);
+      ctx.fillStyle = gear.accentColor;
+      ctx.fillRect(-14, -4, 7, 6);
+      ctx.fillRect(7, -4, 7, 6);
+      ctx.fillRect(-14, 6, 8, 5);
+      ctx.fillRect(6, 6, 8, 5);
+    } else if (gear.id !== 'fluff_mantle') {
+      // Sculpted metallic neck yoke joining left & right pauldrons
+      ctx.beginPath();
+      ctx.moveTo(-20, -4);
+      ctx.quadraticCurveTo(0, 10, 20, -4);
+      ctx.lineTo(16, 12);
+      ctx.quadraticCurveTo(0, 20, -16, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = gear.accentColor;
+      ctx.beginPath();
+      ctx.arc(0, 9, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.scale(1.22, 1.22);
+    ctx.translate(0, gear.id === 'survivor_vest' ? 16 : 26);
+    drawShouldersGear(ctx, gear, 1, elapsed);
+  } else if (gear.slot === 'back') {
+    if (gear.id === 'dragon_wings' || gear.id === 'aegis_wings') {
+      // Central metallic wing clasp connecting both sculpted wings
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = gear.accentColor;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-8, -8, 16, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.scale(0.86, 0.86);
+      ctx.translate(1, 30);
+      drawBackGear(ctx, gear, 1, elapsed, 0);
+    } else if (gear.id === 'outpost_radio_pack') {
+      ctx.scale(1.12, 1.12);
+      ctx.translate(20, 34);
+      drawBackGear(ctx, gear, 1, elapsed, 0);
+    } else if (gear.id === 'dungeon_torch_cape') {
+      ctx.scale(1.1, 1.1);
+      ctx.translate(19, 32);
+      drawBackGear(ctx, gear, 1, elapsed, 0);
+    } else if (gear.id === 'pixel_jetpack') {
+      ctx.scale(1.28, 1.28);
+      ctx.translate(20, 21);
+      drawBackGear(ctx, gear, 1, elapsed, 0);
+    } else if (gear.id === 'thermal_cloak' || gear.id === 'neon_cape') {
+      ctx.scale(1.26, 1.26);
+      ctx.translate(18, 22);
+      drawBackGear(ctx, gear, 1, elapsed, 0);
+    } else {
+      ctx.scale(1.45, 1.45);
+      ctx.translate(19.5, 24);
+      drawBackGear(ctx, gear, 1, elapsed, 0);
+    }
+  } else if (gear.slot === 'pants') {
+    ctx.scale(1.55, 1.55);
+    ctx.translate(0, 9.5);
+    drawPantsGear(ctx, gear, 1, Math.sin(elapsed * 3.2) * 1.8, 0, 0);
+  } else {
+    // Bespoke unmistakable standalone Wrist Gear art for all 8 wrist pieces!
+    if (gear.id === 'arcade_sweatband') {
+      // Striped athletic sweatband cuff
+      ctx.fillStyle = gear.primaryColor;
+      ctx.strokeStyle = '#09071a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-20, -14, 40, 28, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = gear.secondaryColor;
+      ctx.fillRect(-19, -5, 38, 10);
+      ctx.fillStyle = gear.accentColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (gear.id === 'charm_bracelet') {
+      // Glowing charm ring bracelet with 5 dangling pixel charms
+      ctx.strokeStyle = gear.secondaryColor;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 18, 13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const charmCols = [gear.primaryColor, gear.accentColor, '#fde047', '#34d399', '#c084fc'];
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2 + elapsed * 0.6;
+        const cx = Math.cos(ang) * 18;
+        const cy = -2 + Math.sin(ang) * 13;
+        ctx.fillStyle = charmCols[i];
+        ctx.strokeStyle = '#09071a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (gear.id === 'camp_compass') {
+      // Round brass trail compass with rotating magnetic needle!
+      ctx.fillStyle = gear.primaryColor;
+      ctx.strokeStyle = '#09071a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 2, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Top loop ring
+      ctx.strokeStyle = gear.primaryColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -20, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      // Cream dial face
+      ctx.fillStyle = gear.secondaryColor;
+      ctx.beginPath();
+      ctx.arc(0, 2, 14, 0, Math.PI * 2);
+      ctx.fill();
+      // Rotating compass needle
+      ctx.save();
+      ctx.translate(0, 2);
+      ctx.rotate(Math.sin(elapsed * 2.2) * 0.75 - 0.5);
+      ctx.fillStyle = gear.accentColor;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(4, 0);
+      ctx.lineTo(-4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(0, 11);
+      ctx.lineTo(4, 0);
+      ctx.lineTo(-4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (gear.id === 'holo_pip_watch') {
+      // Wrist strap + glowing cyan holographic radar watch!
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#09071a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-24, -8, 48, 16, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = gear.secondaryColor;
+      ctx.strokeStyle = gear.primaryColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-14, -15, 28, 30, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Radar sweep ring + blip
+      ctx.strokeStyle = gear.accentColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      const ang = elapsed * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * 8, Math.sin(ang) * 8);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(4, -3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (gear.id === 'power_gauntlet' || gear.id === 'arcane_rune_gauntlet') {
+      // Sculpted heavy armored gauntlet with wrist cuff, knuckles & glowing core!
+      const isArcane = gear.id === 'arcane_rune_gauntlet';
+      ctx.fillStyle = gear.primaryColor;
+      ctx.strokeStyle = isArcane ? gear.secondaryColor : '#09071a';
+      ctx.lineWidth = 2.4;
+      // Forearm cuff
+      ctx.beginPath();
+      ctx.roundRect(-22, -10, 16, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Armored fist block
+      ctx.beginPath();
+      ctx.roundRect(-8, -14, 26, 28, 7);
+      ctx.fill();
+      ctx.stroke();
+      // Knuckle ridges
+      ctx.fillStyle = gear.secondaryColor;
+      for (const ky of [-9, -3, 3, 9]) {
+        ctx.beginPath();
+        ctx.roundRect(12, ky - 2, 7, 4, 2);
+        ctx.fill();
+      }
+      // Glowing power / arcane core
+      const coreR = 5.5 + Math.sin(elapsed * 10) * 1.1;
+      ctx.fillStyle = gear.accentColor;
+      ctx.beginPath();
+      ctx.arc(3, 0, coreR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(3, 0, coreR * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (gear.id === 'ray_wrist_blaster' || gear.id === 'siege_plasma_cannon') {
+      ctx.scale(2.15, 2.15);
+      ctx.translate(gear.id === 'siege_plasma_cannon' ? -5.5 : -3.5, 0);
+      drawWristGear(ctx, gear, 1, 0, 0, elapsed);
+    } else {
+      ctx.scale(2.4, 2.4);
+      drawWristGear(ctx, gear, 1, 0, 0, elapsed);
+    }
+  }
+
+  ctx.restore();
+}
+
 export function drawGearShowcase(
   ctx: CanvasRenderingContext2D,
   gear: GearItem,
@@ -1623,31 +1880,8 @@ export function drawGearShowcase(
     ctx.restore();
   }
 
-  // Center each gear slot's local anchor coordinates cleanly around (0, 0)
-  const drawScale = size / 44;
-  ctx.save();
-  if (gear.slot === 'head') {
-    const oy = gear.id === 'neon_visor' ? 32 : gear.id === 'retro_headphones' ? 40 : 54;
-    ctx.translate(0, oy * drawScale);
-    drawHeadGear(ctx, gear, drawScale, elapsed);
-  } else if (gear.slot === 'shoulders') {
-    ctx.translate(0, 29 * drawScale);
-    drawShouldersGear(ctx, gear, drawScale * 0.96, elapsed);
-  } else if (gear.slot === 'back') {
-    const ox = gear.id === 'dragon_wings' || gear.id === 'aegis_wings' ? 2 : 19;
-    const oy = gear.id === 'dragon_wings' || gear.id === 'aegis_wings' ? 29 : 25;
-    ctx.translate(ox * drawScale, oy * drawScale);
-    drawBackGear(ctx, gear, drawScale * (gear.id.includes('wings') ? 0.68 : 1.02), elapsed, 0);
-  } else if (gear.slot === 'pants') {
-    ctx.translate(0, 11 * drawScale);
-    drawPantsGear(ctx, gear, drawScale * 1.15, Math.sin(elapsed * 3.5) * 2.5, 0, 0);
-  } else {
-    const ox = gear.id === 'siege_plasma_cannon' || gear.id === 'ray_wrist_blaster' ? -4 : 0;
-    ctx.translate(ox * drawScale, 0);
-    drawWristGear(ctx, gear, drawScale * 1.55, 0, 0, elapsed);
-  }
-  ctx.restore();
-
+  // Crisp standalone holographic gear showcase art (zero clipping, distinct silhouettes for all 44 items!)
+  drawStandaloneGearArt(ctx, gear, size, elapsed);
   // Diagonal metallic / holo glint sweep
   const sweepPhase = (elapsed * 0.75) % 2.4;
   if (sweepPhase < 1) {

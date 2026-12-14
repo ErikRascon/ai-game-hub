@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
@@ -56,11 +57,22 @@ import {
   unlockHeroSprite,
   type VibeWallet,
 } from '../lib/vibeTokens';
-import VaultCrate3D from './VaultCrate3D';
 import GearPreviewCanvas from './GearPreviewCanvas';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 import CloudSyncPanel from './CloudSyncPanel';
-import HeroPedestalShowcase3D from './three/HeroPedestalShowcase3D';
+
+// Lazy-loaded 3D stages so Three.js + R3F + Postprocessing never block initial page paint
+const VaultCrate3D = lazy(() => import('./VaultCrate3D'));
+const HeroPedestalShowcase3D = lazy(() => import('./three/HeroPedestalShowcase3D'));
+
+function Stage3DSkeleton({ label = 'Initializing 3D Holographic Stage...' }: { label?: string }) {
+  return (
+    <div className="flex h-[320px] w-full flex-col items-center justify-center gap-2.5 bg-[#09071d] text-xs font-extrabold text-cyan-200/80 sm:h-[380px]">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-cyan-400/25 border-t-cyan-300" />
+      <span className="tracking-wide uppercase">{label}</span>
+    </div>
+  );
+}
 
 const BOX_TIERS: readonly LootBoxTier[] = ['common', 'rare', 'holo_gold'];
 const SUPPLY_IDS: readonly SupplyItemId[] = ['campfire_kit', 'snack_ration', 'water_canteen', 'medkit'];
@@ -352,9 +364,17 @@ export default function GearShopPanel() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* TAB 1: FULL-STAGE 3D HOLOGRAPHIC VAULT (DEFAULT) */}
         {tab === 'vault' && hydrated && economy && (
-          <div className="mx-auto flex h-full max-w-5xl flex-col justify-between p-3 sm:p-5">
+          <motion.div
+            key="tab-vault"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+            className="mx-auto flex h-full max-w-5xl flex-col justify-between p-3 sm:p-5"
+          >
             <div className="overflow-hidden rounded-3xl border border-cyan-300/30 bg-[#110d2e] shadow-[0_0_60px_rgba(34,211,238,0.14)]">
-              <VaultCrate3D selectedTier={selectedTier} onSelectTier={setSelectedTier} />
+              <Suspense fallback={<Stage3DSkeleton label="Powering 3D Loot Vault..." />}>
+                <VaultCrate3D selectedTier={selectedTier} onSelectTier={setSelectedTier} />
+              </Suspense>
             </div>
 
             {/* Sleek Docked Crate Selector & Quick-Buy Cards */}
@@ -399,12 +419,18 @@ export default function GearShopPanel() {
                 );
               })}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* TAB 2: VISUAL-ONLY ARMORY SHOP (LIVE HOVERING ANIMATED GEAR PREVIEWS!) */}
         {tab === 'armory' && hydrated && economy && (
-          <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5">
+          <motion.div
+            key="tab-armory"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+            className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5"
+          >
             {/* Compact Slot Filter Pills + Wardrobe Shortcut */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -568,20 +594,28 @@ export default function GearShopPanel() {
                 );
               })}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* TAB 3: LIVE HD-2D 3D HERO STAGE + CURATED 30-HERO ROSTER GALLERY */}
         {tab === 'heroes' && hydrated && economy && wallet && (
-          <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5">
-            <HeroPedestalShowcase3D
-              sprite={activeHero}
-              loadout={activeHeroLoadout}
-              onDeckOut={() => {
-                setWardrobeSpriteId(activeHero.id);
-                setWardrobeOpen(true);
-              }}
-            />
+          <motion.div
+            key="tab-heroes"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+            className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5"
+          >
+            <Suspense fallback={<Stage3DSkeleton label="Loading HD-2D 3D Hero Stage..." />}>
+              <HeroPedestalShowcase3D
+                sprite={activeHero}
+                loadout={activeHeroLoadout}
+                onDeckOut={() => {
+                  setWardrobeSpriteId(activeHero.id);
+                  setWardrobeOpen(true);
+                }}
+              />
+            </Suspense>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {FEATURED_HERO_ROSTER.map((hero) => {
@@ -648,7 +682,7 @@ export default function GearShopPanel() {
                 );
               })}
             </div>
-          </div>
+          </motion.div>
         )}
       </div>
 
@@ -663,26 +697,37 @@ export default function GearShopPanel() {
       />
 
       {/* Optional Cloudflare D1 Cloud Save Sync Modal */}
-      {cloudOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060414]/85 p-3 backdrop-blur-md"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Cloud Save Sync"
-        >
-          <div className="relative w-full max-w-lg rounded-3xl border border-emerald-400/35 bg-[#0e0b26] p-4 shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setCloudOpen(false)}
-              aria-label="Close Cloud Save"
-              className="absolute right-4 top-4 rounded-xl border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+      <AnimatePresence>
+        {cloudOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#060414]/85 p-3 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cloud Save Sync"
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 14, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 10, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              className="relative w-full max-w-lg rounded-3xl border border-emerald-400/35 bg-[#0e0b26] p-4 shadow-2xl"
             >
-              <X className="h-4 w-4" />
-            </button>
-            <CloudSyncPanel />
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setCloudOpen(false)}
+                aria-label="Close Cloud Save"
+                className="absolute right-4 top-4 rounded-xl border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <CloudSyncPanel />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   Check,
   Coins,
@@ -24,6 +25,12 @@ import {
   type LootBoxDropResult,
   type LootBoxTier,
 } from '../lib/arcadeEconomy';
+import {
+  AUDIO_EVENT,
+  playSfx,
+  readAudioPrefs,
+  toggleSfxEnabled,
+} from '../lib/audioEngine';
 import {
   GEAR_RARITY_META,
   drawArticulatedSpriteWithGear,
@@ -61,6 +68,7 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [stage, setStage] = useState<VaultStage>('idle');
   const [drop, setDrop] = useState<LootBoxDropResult | null>(null);
+  const [revealSeq, setRevealSeq] = useState(0);
   const [equippedNow, setEquippedNow] = useState(false);
   const [muted, setMuted] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -71,7 +79,8 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
   const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const gearRevealCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const miniSpriteCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const audioRef = useRef<AudioContext | null>(null);
+  const revealTimeoutRef = useRef<number | null>(null);
+  const openingLockRef = useRef<boolean>(false);
 
   const stageRef = useRef<VaultStage>('idle');
   const tierRef = useRef<LootBoxTier>(selectedTier);
@@ -91,24 +100,42 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
   stageRef.current = stage;
   tierRef.current = selectedTier;
 
-  // Sync wallet & economy
+  // Sync wallet, economy & global audio prefs
   useEffect(() => {
     const sync = () => {
       setEconomy(readEconomy());
       setWallet(readWallet());
     };
+    const syncAudio = () => {
+      setMuted(!readAudioPrefs().sfxEnabled);
+    };
     sync();
+    syncAudio();
     window.addEventListener(ECONOMY_EVENT, sync);
     window.addEventListener(WALLET_EVENT, sync);
+    window.addEventListener(AUDIO_EVENT, syncAudio);
     return () => {
       window.removeEventListener(ECONOMY_EVENT, sync);
       window.removeEventListener(WALLET_EVENT, sync);
+      window.removeEventListener(AUDIO_EVENT, syncAudio);
+      if (revealTimeoutRef.current !== null) {
+        window.clearTimeout(revealTimeoutRef.current);
+        revealTimeoutRef.current = null;
+      }
     };
   }, []);
 
-  // Reset crate cleanly when switching tier while idle/revealed
+  // Reset crate cleanly ONLY when the player really picks a different tier than the one just opened
+  const dropTierRef = useRef<LootBoxTier | null>(null);
+  dropTierRef.current = drop?.tier ?? null;
   useEffect(() => {
-    if (stageRef.current === 'revealed') {
+    if (stageRef.current === 'revealed' && dropTierRef.current !== selectedTier) {
+      if (revealTimeoutRef.current !== null) {
+        window.clearTimeout(revealTimeoutRef.current);
+        revealTimeoutRef.current = null;
+      }
+      openingLockRef.current = false;
+      stageRef.current = 'idle';
       setStage('idle');
       setDrop(null);
       setEquippedNow(false);
@@ -118,69 +145,43 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     revealColorRef.current = TIER_COLORS[selectedTier].hex;
   }, [selectedTier]);
 
-  function playSynth(freq: number, dur = 0.16, type: OscillatorType = 'triangle', gainAmt = 0.055, delay = 0) {
-    if (muted || typeof window === 'undefined') return;
-    try {
-      let ctx = audioRef.current;
-      if (!ctx) {
-        const Ctor =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!Ctor) return;
-        ctx = new Ctor();
-        audioRef.current = ctx;
-      }
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      const start = ctx.currentTime + delay;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, start);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.24, start + dur);
-      g.gain.setValueAtTime(gainAmt, start);
-      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
-    } catch {}
-  }
-
   function triggerCrateExplosion() {
-    if (stageRef.current === 'blasting' || stageRef.current === 'revealed') return;
+    // Synchronous guard prevents double-opening on 120Hz/144Hz monitors before React commits!
+    if (openingLockRef.current || stageRef.current === 'blasting' || stageRef.current === 'revealed') return;
+    openingLockRef.current = true;
+    chargeRef.current = 0;
+    holdingRef.current = false;
+    autoChargeRef.current = false;
+
     const res = openLootBox(tierRef.current);
     setEconomy(res.economy);
     setWallet(readWallet());
     if (!res.ok) {
-      chargeRef.current = 0;
-      holdingRef.current = false;
-      autoChargeRef.current = false;
+      openingLockRef.current = false;
+      stageRef.current = 'idle';
       setStage('idle');
       setStatusMsg(`Buy a ${LOOT_BOX_META[tierRef.current].label} below to crack it open!`);
       return;
     }
+
     const beamHex = res.gear ? RARITY_BEAM[res.gear.rarity].hex : TIER_COLORS[tierRef.current].hex;
     revealColorRef.current = beamHex;
     blastTimeRef.current = 0;
-    holdingRef.current = false;
-    autoChargeRef.current = false;
+    stageRef.current = 'blasting';
     setDrop(res);
+    setRevealSeq((n) => n + 1);
     setEquippedNow(false);
     setStatusMsg('');
     setStage('blasting');
 
-    // Epic unboxing blast + chord fanfare!
-    playSynth(150, 0.25, 'sawtooth', 0.075, 0);
-    playSynth(523.25, 0.2, 'triangle', 0.06, 0.06);
-    playSynth(659.25, 0.22, 'triangle', 0.06, 0.14);
-    playSynth(783.99, 0.28, 'sine', 0.065, 0.22);
-    if (res.gear && (res.gear.rarity === 'epic' || res.gear.rarity === 'holo_gold')) {
-      playSynth(1046.5, 0.42, 'triangle', 0.07, 0.3);
-    }
+    playSfx('loot_open', res.gear && (res.gear.rarity === 'epic' || res.gear.rarity === 'holo_gold') ? 1.15 : 1);
 
-    window.setTimeout(() => {
+    if (revealTimeoutRef.current !== null) window.clearTimeout(revealTimeoutRef.current);
+    revealTimeoutRef.current = window.setTimeout(() => {
+      revealTimeoutRef.current = null;
+      stageRef.current = 'revealed';
       setStage('revealed');
-    }, 620);
+    }, 600);
   }
 
   const ready = Boolean(economy && wallet);
@@ -410,8 +411,8 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
             chargeRef.current = Math.min(1, chargeRef.current + dt * (autoChargeRef.current ? 1.25 : 0.92));
             chargeToneTimer -= dt;
             if (chargeToneTimer <= 0) {
-              chargeToneTimer = 0.14;
-              playSynth(280 + chargeRef.current * 580, 0.13, 'triangle', 0.045);
+              chargeToneTimer = 0.16;
+              playSfx('loot_charge', 0.55 + chargeRef.current * 0.45);
             }
             if (chargeRef.current >= 1) {
               triggerCrateExplosion();
@@ -604,7 +605,7 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     };
     raf = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(raf);
-  }, [stage, drop, compact]);
+  }, [stage, drop, revealSeq, compact]);
 
   // Mini live preview of active sprite wearing the newly unboxed gear!
   const activeSprite =
@@ -686,7 +687,7 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     if (res.ok) {
       onSelectTier?.(tier);
       setStatusMsg('');
-      playSynth(660, 0.12, 'sine');
+      playSfx('ui_click');
     } else {
       setStatusMsg(`Need ${LOOT_BOX_META[tier].cost}T`);
     }
@@ -697,18 +698,26 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     const res = equipGearOnSprite(activeSprite.id, drop.gear.slot, drop.gear.id);
     setEconomy(res.economy);
     setEquippedNow(true);
-    playSynth(880, 0.16, 'triangle');
+    playSfx('ui_equip');
   }
 
   function handleOpenAnother() {
+    if (revealTimeoutRef.current !== null) {
+      window.clearTimeout(revealTimeoutRef.current);
+      revealTimeoutRef.current = null;
+    }
+    openingLockRef.current = false;
     setDrop(null);
     setEquippedNow(false);
     chargeRef.current = 0;
     blastTimeRef.current = 0;
-    setStage('idle');
     if ((readEconomy().lootBoxes[selectedTier] || 0) > 0) {
       autoChargeRef.current = true;
+      stageRef.current = 'charging';
       setStage('charging');
+    } else {
+      stageRef.current = 'idle';
+      setStage('idle');
     }
   }
 
@@ -755,7 +764,11 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
         {/* Top-Right Mute Button */}
         <button
           type="button"
-          onClick={() => setMuted((m) => !m)}
+          onClick={() => {
+            const next = toggleSfxEnabled();
+            setMuted(!next.sfxEnabled);
+            if (next.sfxEnabled) playSfx('ui_click');
+          }}
           aria-label={muted ? 'Unmute Vault SFX' : 'Mute Vault SFX'}
           className="absolute right-3 top-3 z-20 rounded-xl border border-white/15 bg-[#120e32]/75 p-2 text-indigo-100 backdrop-blur-md transition hover:border-cyan-300/60"
         >
@@ -771,7 +784,13 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
 
         {/* Stage 3: Rotating God-Rays + Levitating 3D-Tilt Gear Showcase! */}
         {stage === 'revealed' && drop?.gear && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center">
+          <motion.div
+            key={`${drop.gear.id}-${revealSeq}`}
+            initial={{ scale: 0.42, y: 38, opacity: 0 }}
+            animate={{ scale: 1, y: 0, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center"
+          >
             {/* Rotating Light Pillar God-Rays */}
             <div
               className="absolute h-64 w-64 animate-[spin_14s_linear_infinite] rounded-full opacity-55 blur-xl"
@@ -793,12 +812,16 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
                 }}
               />
               <canvas
+                key={`gear-cvs-${drop.gear.id}-${revealSeq}`}
                 ref={gearRevealCanvasRef}
                 style={{ width: compact ? 168 : 208, height: compact ? 168 : 208 }}
                 className="relative z-10 drop-shadow-[0_14px_28px_rgba(0,0,0,0.65)]"
               />
             </div>
-          </div>
+            <div className="relative z-10 -mt-1 rounded-full border border-white/20 bg-[#0b0822]/85 px-3 py-0.5 text-[10.5px] font-extrabold tracking-wide text-white shadow-lg backdrop-blur-md">
+              {drop.gear.name} · <span className="uppercase text-cyan-300">{drop.gear.slot}</span>
+            </div>
+          </motion.div>
         )}
 
         {/* Idle / Charging CTA Dock Floating Over Pedestal Bottom */}
@@ -953,6 +976,12 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
                 <button
                   type="button"
                   onClick={() => {
+                    if (revealTimeoutRef.current !== null) {
+                      window.clearTimeout(revealTimeoutRef.current);
+                      revealTimeoutRef.current = null;
+                    }
+                    openingLockRef.current = false;
+                    stageRef.current = 'idle';
                     setDrop(null);
                     setStage('idle');
                     chargeRef.current = 0;
