@@ -9,12 +9,13 @@ import {
   type GearSlot,
   type SpriteGearLoadout,
 } from './spriteGear';
-import type { ArcadeSprite } from './sprites';
+import { getSpriteById, type ArcadeSprite } from './sprites';
 import {
   awardVibeTokens,
   grantSurpriseSprite,
   readWallet,
   spendVibeTokens,
+  unlockRescuedSprite,
   type VibeWallet,
 } from './vibeTokens';
 
@@ -471,6 +472,7 @@ export interface ArcadeEconomyState {
     streak: number;
     lastClaimDay: string | null;
   };
+  wingmanIds?: string[];
 }
 
 const ECONOMY_KEY = 'vibearcade_economy_v1';
@@ -547,6 +549,7 @@ function defaultEconomy(): ArcadeEconomyState {
       streak: 0,
       lastClaimDay: null,
     },
+    wingmanIds: [],
   };
 }
 
@@ -625,6 +628,9 @@ export function readEconomy(): ArcadeEconomyState {
                   : null,
             }
           : { streak: 0, lastClaimDay: null },
+      wingmanIds: Array.isArray(parsed.wingmanIds)
+        ? parsed.wingmanIds.filter((id): id is string => typeof id === 'string').slice(0, 2)
+        : [],
     };
   } catch {
     return defaultEconomy();
@@ -836,6 +842,8 @@ export interface GameRunSummary {
   boxEarned: LootBoxTier | null;
   suppliesEarned: Array<{ id: SupplyItemId; qty: number }>;
   rescuedNames?: string[];
+  newlyUnlockedHeroes?: string[];
+  rescueBonusTokens?: number;
   unlockedAwards: AwardDef[];
   economy: ArcadeEconomyState;
 }
@@ -972,6 +980,7 @@ export function recordArcadeRun(input: {
   extracted?: boolean;
   nightsSurvived?: number;
   spritesRescued?: number;
+  rescuedIds?: string[];
   rescuedNames?: string[];
   structuresBuilt?: number;
 }): GameRunSummary {
@@ -990,6 +999,8 @@ export function recordArcadeRun(input: {
   const suppliesEarned: Array<{ id: SupplyItemId; qty: number }> = [];
   let sparksEarned = 0;
   let scrapEarned = 0;
+  const newlyUnlockedHeroes: string[] = [];
+  let rescueBonusTokens = 0;
 
   if (input.gameId === 'deadblock-outpost') {
     const nights = input.nightsSurvived || 0;
@@ -1027,11 +1038,36 @@ export function recordArcadeRun(input: {
       state.supplies.medkit = (state.supplies.medkit || 0) + 1;
       suppliesEarned.push({ id: 'medkit', qty: 1 });
     }
-    const rescueText =
-      input.rescuedNames && input.rescuedNames.length > 0
-        ? ` Rescued ${input.rescuedNames.slice(0, 3).join(', ')}!`
-        : '';
-    emitWorldTicker(`🗼 Survived Night ${nights} at Deadblock Outpost!${rescueText}`);
+
+    // Unlock rescued Hero Sprites directly into the Living Sanctuary (if Night 1+ survived or extracted!)
+    if ((nights >= 1 || input.extracted) && input.rescuedIds && input.rescuedIds.length > 0) {
+      const uniqueIds = Array.from(new Set(input.rescuedIds));
+      for (const sid of uniqueIds) {
+        const res = unlockRescuedSprite(sid);
+        const sp = getSpriteById(sid);
+        if (res.isNew) {
+          newlyUnlockedHeroes.push(sp?.name ?? sid);
+        } else if (res.bonusTokens > 0) {
+          rescueBonusTokens += res.bonusTokens;
+        }
+      }
+    }
+
+    if (newlyUnlockedHeroes.length > 0) {
+      emitWorldTicker(
+        `🎉 Rescued ${newlyUnlockedHeroes.slice(0, 3).join(', ')} joined the Living Sanctuary!`
+      );
+    } else if (rescueBonusTokens > 0) {
+      emitWorldTicker(
+        `🗼 Survived Night ${nights} at Deadblock Outpost · +${rescueBonusTokens}T Hero Shard Bonus!`
+      );
+    } else {
+      const rescueText =
+        input.rescuedNames && input.rescuedNames.length > 0
+          ? ` Rescued ${input.rescuedNames.slice(0, 3).join(', ')}!`
+          : '';
+      emitWorldTicker(`🗼 Survived Night ${nights} at Deadblock Outpost!${rescueText}`);
+    }
   }
 
   let boxEarned: LootBoxTier | null = null;
@@ -1059,6 +1095,8 @@ export function recordArcadeRun(input: {
     boxEarned,
     suppliesEarned,
     rescuedNames: input.rescuedNames,
+    newlyUnlockedHeroes: newlyUnlockedHeroes.length > 0 ? newlyUnlockedHeroes : undefined,
+    rescueBonusTokens: rescueBonusTokens > 0 ? rescueBonusTokens : undefined,
     unlockedAwards,
     economy: saved,
   };
@@ -1205,7 +1243,7 @@ export function openLootBox(tier: LootBoxTier): LootBoxDropResult {
 }
 
 // =========================================================================
-// SHOP HELPERS (USED ON /prizes GEAR & SUPPLY SHOP!)
+// SHOP HELPERS (USED ON /vault ARMORY & VAULT SHOP!)
 // =========================================================================
 export function getFeaturedShopGear(): GearItem[] {
   const daySeed = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
@@ -1461,4 +1499,84 @@ export function getDailyOperationSpec(dateKey = getUtcDateKey(0)): DailyOperatio
     codename: `OP-${p}-${s}`,
     ...mod,
   };
+}
+
+// =========================================================================
+// PHASE 4: WINGMAN SQUAD ASSIGNMENT & ONBOARDING REWARDS
+// =========================================================================
+export function setWingmanIds(ids: string[]): ArcadeEconomyState {
+  const state = readEconomy();
+  const clean = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))).slice(0, 2);
+  state.wingmanIds = clean;
+  return saveEconomy(state);
+}
+
+/**
+ * Returns up to 2 unlocked Wingman Hero Sprites (excluding the active Hero):
+ * honors manually assigned wingmen first, then auto-picks highest-geared unlocked heroes!
+ */
+export function getActiveWingmen(
+  activeHeroId: string,
+  wallet: VibeWallet | null,
+  econ: ArcadeEconomyState | null
+): ArcadeSprite[] {
+  if (!wallet || !econ) return [];
+  const seenResolved = new Set<string>([activeHeroId]);
+  const unlockedSprites: ArcadeSprite[] = [];
+  for (const id of Object.keys(wallet.unlocked)) {
+    const sp = getSpriteById(id);
+    if (sp && !seenResolved.has(sp.id)) {
+      seenResolved.add(sp.id);
+      unlockedSprites.push(sp);
+    }
+  }
+  if (unlockedSprites.length === 0) return [];
+
+  const scoreSprite = (sp: ArcadeSprite) => {
+    const st = computeSpriteGearStats(getSpriteLoadout(sp.id, econ));
+    return st.equippedCount * 100 + st.defense + st.warmth + st.speedPct + st.miningPct;
+  };
+
+  const chosen: ArcadeSprite[] = [];
+  const seen = new Set<string>([activeHeroId]);
+  for (const wid of econ.wingmanIds ?? []) {
+    const sp = getSpriteById(wid);
+    if (!sp || seen.has(sp.id) || !unlockedSprites.some((u) => u.id === sp.id)) continue;
+    chosen.push(sp);
+    seen.add(sp.id);
+    if (chosen.length >= 2) break;
+  }
+
+  if (chosen.length < 2) {
+    const ranked = [...unlockedSprites]
+      .filter((sp) => !seen.has(sp.id))
+      .sort((a, b) => scoreSprite(b) - scoreSprite(a));
+    for (const sp of ranked) {
+      chosen.push(sp);
+      seen.add(sp.id);
+      if (chosen.length >= 2) break;
+    }
+  }
+  return chosen;
+}
+
+export function grantOnboardingStarterCrate(): ArcadeEconomyState {
+  const state = readEconomy();
+  const totalBoxes = getTotalUnopenedBoxes(state);
+  const ownedGearCount = Object.keys(state.ownedGear).length;
+  if (totalBoxes === 0 && ownedGearCount <= 2) {
+    state.lootBoxes.common = (state.lootBoxes.common || 0) + 1;
+    return saveEconomy(state);
+  }
+  return state;
+}
+
+export function claimOnboardingReward(): { tokensAwarded: number; wallet: VibeWallet; economy: ArcadeEconomyState } {
+  const tokensAwarded = 100;
+  const wallet = awardVibeTokens(tokensAwarded);
+  const state = readEconomy();
+  state.points += 150;
+  const saved = saveEconomy(state);
+  emitWorldTicker('🎓 Onboarding Complete! +100 Vibe Tokens awarded — welcome to VibeArcade!');
+  return { tokensAwarded, wallet, economy: saved };
 }

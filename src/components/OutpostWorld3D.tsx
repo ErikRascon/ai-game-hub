@@ -35,6 +35,9 @@ export interface OutpostSpriteSnap {
   x: number;
   y: number;
   facing?: 1 | -1;
+  loadout?: SpriteGearLoadout;
+  isWingman?: boolean;
+  dazed?: boolean;
 }
 
 export interface OutpostZombieSnap {
@@ -967,12 +970,14 @@ function SpritePool3D({
   maxSlots: number;
 }) {
   const meshesRef = useRef<Array<THREE.Group | null>>([]);
+  const ringMatsRef = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
+  const frameRef = useRef(0);
   const pool = useMemo(
     () =>
       Array.from({ length: maxSlots }, () => {
         const c = document.createElement('canvas');
-        c.width = 128;
-        c.height = 128;
+        c.width = 160;
+        c.height = 160;
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.minFilter = THREE.LinearFilter;
@@ -980,7 +985,7 @@ function SpritePool3D({
         const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
         depthMat.map = tex;
         depthMat.alphaTest = 0.35;
-        return { ctx: c.getContext('2d'), tex, depthMat, lastId: '', imgLoaded: false };
+        return { ctx: c.getContext('2d'), tex, depthMat, lastId: '', imgLoaded: false, lastFacing: 1 as 1 | -1 };
       }),
     [maxSlots]
   );
@@ -998,6 +1003,7 @@ function SpritePool3D({
   useFrame(() => {
     const st = stateRef.current;
     if (!st) return;
+    frameRef.current += 1;
     const list = kind === 'squad' ? st.squad : st.stranded;
     const t = st.elapsed;
     for (let i = 0; i < maxSlots; i++) {
@@ -1009,23 +1015,39 @@ function SpritePool3D({
         continue;
       }
       grp.visible = true;
-      const bob = Math.abs(Math.sin(t * 6 + i)) * 0.14;
+      const bob = item.dazed ? 0 : Math.abs(Math.sin(t * 6 + i)) * 0.14;
       grp.position.set(toWorldX(item.x), bob, toWorldZ(item.y));
+
+      // Color wingmen gold-amber, rescued survivors emerald, stranded crimson!
+      const rMat = ringMatsRef.current[i];
+      if (rMat) {
+        if (kind === 'stranded') rMat.color.setRGB(2.4, 0.35, 0.65);
+        else if (item.dazed) rMat.color.setRGB(1.6, 0.5, 0.5);
+        else if (item.isWingman) rMat.color.setRGB(2.35, 1.8, 0.35);
+        else rMat.color.setRGB(0.35, 2.0, 1.25);
+      }
 
       const p = pool[i];
       const loaded = Boolean(item.img && item.img.complete && item.img.naturalWidth > 0);
-      if (p.ctx && (p.lastId !== item.id || (loaded && !p.imgLoaded))) {
+      const facing = item.facing ?? 1;
+      const animTick = item.isWingman && frameRef.current % 5 === i % 5;
+      if (p.ctx && (p.lastId !== item.id || (loaded && !p.imgLoaded) || p.lastFacing !== facing || animTick)) {
         p.lastId = item.id;
         p.imgLoaded = loaded;
-        p.ctx.clearRect(0, 0, 128, 128);
+        p.lastFacing = facing;
+        p.ctx.clearRect(0, 0, 160, 160);
         drawArticulatedSpriteWithGear(p.ctx, item.sprite, item.img, {
-          x: 64,
-          y: 112,
-          size: 84,
-          facing: item.facing ?? 1,
-          elapsed: 0,
-          happyEyes: kind === 'squad',
-          surprised: kind === 'stranded',
+          x: 80,
+          y: 138,
+          size: item.isWingman ? 104 : 96,
+          facing,
+          elapsed: t,
+          walkPhase: t * 8 + i,
+          moving: kind === 'squad' && !item.dazed,
+          happyEyes: kind === 'squad' && !item.dazed,
+          surprised: kind === 'stranded' || Boolean(item.dazed),
+          battleBrows: Boolean(item.isWingman && st.nightMode && !item.dazed),
+          loadout: item.loadout,
         });
         p.tex.needsUpdate = true;
       }
@@ -1044,13 +1066,13 @@ function SpritePool3D({
             meshesRef.current[i] = el;
           }}
         >
-          <mesh position={[0, 1.05, 0]} rotation={[-0.25, 0, 0]} castShadow customDepthMaterial={p.depthMat}>
-            <planeGeometry args={[2.1, 2.1]} />
+          <mesh position={[0, 1.15, 0]} rotation={[-0.25, 0, 0]} castShadow customDepthMaterial={p.depthMat}>
+            <planeGeometry args={[2.3, 2.3]} />
             <meshStandardMaterial
               map={p.tex}
               emissiveMap={p.tex}
               emissive="#ffffff"
-              emissiveIntensity={0.62}
+              emissiveIntensity={0.65}
               transparent
               alphaTest={0.08}
               side={THREE.DoubleSide}
@@ -1058,8 +1080,16 @@ function SpritePool3D({
             />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-            <ringGeometry args={[0.48, 0.6, 20]} />
-            <meshBasicMaterial color={ringColor} transparent opacity={0.8} toneMapped={false} />
+            <ringGeometry args={[0.48, 0.62, 24]} />
+            <meshBasicMaterial
+              ref={(el) => {
+                ringMatsRef.current[i] = el;
+              }}
+              color={ringColor}
+              transparent
+              opacity={0.82}
+              toneMapped={false}
+            />
           </mesh>
         </group>
       ))}

@@ -7,10 +7,11 @@ import DeadblockOutpostGame from './DeadblockOutpostGame';
 
 interface Props {
   gameId: WorldPortalId | null;
+  initialDailyOp?: boolean;
   onClose: () => void;
 }
 
-export default function GameTheaterModal({ gameId, onClose }: Props) {
+export default function GameTheaterModal({ gameId, initialDailyOp = false, onClose }: Props) {
   useEffect(() => {
     if (!gameId) return;
     const onKey = (e: KeyboardEvent) => {
@@ -86,7 +87,7 @@ export default function GameTheaterModal({ gameId, onClose }: Props) {
             </div>
 
             <div className="flex-1 overflow-y-auto p-2.5 sm:p-4">
-              <DeadblockOutpostGame />
+              <DeadblockOutpostGame initialDailyOp={initialDailyOp} />
             </div>
           </motion.div>
         </motion.div>

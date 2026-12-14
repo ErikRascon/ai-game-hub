@@ -418,7 +418,7 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     name: 'Aegis Wings',
     slot: 'back',
     rarity: 'holo_gold',
-    description: 'Radiant sanctuary pinions dropped by Crypt Floor Bosses.',
+    description: 'Radiant sanctuary pinions dropped by Apex Siege Bosses.',
     primaryColor: '#38bdf8',
     secondaryColor: '#fef08a',
     accentColor: '#fbbf24',
@@ -684,7 +684,7 @@ export function computeSpriteGearStats(loadout?: SpriteGearLoadout | null): Gear
 
 // =========================================================================
 // SHARED 5-SLOT VISUAL GEAR + ARTICULATED SPRITE CANVAS RENDERER
-// Used identically in Sprite World, Wardrobe Preview, CRT Overload & Turf Blitz!
+// Used identically in Living Sanctuary, 3D Vault Wardrobe & Deadblock Outpost!
 // =========================================================================
 export interface SpriteRenderOptions {
   x: number;

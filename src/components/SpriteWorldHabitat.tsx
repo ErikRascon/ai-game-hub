@@ -129,6 +129,8 @@ import LootBoxModal from './LootBoxModal';
 import GameTheaterModal from './GameTheaterModal';
 import HuntBountyPanel from './HuntBountyPanel';
 import DailyDropModal from './DailyDropModal';
+import DailyOpModal from './DailyOpModal';
+import OnboardingBanner, { resetOnboardingGuide } from './OnboardingBanner';
 
 // Lazy-loaded HD-2D 3D Diorama so Three.js + R3F + Postprocessing never block initial paint!
 const World3D = lazy(() => import('./three/World3D'));
@@ -210,8 +212,12 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   const [wardrobeSpriteId, setWardrobeSpriteId] = useState<string | null>(null);
   const [lootBoxOpen, setLootBoxOpen] = useState(false);
   const [theaterGame, setTheaterGame] = useState<WorldPortalId | null>(null);
+  const [theaterDailyOp, setTheaterDailyOp] = useState(false);
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const [dailyDropOpen, setDailyDropOpen] = useState(false);
+  const [dailyOpModalOpen, setDailyOpModalOpen] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<0 | 1 | 2 | 3>(0);
+  const [onboardingReplayTick, setOnboardingReplayTick] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toysOpen, setToysOpen] = useState(false);
   const [expeditionsOpen, setExpeditionsOpen] = useState(false);
@@ -895,15 +901,24 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       return;
     }
 
-    // 1. Click Diegetic World Portal -> 3D selection ring + Launch Flagship Game in Theater Overlay!
+    // 1. Click Interactive 3D Landmark -> Outpost Drop Gate / 3D Vault Beacon / Daily Op Holoboard!
     const portalHit = hitTestPortal(worldX, py, rect.height);
     if (portalHit) {
       const portalObj = getWorldPortals(biomeRef.current).find((p) => p.id === portalHit);
       if (portalObj) {
         triggerClickRing(portalObj.x, portalObj.ny * rect.height, portalObj.accent, true);
       }
-      playSfx('portal');
-      setTheaterGame(portalHit);
+      if (portalHit === 'vault-beacon') {
+        playSfx('ui_equip');
+        setLootBoxOpen(true);
+      } else if (portalHit === 'daily-holoboard') {
+        playSfx('select_ring');
+        setDailyOpModalOpen(true);
+      } else {
+        playSfx('portal');
+        setTheaterDailyOp(false);
+        setTheaterGame('deadblock-outpost');
+      }
       return;
     }
 
@@ -1334,7 +1349,39 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       ctx!.fill();
       ctx!.globalAlpha = 1;
 
-      if (isShip) {
+      if (p.id === 'vault-beacon') {
+        // 3D Vault Beacon Obelisk (2D Fallback)
+        ctx!.fillStyle = '#161d34';
+        ctx!.strokeStyle = isHov ? '#67e8f9' : '#22d3ee';
+        ctx!.lineWidth = 2.5;
+        ctx!.beginPath();
+        ctx!.roundRect(x - 24, y - 24, 48, 26, 6);
+        ctx!.fill();
+        ctx!.stroke();
+        const bobY = y - 54 + Math.sin(t * 3.5) * 4;
+        ctx!.fillStyle = '#22d3ee';
+        ctx!.beginPath();
+        ctx!.moveTo(x, bobY - 16);
+        ctx!.lineTo(x + 14, bobY);
+        ctx!.lineTo(x, bobY + 16);
+        ctx!.lineTo(x - 14, bobY);
+        ctx!.closePath();
+        ctx!.fill();
+      } else if (p.id === 'daily-holoboard') {
+        // Daily Op Holoboard (2D Fallback)
+        ctx!.fillStyle = '#1e293b';
+        ctx!.fillRect(x - 28, y - 62, 6, 64);
+        ctx!.fillRect(x + 22, y - 62, 6, 64);
+        ctx!.fillStyle = '#11162b';
+        ctx!.strokeStyle = isHov ? '#e9d5ff' : '#a855f7';
+        ctx!.lineWidth = 2.5;
+        ctx!.beginPath();
+        ctx!.roundRect(x - 34, y - 68, 68, 38, 6);
+        ctx!.fill();
+        ctx!.stroke();
+        ctx!.fillStyle = 'rgba(168, 85, 247, 0.55)';
+        ctx!.fillRect(x - 28, y - 62, 56, 26);
+      } else if (isShip) {
         // Drop Pod Airlock Bay (Deadblock Outpost Flagship Portal)
         ctx!.fillStyle = '#1e293b';
         ctx!.strokeStyle = isHov ? '#fef08a' : '#f59e0b';
@@ -1352,7 +1399,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         ctx!.arc(x, y - 62, 5.5, 0, Math.PI * 2);
         ctx!.fill();
       } else {
-        // Quarantine Watchtower (Deadblock Outpost Flagship Portal)
+        // Outpost Drop Gate Watchtower (Deadblock Outpost Flagship Portal)
         ctx!.strokeStyle = '#78350f';
         ctx!.lineWidth = 4.5;
         ctx!.beginPath();
@@ -1383,7 +1430,13 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       // Crisp Floating Nameplate Pill!
       const plateY = y - 86 + (isHov ? -4 : pulse * 0.35);
       ctx!.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
-      const label = isHov ? `▶ Play ${p.subtitle.split(' · ')[0]}` : `${p.minimapIcon} ${p.name}`;
+      const label = isHov
+        ? p.id === 'vault-beacon'
+          ? '▶ Open 3D Vault'
+          : p.id === 'daily-holoboard'
+            ? '▶ Daily Op & Ranks'
+            : '▶ Play Deadblock Outpost'
+        : `${p.minimapIcon} ${p.name}`;
       const pw = Math.max(88, ctx!.measureText(label).width + 20);
       ctx!.fillStyle = isHov ? p.accent : 'rgba(13, 10, 34, 0.92)';
       ctx!.strokeStyle = p.accent;
@@ -1807,7 +1860,13 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           const plateY = y - 92 + (isHov ? -4 : pulse * 0.35);
           ctx.save();
           ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
-          const label = isHov ? `▶ Play ${p.subtitle.split(' · ')[0]}` : `${p.minimapIcon} ${p.name}`;
+          const label = isHov
+            ? p.id === 'vault-beacon'
+              ? '▶ Open 3D Vault'
+              : p.id === 'daily-holoboard'
+                ? '▶ Daily Op & Ranks'
+                : '▶ Play Deadblock Outpost'
+            : `${p.minimapIcon} ${p.name}`;
           const pw = Math.max(92, ctx.measureText(label).width + 22);
           ctx.fillStyle = isHov ? p.accent : 'rgba(10, 9, 28, 0.9)';
           ctx.strokeStyle = p.accent;
@@ -2427,6 +2486,32 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                     {dailyStatus?.canClaim ? `Day ${dailyStatus.nextDayNum}!` : `${dailyStatus?.currentStreak ?? 0}d`}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDailyOpModalOpen(true);
+                    playSfx('select_ring');
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-violet-200 transition hover:bg-white/10"
+                >
+                  <span>Daily Op Holoboard</span>
+                  <span className="rounded-full bg-violet-400/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-violet-200">
+                    D1 LIVE
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetOnboardingGuide();
+                    setOnboardingReplayTick((n) => n + 1);
+                    setMenuOpen(false);
+                    playSfx('ui_click');
+                  }}
+                  className="block w-full rounded-xl px-2.5 py-2 text-left text-xs font-bold text-cyan-200 transition hover:bg-white/10"
+                >
+                  Replay Quick Start Guide
+                </button>
                 <div className="mt-1.5 border-t border-white/10 pt-2">
                   <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
                     Camera Rig
@@ -2575,7 +2660,25 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         </button>
       </div>
 
-      {isFreeStarterEligible && (
+      {/* 3-STEP FIRST-VISIT QUICK START ONBOARDING BANNER */}
+      <OnboardingBanner
+        economy={economy}
+        hydrated={hydrated}
+        hidden={Boolean(showStarterModal || lootBoxOpen || wardrobeOpen || theaterGame || dailyDropOpen || dailyOpModalOpen)}
+        replayTick={onboardingReplayTick}
+        onOpenVault={() => setLootBoxOpen(true)}
+        onOpenWardrobe={() => {
+          setWardrobeSpriteId(equippedSprite.id);
+          setWardrobeOpen(true);
+        }}
+        onDeployOutpost={() => {
+          setTheaterDailyOp(false);
+          setTheaterGame('deadblock-outpost');
+        }}
+        onStepChange={setOnboardingStep}
+      />
+
+      {isFreeStarterEligible && onboardingStep === 0 && (
         <button
           type="button"
           onClick={() => setShowStarterModal(true)}
@@ -2659,7 +2762,11 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           type="button"
           onClick={() => setLootBoxOpen(true)}
           aria-label="Open 3D Loot Vault"
-          className="relative inline-flex items-center gap-1.5 rounded-2xl border border-amber-300/55 bg-[#1a133e]/85 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-xl backdrop-blur-xl transition hover:border-amber-200"
+          className={`relative inline-flex items-center gap-1.5 rounded-2xl border bg-[#1a133e]/85 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-xl backdrop-blur-xl transition hover:border-amber-200 ${
+            onboardingStep === 1
+              ? 'border-amber-300 ring-2 ring-amber-300/80 ring-offset-2 ring-offset-[#0a0720]'
+              : 'border-amber-300/55'
+          }`}
         >
           {totalUnopenedBoxes > 0 && (
             <span className="absolute -right-1 -top-1 flex h-3 w-3">
@@ -2689,9 +2796,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         </button>
       </div>
 
-      {/* TOGGLEABLE INTERACTIVE MINIMAP (BELOW TOP-RIGHT!) */}
+      {/* TOGGLEABLE INTERACTIVE MINIMAP (BELOW TOP-RIGHT ON SM+!) */}
       {minimapOpen && (
-        <div className="absolute right-3 top-16 z-20 overflow-hidden rounded-2xl border border-white/20 bg-[#0e0b28]/82 p-1.5 shadow-2xl backdrop-blur-xl">
+        <div className="absolute right-3 top-16 z-20 hidden overflow-hidden rounded-2xl border border-white/20 bg-[#0e0b28]/82 p-1.5 shadow-2xl backdrop-blur-xl sm:block">
           <canvas
             ref={minimapRef}
             onClick={handleMinimapClick}
@@ -2854,7 +2961,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
             onClick={() => { setExpeditionsOpen((v) => !v); setToysOpen(false); }}
             aria-label="Play Deadblock Outpost"
             title="Play Deadblock Outpost"
-            className="btn-arcade btn-arcade-gold shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3"
+            className={`btn-arcade btn-arcade-gold shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3 ${
+              onboardingStep === 3 ? 'ring-2 ring-emerald-300 ring-offset-2 ring-offset-[#110d2e]' : ''
+            }`}
           >
             <Swords className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Play Outpost</span>
@@ -2871,17 +2980,31 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                 <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
                   Flagship Survival Mode
                 </div>
-                {getWorldPortals(biome).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => { playSfx('portal'); setExpeditionsOpen(false); setTheaterGame(p.id); }}
-                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
-                  >
-                    <span>{p.minimapIcon} Quick Theater</span>
-                    <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">{p.badge}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('portal');
+                    setExpeditionsOpen(false);
+                    setTheaterDailyOp(false);
+                    setTheaterGame('deadblock-outpost');
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white transition hover:bg-white/12"
+                >
+                  <span>{biome === 'starship' ? '🚀' : '🗼'} Quick Theater</span>
+                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">FLAGSHIP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('select_ring');
+                    setExpeditionsOpen(false);
+                    setDailyOpModalOpen(true);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-violet-100 transition hover:bg-white/12"
+                >
+                  <span>📡 Daily Op Holoboard</span>
+                  <span className="rounded-full bg-violet-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-violet-200">D1 RANKS</span>
+                </button>
                 <a href="/play" onClick={() => playSfx('portal')} className="mt-1 block rounded-xl border-t border-white/10 px-2.5 py-2 text-center text-[11px] font-extrabold text-emerald-300 hover:bg-white/10">
                   Full Client &amp; Leaderboard &rarr;
                 </a>
@@ -2896,7 +3019,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           onClick={() => { setWardrobeSpriteId(selectedSprite?.id ?? equippedSprite.id); setWardrobeOpen(true); }}
           aria-label="Deck Out Sprite Wardrobe"
           title="Deck Out"
-          className="btn-arcade btn-arcade-cyan shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3"
+          className={`btn-arcade btn-arcade-cyan shrink-0 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs sm:px-3 ${
+            onboardingStep === 2 ? 'ring-2 ring-cyan-300 ring-offset-2 ring-offset-[#110d2e]' : ''
+          }`}
         >
           <Shirt className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden sm:inline">Deck Out</span>
@@ -3043,7 +3168,22 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         onClose={() => setDailyDropOpen(false)}
         onOpenVault={() => setLootBoxOpen(true)}
       />
-      <GameTheaterModal gameId={theaterGame} onClose={() => setTheaterGame(null)} />
+      <DailyOpModal
+        open={dailyOpModalOpen}
+        onClose={() => setDailyOpModalOpen(false)}
+        onPlayDailyOp={() => {
+          setTheaterDailyOp(true);
+          setTheaterGame('deadblock-outpost');
+        }}
+      />
+      <GameTheaterModal
+        gameId={theaterGame}
+        initialDailyOp={theaterDailyOp}
+        onClose={() => {
+          setTheaterGame(null);
+          setTheaterDailyOp(false);
+        }}
+      />
     </div>
   );
 }

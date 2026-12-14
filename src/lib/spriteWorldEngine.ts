@@ -14,7 +14,7 @@ export type FaceMood = 'normal' | 'happy' | 'sleepy' | 'surprised';
 export type WeatherKind = 'clear' | 'rain' | 'blizzard' | 'heatwave';
 export type ZoneId = 'woods' | 'mine' | 'town' | 'camp' | 'turf';
 export type TimeOfDayPhase = 'day' | 'sunset' | 'night' | 'dawn';
-export type WorldPortalId = 'deadblock-outpost';
+export type WorldPortalId = 'deadblock-outpost' | 'vault-beacon' | 'daily-holoboard';
 
 export interface WorldPortalDef {
   id: WorldPortalId;
@@ -32,8 +32,8 @@ export interface WorldPortalDef {
 export const WORLD_PORTALS: readonly WorldPortalDef[] = [
   {
     id: 'deadblock-outpost',
-    name: 'Quarantine Tower',
-    subtitle: 'Deadblock Outpost · Survival',
+    name: 'Outpost Drop Gate',
+    subtitle: 'Deadblock Outpost · Play',
     badge: 'FLAGSHIP',
     x: 1035,
     ny: 0.64,
@@ -42,13 +42,37 @@ export const WORLD_PORTALS: readonly WorldPortalDef[] = [
     glow: 'rgba(245, 158, 11, 0.52)',
     minimapIcon: '🗼',
   },
+  {
+    id: 'vault-beacon',
+    name: '3D Vault Beacon',
+    subtitle: '3D Loot Vault · Open',
+    badge: 'VAULT',
+    x: 1620,
+    ny: 0.64,
+    zone: 'town',
+    accent: '#22d3ee',
+    glow: 'rgba(34, 211, 238, 0.52)',
+    minimapIcon: '🎁',
+  },
+  {
+    id: 'daily-holoboard',
+    name: 'Daily Op Holoboard',
+    subtitle: 'Daily Op & Ranks · View',
+    badge: 'DAILY OP',
+    x: 2145,
+    ny: 0.64,
+    zone: 'camp',
+    accent: '#a855f7',
+    glow: 'rgba(168, 85, 247, 0.52)',
+    minimapIcon: '📡',
+  },
 ];
 
 export const STARSHIP_PORTALS: readonly WorldPortalDef[] = [
   {
     id: 'deadblock-outpost',
     name: 'Drop Pod Airlock',
-    subtitle: 'Deadblock Outpost · Survival',
+    subtitle: 'Deadblock Outpost · Play',
     badge: 'DROP POD',
     x: 1035,
     ny: 0.64,
@@ -56,6 +80,30 @@ export const STARSHIP_PORTALS: readonly WorldPortalDef[] = [
     accent: '#f59e0b',
     glow: 'rgba(245, 158, 11, 0.55)',
     minimapIcon: '🚀',
+  },
+  {
+    id: 'vault-beacon',
+    name: 'Holo-Vault Beacon',
+    subtitle: '3D Loot Vault · Open',
+    badge: 'VAULT',
+    x: 1620,
+    ny: 0.64,
+    zone: 'town',
+    accent: '#22d3ee',
+    glow: 'rgba(34, 211, 238, 0.55)',
+    minimapIcon: '🎁',
+  },
+  {
+    id: 'daily-holoboard',
+    name: 'Daily Op Holoboard',
+    subtitle: 'Daily Op & Ranks · View',
+    badge: 'DAILY OP',
+    x: 2145,
+    ny: 0.64,
+    zone: 'camp',
+    accent: '#a855f7',
+    glow: 'rgba(168, 85, 247, 0.55)',
+    minimapIcon: '📡',
   },
 ];
 

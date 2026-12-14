@@ -597,19 +597,29 @@ function Portals3D({ ctl, layout }: { ctl: World3DControl; layout: WorldLayout }
   const lampRef = useRef<THREE.MeshStandardMaterial>(null);
   const glowRef = useRef<THREE.MeshStandardMaterial>(null);
   const sweepRef = useRef<THREE.Mesh>(null);
+  const vaultCoreRef = useRef<THREE.Mesh>(null);
+  const holoScreenRef = useRef<THREE.MeshStandardMaterial>(null);
 
   useFrame(() => {
     const t = ctl.getFlags().elapsed;
-    const hov = ctl.getFlags().hoveredPortal !== null;
+    const hovId = ctl.getFlags().hoveredPortal;
     if (lampRef.current) {
       lampRef.current.emissive.set(Math.sin(t * 7.5) > 0 ? '#f59e0b' : '#ef4444');
-      lampRef.current.emissiveIntensity = hov ? 3.4 : 2.2;
+      lampRef.current.emissiveIntensity = hovId === 'deadblock-outpost' ? 3.4 : 2.2;
     }
     if (glowRef.current) {
-      glowRef.current.emissiveIntensity = hov ? 3.0 : 1.75;
+      glowRef.current.emissiveIntensity = hovId === 'deadblock-outpost' ? 3.0 : 1.75;
     }
     if (sweepRef.current) {
       sweepRef.current.rotation.z = Math.sin(t * 1.7) * 0.48;
+    }
+    if (vaultCoreRef.current) {
+      vaultCoreRef.current.rotation.y = t * 1.8;
+      vaultCoreRef.current.rotation.x = Math.sin(t * 1.1) * 0.25;
+      vaultCoreRef.current.position.y = 54 + Math.sin(t * 3.4) * 5.5;
+    }
+    if (holoScreenRef.current) {
+      holoScreenRef.current.emissiveIntensity = (hovId === 'daily-holoboard' ? 2.8 : 1.7) + Math.sin(t * 5) * 0.25;
     }
   });
 
@@ -617,14 +627,77 @@ function Portals3D({ ctl, layout }: { ctl: World3DControl; layout: WorldLayout }
     <>
       {getWorldPortals(layout.biome).map((p) => {
         const z = p.ny * layout.h;
+
+        // 1. 3D VAULT BEACON — Hovering Holographic Loot Obelisk
+        if (p.id === 'vault-beacon') {
+          return (
+            <group key={p.id}>
+              {/* Armored Hexagonal Pedestal */}
+              <mesh position={[p.x, 12, z]} castShadow receiveShadow>
+                <cylinderGeometry args={[20, 28, 24, 6]} />
+                <meshStandardMaterial color="#161d34" metalness={0.78} roughness={0.3} />
+              </mesh>
+              <mesh position={[p.x, 25, z]}>
+                <cylinderGeometry args={[17, 17, 3, 6]} />
+                <meshBasicMaterial color={[0.4, 2.0, 2.4]} toneMapped={false} />
+              </mesh>
+              {/* Orbiting Hovering Holographic Crate Crystal */}
+              <mesh ref={vaultCoreRef} position={[p.x, 54, z]} castShadow>
+                <octahedronGeometry args={[16, 0]} />
+                <meshStandardMaterial
+                  color="#38bdf8"
+                  emissive="#22d3ee"
+                  emissiveIntensity={2.3}
+                  metalness={0.4}
+                  roughness={0.2}
+                  toneMapped={false}
+                />
+              </mesh>
+              {/* Glowing Floor Holo Ring (perspective ellipse!) */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.x, 1.6, z + 4]} scale={[1, 0.34, 1]}>
+                <ringGeometry args={[28, 37, 28]} />
+                <meshBasicMaterial color={[0.35, 1.9, 2.3]} transparent opacity={0.58} toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        }
+
+        // 2. DAILY OP HOLOBOARD — Twin-Pillar Sci-Fi Tactical Screen
+        if (p.id === 'daily-holoboard') {
+          return (
+            <group key={p.id}>
+              <Box x={p.x - 28} z={z} w={6} h={66} d={8} color="#1e293b" metalness={0.72} roughness={0.34} />
+              <Box x={p.x + 28} z={z} w={6} h={66} d={8} color="#1e293b" metalness={0.72} roughness={0.34} />
+              {/* Billboard Frame */}
+              <Box x={p.x} z={z - 1} w={68} h={40} d={7} y={32} color="#11162b" metalness={0.68} roughness={0.35} />
+              {/* Emissive Violet/Cyan Holographic Screen */}
+              <mesh position={[p.x, 52, z + 3]}>
+                <planeGeometry args={[58, 30]} />
+                <meshStandardMaterial
+                  ref={holoScreenRef}
+                  color="#c084fc"
+                  emissive="#a855f7"
+                  emissiveIntensity={1.85}
+                  toneMapped={false}
+                />
+              </mesh>
+              {/* Top Telemetry Antenna Bar */}
+              <Box x={p.x} z={z - 1} w={54} h={3.5} d={4} y={73} color="#22d3ee" emissive="#22d3ee" ei={2.0} cast={false} />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.x, 1.6, z + 4]} scale={[1, 0.34, 1]}>
+                <ringGeometry args={[30, 38, 28]} />
+                <meshBasicMaterial color={[1.5, 0.55, 2.3]} transparent opacity={0.55} toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        }
+
+        // 3. OUTPOST DROP GATE / DROP POD AIRLOCK (Deadblock Outpost Flagship Portal)
         return ship ? (
           <group key={p.id}>
-            {/* Drop Pod Airlock Frame */}
             <Box x={p.x} z={z} w={74} h={78} d={34} color="#161d34" metalness={0.75} roughness={0.32} />
             <Box x={p.x} z={z + 2} w={64} h={6} d={4} y={70} color="#f59e0b" emissive="#f59e0b" ei={1.8} cast={false} />
             <Box x={p.x} z={z + 1} w={42} h={50} d={3} y={4} color="#090d1e" emissive="#fbbf24" ei={1.1} cast={false} />
-            {/* Glowing Floor Airlock Ring */}
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.x, 1.5, z + 6]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.x, 1.5, z + 6]} scale={[1, 0.34, 1]}>
               <ringGeometry args={[32, 42, 32]} />
               <meshBasicMaterial color={[1.6, 0.95, 0.15]} transparent opacity={0.55} toneMapped={false} />
             </mesh>
@@ -641,7 +714,6 @@ function Portals3D({ ctl, layout }: { ctl: World3DControl; layout: WorldLayout }
           </group>
         ) : (
           <group key={p.id}>
-            {/* Quarantine Watchtower Truss & Armored Cabin */}
             <Box x={p.x - 18} z={z} w={5.5} h={58} d={5.5} color="#78350f" />
             <Box x={p.x + 18} z={z} w={5.5} h={58} d={5.5} color="#78350f" />
             <Box x={p.x} z={z - 2} w={60} h={28} d={36} y={50} color="#1e293b" metalness={0.62} roughness={0.38} />
@@ -656,7 +728,6 @@ function Portals3D({ ctl, layout }: { ctl: World3DControl; layout: WorldLayout }
                 toneMapped={false}
               />
             </mesh>
-            {/* Sweeping Volumetric Watchtower Searchlight Cone */}
             <mesh ref={sweepRef} position={[p.x, 58, z + 10]}>
               <coneGeometry args={[36, 92, 16, 1, true]} />
               <meshBasicMaterial
@@ -668,7 +739,6 @@ function Portals3D({ ctl, layout }: { ctl: World3DControl; layout: WorldLayout }
                 toneMapped={false}
               />
             </mesh>
-            {/* Beacon Orb */}
             <mesh position={[p.x, 86, z - 2]}>
               <sphereGeometry args={[4.5, 10, 10]} />
               <meshStandardMaterial

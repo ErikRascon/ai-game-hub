@@ -17,6 +17,7 @@ import {
   Share2,
   Shield,
   Shirt,
+  Sparkles,
   Sun,
   Trophy,
   Users,
@@ -25,7 +26,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { ARCADE_SPRITES, FEATURED_HERO_ROSTER, getSpriteById, getSpriteSvgDataUri, type ArcadeSprite } from '../lib/sprites';
-import { GEAR_RARITY_META, computeSpriteGearStats, drawArticulatedSpriteWithGear } from '../lib/spriteGear';
+import { GEAR_RARITY_META, computeSpriteGearStats, drawArticulatedSpriteWithGear, type SpriteGearLoadout } from '../lib/spriteGear';
 import {
   BOUNTY_POOL,
   ECONOMY_EVENT,
@@ -33,6 +34,7 @@ import {
   SUPPLY_META,
   buyOutpostUpgrade,
   createSeededRng,
+  getActiveWingmen,
   getDailyOperationSpec,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
@@ -40,6 +42,7 @@ import {
   grantBossEncounterLoot,
   readEconomy,
   recordArcadeRun,
+  setWingmanIds,
   type ArcadeEconomyState,
   type BossLootResult,
   type GameRunSummary,
@@ -64,6 +67,7 @@ import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
 import type { Outpost3DStateRef } from './OutpostWorld3D';
 import HeroShareModal from './HeroShareModal';
 import LootBoxModal from './LootBoxModal';
+import SpriteAvatar from './SpriteAvatar';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 
 const OutpostWorld3D = lazy(() => import('./OutpostWorld3D'));
@@ -105,11 +109,21 @@ interface StrandedSprite {
 interface SquadMember {
   sprite: ArcadeSprite;
   img: HTMLImageElement;
+  loadout?: SpriteGearLoadout;
+  isWingman?: boolean;
   x: number;
   y: number;
   angle: number;
   fireCd: number;
   facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  dazedTimer: number;
+  speedMult: number;
+  fireRateMult: number;
+  dmgBonus: number;
+  miningPct: number;
+  warmth: number;
 }
 
 interface Zombie {
@@ -144,11 +158,15 @@ interface Popup {
   life: number;
 }
 
-export default function DeadblockOutpostGame() {
+export interface DeadblockOutpostGameProps {
+  initialDailyOp?: boolean;
+}
+
+export default function DeadblockOutpostGame({ initialDailyOp = false }: DeadblockOutpostGameProps = {}) {
   const dailySpec = useMemo(() => getDailyOperationSpec(), []);
 
   const [phase, setPhase] = useState<'ready' | 'playing' | 'dawn_break' | 'gameover'>('ready');
-  const [dailyOp, setDailyOp] = useState(false);
+  const [dailyOp, setDailyOp] = useState(initialDailyOp);
   const [dayNum, setDayNum] = useState(1);
   const [isNight, setIsNight] = useState(false);
   const [phaseTimer, setPhaseTimer] = useState(45);
@@ -221,6 +239,10 @@ export default function DeadblockOutpostGame() {
     try {
       const savedTag = window.localStorage.getItem('vibearcade_player_tag_v1');
       if (savedTag) setPlayerTag(savedTag);
+      if (initialDailyOp || new URLSearchParams(window.location.search).get('daily') === '1') {
+        setDailyOp(true);
+        dailyOpRef.current = true;
+      }
     } catch {}
 
     const sync = () => {
@@ -321,6 +343,51 @@ export default function DeadblockOutpostGame() {
     window.setTimeout(() => setTechMsg(''), 2200);
   }
 
+  const activeHero = useMemo(() => {
+    if (!wallet) return ARCADE_SPRITES[0];
+    return (
+      getSpriteById(wallet.equippedSpriteId) ??
+      getSpriteById(Object.keys(wallet.unlocked)[0]) ??
+      ARCADE_SPRITES[0]
+    );
+  }, [wallet]);
+
+  const unlockedWingmanCandidates = useMemo(() => {
+    if (!wallet) return [];
+    const seen = new Set<string>([activeHero.id]);
+    const list: ArcadeSprite[] = [];
+    for (const id of Object.keys(wallet.unlocked)) {
+      const sp = getSpriteById(id);
+      if (sp && !seen.has(sp.id)) {
+        seen.add(sp.id);
+        list.push(sp);
+      }
+    }
+    return list;
+  }, [wallet, activeHero.id]);
+
+  const activeWingmen = useMemo(
+    () => getActiveWingmen(activeHero.id, wallet, economy),
+    [activeHero.id, wallet, economy]
+  );
+
+  function handleCycleWingman(slotIndex: 0 | 1) {
+    if (unlockedWingmanCandidates.length === 0) return;
+    const currentIds = activeWingmen.map((w) => w.id);
+    const otherId = currentIds[slotIndex === 0 ? 1 : 0];
+    const pool = unlockedWingmanCandidates.filter((sp) => sp.id !== otherId);
+    if (pool.length === 0) return;
+    const curId = currentIds[slotIndex];
+    const curIdx = pool.findIndex((sp) => sp.id === curId);
+    const nextHero = pool[(curIdx + 1) % pool.length];
+    const nextIds = [...currentIds];
+    nextIds[slotIndex] = nextHero.id;
+    const updated = setWingmanIds(nextIds.filter(Boolean));
+    setEconomy(updated);
+    setRunSeed((n) => n + 1);
+    playSfx('ui_equip');
+  }
+
   function startRun(useDailyOp = dailyOp) {
     setDailyOp(useDailyOp);
     dailyOpRef.current = useDailyOp;
@@ -402,6 +469,41 @@ export default function DeadblockOutpostGame() {
     const shots: Shot[] = [];
     const popups: Popup[] = [];
 
+    // Deploy up to 2 Decked-Out Sanctuary Wingmen wearing their actual 5-slot visual gear!
+    const deployedWingmen = getActiveWingmen(sprite.id, wallet, econ);
+    let wingmanMiningPct = 0;
+    let wingmanWarmthTotal = 0;
+    deployedWingmen.forEach((wSprite, idx) => {
+      const wLoadout = getSpriteLoadout(wSprite.id, econ);
+      const wStats = computeSpriteGearStats(wLoadout);
+      wingmanMiningPct += wStats.miningPct;
+      wingmanWarmthTotal += wStats.warmth;
+      const wImg = new Image();
+      wImg.src = getSpriteSvgDataUri(wSprite);
+      const wMaxHp = 100 + wStats.defense * 2.5;
+      squad.push({
+        sprite: wSprite,
+        img: wImg,
+        loadout: wLoadout,
+        isWingman: true,
+        x: cx + (idx === 0 ? -56 : 56),
+        y: cy + 42,
+        angle: idx * Math.PI,
+        fireCd: 0.25,
+        facing: idx === 0 ? -1 : 1,
+        hp: wMaxHp,
+        maxHp: wMaxHp,
+        dazedTimer: 0,
+        speedMult: 1 + wStats.speedPct / 100,
+        fireRateMult: 1 + wStats.speedPct / 140,
+        dmgBonus: Math.round(wStats.defense * 0.35),
+        miningPct: wStats.miningPct,
+        warmth: wStats.warmth,
+      });
+    });
+    const wingmanSalvageMult = 1 + wingmanMiningPct * 0.005;
+    setSquadCount(squad.length);
+
     const player = {
       x: cx,
       y: cy + 44,
@@ -459,6 +561,7 @@ export default function DeadblockOutpostGame() {
     let builtCount = 0;
     let siegeBossDefeatedThisNight = false;
     let activeSiegeBossName = '';
+    let rescuedIds: string[] = [];
     let rescuedNames: string[] = [];
     let spawnCd = 1.2;
     let barricadeSfxCd = 0;
@@ -481,16 +584,20 @@ export default function DeadblockOutpostGame() {
           x: sx + (rng() - 0.5) * 36,
           y: sy + (rng() - 0.5) * 26,
           isCar: idx % 2 === 1,
-          wood: Math.round((10 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult),
-          scrap: Math.round((8 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult),
+          wood: Math.round((10 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult * wingmanSalvageMult),
+          scrap: Math.round((8 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult * wingmanSalvageMult),
           hasMedkit: idx === 0 || idx === 4,
         });
       });
 
-      // Spawn 1–2 Stranded Hero Sprites calling 🆘!
+      // Spawn 1–2 Stranded Hero Sprites calling 🆘 (preferring unowned Sanctuary Heroes in Standard runs!)
       const rescueCount = Math.min(2, 1 + (day % 2));
+      const activeIds = new Set([sprite.id, ...squad.map((m) => m.sprite.id)]);
+      const unownedPool = FEATURED_HERO_ROSTER.filter((h) => !wallet.unlocked[h.id] && !activeIds.has(h.id));
+      const heroPool = !isDaily && unownedPool.length >= 2 ? unownedPool : FEATURED_HERO_ROSTER.filter((h) => !activeIds.has(h.id));
+      const pickPool = heroPool.length > 0 ? heroPool : FEATURED_HERO_ROSTER;
       for (let r = 0; r < rescueCount; r++) {
-        const pick = FEATURED_HERO_ROSTER[Math.floor(rng() * FEATURED_HERO_ROSTER.length)] ?? ARCADE_SPRITES[0];
+        const pick = pickPool[Math.floor(rng() * pickPool.length)] ?? ARCADE_SPRITES[0];
         const img = new Image();
         img.src = getSpriteSvgDataUri(pick);
         const angle = rng() * Math.PI * 2;
@@ -506,21 +613,24 @@ export default function DeadblockOutpostGame() {
 
     populateDayLootAndSurvivors(1);
 
-    function finishRun() {
+    function finishRun(extracted = false) {
       if (phaseRef.current === 'gameover') return;
       phaseRef.current = 'gameover';
       const finalScore = Math.round((curScore + nightsCleared * 260 + rescuedNames.length * 120) * scoreBonusMult);
       const res = recordArcadeRun({
         gameId: 'deadblock-outpost',
         score: finalScore,
+        extracted,
         nightsSurvived: nightsCleared,
         spritesRescued: rescuedNames.length,
+        rescuedIds,
         rescuedNames,
         structuresBuilt: builtCount,
       });
       setNightsSurvivedRun(nightsCleared);
       setSummary(res);
       setEconomy(res.economy);
+      setWallet(readWallet());
       setPhase('gameover');
       window.postMessage(
         {
@@ -602,7 +712,7 @@ export default function DeadblockOutpostGame() {
     actionsRef.current = {
       buildStructure,
       startNextDay,
-      extractNow: finishRun,
+      extractNow: () => finishRun(true),
       skipToNight: () => {
         if (!nightMode && phaseRef.current === 'playing') {
           timer = 0.1;
@@ -745,10 +855,10 @@ export default function DeadblockOutpostGame() {
         }
         player.walkPhase += dt * (Math.hypot(player.vx, player.vy) > 12 ? 15 : 3);
 
-        // Warmth Beacon + Base Campfire gentle night regen
+        // Warmth Beacon + Base Campfire + Wingman Warmth Gear gentle regen
         const beaconCount = pads.filter((p) => p.kind === 'beacon').length;
         if (Math.hypot(player.x - cx, player.y - cy) < 120 && player.hp < player.maxHp) {
-          player.hp = Math.min(player.maxHp, player.hp + (3 + beaconCount * 4 + gearStats.warmth * 0.12) * dt);
+          player.hp = Math.min(player.maxHp, player.hp + (3 + beaconCount * 4 + gearStats.warmth * 0.12 + wingmanWarmthTotal * 0.08) * dt);
           setHp(Math.round(player.hp));
         }
 
@@ -772,20 +882,34 @@ export default function DeadblockOutpostGame() {
           }
         }
 
-        // Rescue Stranded Sprites (`🆘`) -> Immediately join Survivor Squad!
+        // Rescue Stranded Sprites (`🆘`) -> Immediately join Survivor Squad & unlock on extraction/dawn!
         for (let i = stranded.length - 1; i >= 0; i--) {
           const st = stranded[i];
           if (Math.hypot(player.x - st.x, player.y - st.y) < 42) {
             stranded.splice(i, 1);
+            const rLoadout = getSpriteLoadout(st.sprite.id, econ);
+            const rStats = computeSpriteGearStats(rLoadout);
+            const rMaxHp = 90 + rStats.defense * 2;
             squad.push({
               sprite: st.sprite,
               img: st.img,
+              loadout: rLoadout,
+              isWingman: false,
               x: st.x,
               y: st.y,
               angle: (squad.length * Math.PI * 2) / 5,
               fireCd: 0.4,
               facing: 1,
+              hp: rMaxHp,
+              maxHp: rMaxHp,
+              dazedTimer: 0,
+              speedMult: 1 + rStats.speedPct / 100,
+              fireRateMult: 1 + rStats.speedPct / 150,
+              dmgBonus: Math.round(rStats.defense * 0.25),
+              miningPct: rStats.miningPct,
+              warmth: rStats.warmth,
             });
+            rescuedIds.push(st.sprite.id);
             rescuedNames.push(st.sprite.name);
             setSquadCount(squad.length);
             curScore += 140;
@@ -813,24 +937,53 @@ export default function DeadblockOutpostGame() {
           }
         }
 
-        // Rescued Squad Patrol, Shoot Zombies & Repair Barricades!
+        // Deployed Wingmen & Rescued Squad Patrol, Shoot Zombies & Repair Barricades!
         squad.forEach((m, idx) => {
-          m.angle += dt * 0.7;
-          const tx = cx + Math.cos(m.angle + idx) * 76;
-          const ty = cy + Math.sin(m.angle + idx) * 60;
+          if (m.dazedTimer > 0) {
+            m.dazedTimer -= dt;
+            if (m.dazedTimer <= 0) {
+              m.hp = m.maxHp;
+              popups.push({ x: m.x, y: m.y - 22, text: `${m.sprite.name} BACK UP!`, color: '#fde047', life: 1.0 });
+            }
+            return;
+          }
+          // Gentle regen near campfire
+          if (Math.hypot(m.x - cx, m.y - cy) < 130 && m.hp < m.maxHp) {
+            m.hp = Math.min(m.maxHp, m.hp + (4 + m.warmth * 0.15) * dt);
+          }
+
+          m.angle += dt * (m.isWingman ? 0.85 : 0.7) * m.speedMult;
+          const anchorX = m.isWingman ? (player.x * 0.45 + cx * 0.55) : cx;
+          const anchorY = m.isWingman ? (player.y * 0.45 + cy * 0.55) : cy;
+          const orbitR = m.isWingman ? 64 : 80;
+          const tx = Math.max(44, Math.min(W - 44, anchorX + Math.cos(m.angle + idx * 2.1) * orbitR));
+          const ty = Math.max(44, Math.min(H - 44, anchorY + Math.sin(m.angle + idx * 2.1) * (orbitR * 0.78)));
           const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1;
-          if (d > 8) { m.x += (dx / d) * 145 * dt; m.y += (dy / d) * 145 * dt; m.facing = dx >= 0 ? 1 : -1; }
+          if (d > 8) {
+            const spd = 155 * m.speedMult;
+            m.x += (dx / d) * spd * dt;
+            m.y += (dy / d) * spd * dt;
+            m.facing = dx >= 0 ? 1 : -1;
+          }
           // Repair damaged barricades passively!
           const dmgPad = pads.find((p) => p.kind && p.hp < p.maxHp);
-          if (dmgPad) dmgPad.hp = Math.min(dmgPad.maxHp, dmgPad.hp + 5 * dt);
+          if (dmgPad) dmgPad.hp = Math.min(dmgPad.maxHp, dmgPad.hp + (m.isWingman ? 7 : 5) * dt);
 
           m.fireCd -= dt;
           if (m.fireCd <= 0 && zombies.length > 0) {
             const z = [...zombies].sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
-            if (Math.hypot(z.x - m.x, z.y - m.y) < 280) {
-              m.fireCd = 0.62;
+            if (Math.hypot(z.x - m.x, z.y - m.y) < (m.isWingman ? 310 : 280)) {
+              m.fireCd = Math.max(0.24, (m.isWingman ? 0.52 : 0.62) / m.fireRateMult);
               const ang = Math.atan2(z.y - m.y, z.x - m.x);
-              shots.push({ x: m.x, y: m.y - 10, vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440, color: '#38bdf8', dmg: Math.round(14 * squadDmgMult), life: 0.75 });
+              shots.push({
+                x: m.x,
+                y: m.y - 10,
+                vx: Math.cos(ang) * 460,
+                vy: Math.sin(ang) * 460,
+                color: m.isWingman ? '#fbbf24' : '#38bdf8',
+                dmg: Math.round(((m.isWingman ? 16 : 14) + m.dmgBonus) * squadDmgMult),
+                life: 0.78,
+              });
             }
           }
         });
@@ -915,6 +1068,19 @@ export default function DeadblockOutpostGame() {
             z.y += (dy / dBase) * z.speed * dt;
           }
 
+          // Hit Wingman / Squad (non-permadeath brief daze recovery!)
+          for (const m of squad) {
+            if (m.dazedTimer > 0) continue;
+            if (Math.hypot(m.x - z.x, m.y - z.y) < z.r + 16) {
+              m.hp -= (isSiegeBoss ? 18 : 10) * dt;
+              if (m.hp <= 0) {
+                m.hp = 0;
+                m.dazedTimer = 5.5;
+                popups.push({ x: m.x, y: m.y - 24, text: `💫 ${m.sprite.name} DAZED`, color: '#fb7185', life: 1.2 });
+              }
+            }
+          }
+
           // Hit Player
           if (player.invuln <= 0 && Math.hypot(player.x - z.x, player.y - z.y) < z.r + 18) {
             const taken = Math.max(3, Math.round((isSiegeBoss ? 22 : 12) * (1 - player.armorPct)));
@@ -990,6 +1156,9 @@ export default function DeadblockOutpostGame() {
           x: m.x,
           y: m.y,
           facing: m.facing,
+          loadout: m.loadout,
+          isWingman: m.isWingman,
+          dazed: m.dazedTimer > 0,
         }));
       }
 
@@ -1128,11 +1297,20 @@ export default function DeadblockOutpostGame() {
         }
 
         for (const m of squad) {
-          if (m.img.complete && m.img.naturalWidth > 0) {
-            ctx!.drawImage(m.img, m.x - 22, m.y - 34, 44, 44);
-          }
-          ctx!.strokeStyle = '#34d399'; ctx!.lineWidth = 2;
-          ctx!.beginPath(); ctx!.ellipse(m.x, m.y + 6, 14, 5, 0, 0, Math.PI * 2); ctx!.stroke();
+          drawArticulatedSpriteWithGear(ctx!, m.sprite, m.img, {
+            x: m.x,
+            y: m.y + 8,
+            size: m.isWingman ? 48 : 44,
+            facing: m.facing,
+            elapsed,
+            walkPhase: elapsed * 9,
+            moving: m.dazedTimer <= 0,
+            surprised: m.dazedTimer > 0,
+            loadout: m.loadout,
+          });
+          ctx!.strokeStyle = m.dazedTimer > 0 ? '#fb7185' : m.isWingman ? '#fbbf24' : '#34d399';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath(); ctx!.ellipse(m.x, m.y + 8, 15, 5, 0, 0, Math.PI * 2); ctx!.stroke();
         }
 
         for (const z of zombies) {
@@ -1402,10 +1580,53 @@ export default function DeadblockOutpostGame() {
                   </p>
                 )}
 
+                {/* Pre-Deploy Multi-Sprite Squad & Geared Wingmen Strip */}
+                <div className="mt-2.5 flex w-full max-w-lg flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-[#120e30]/90 px-2.5 py-2">
+                  {/* Lead Hero */}
+                  <div className="flex items-center gap-1.5 rounded-xl border border-cyan-400/45 bg-cyan-500/12 px-2 py-1 text-left">
+                    <SpriteAvatar sprite={activeHero} className="h-7 w-7 shrink-0" animate={false} />
+                    <div className="leading-tight">
+                      <div className="text-[9px] font-extrabold uppercase text-cyan-300">Lead Hero</div>
+                      <div className="max-w-[82px] truncate text-[11px] font-extrabold text-white">{activeHero.name}</div>
+                    </div>
+                  </div>
+
+                  {/* Up to 2 Geared Wingman Slots */}
+                  {unlockedWingmanCandidates.length > 0 ? (
+                    ([0, 1] as const).map((slotIdx) => {
+                      const w = activeWingmen[slotIdx];
+                      if (!w && slotIdx === 1 && unlockedWingmanCandidates.length < 2) return null;
+                      if (!w) return null;
+                      const wStats = computeSpriteGearStats(getSpriteLoadout(w.id, economy ?? undefined));
+                      return (
+                        <button
+                          key={slotIdx}
+                          type="button"
+                          onClick={() => handleCycleWingman(slotIdx)}
+                          title="Click to cycle Wingman from your unlocked Hero Roster"
+                          className="flex items-center gap-1.5 rounded-xl border border-amber-300/45 bg-amber-400/12 px-2 py-1 text-left transition hover:border-amber-200 hover:bg-amber-400/20"
+                        >
+                          <SpriteAvatar sprite={w} className="h-7 w-7 shrink-0" animate={false} />
+                          <div className="leading-tight">
+                            <div className="text-[9px] font-extrabold uppercase text-amber-300">
+                              Wing {slotIdx + 1} · {wStats.equippedCount}/5 Gear
+                            </div>
+                            <div className="max-w-[82px] truncate text-[11px] font-extrabold text-white">{w.name}</div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="px-2 text-[10.5px] font-bold text-indigo-200/80">
+                      🆘 Rescue Heroes in-run to unlock geared Wingmen!
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => startRun(dailyOp)}
-                  className={`btn-arcade mt-3 rounded-2xl px-6 py-2.5 text-sm sm:mt-4 sm:px-7 sm:py-3 ${dailyOp ? 'btn-arcade-cyan' : 'btn-arcade-gold'}`}
+                  className={`btn-arcade mt-3 rounded-2xl px-6 py-2.5 text-sm sm:mt-3.5 sm:px-7 sm:py-3 ${dailyOp ? 'btn-arcade-cyan' : 'btn-arcade-gold'}`}
                 >
                   <Play className="h-4 w-4" />
                   <span>{dailyOp ? `Deploy ${dailySpec.codename}` : 'Deploy to Outpost'}</span>
@@ -1531,8 +1752,21 @@ export default function DeadblockOutpostGame() {
                 </div>
               </div>
 
+              {summary.newlyUnlockedHeroes && summary.newlyUnlockedHeroes.length > 0 && (
+                <div className="mt-2.5 rounded-xl border border-amber-300/65 bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-cyan-500/20 px-3 py-2 text-xs font-extrabold text-amber-100">
+                  <Sparkles className="mr-1 inline h-3.5 w-3.5 text-amber-300" />
+                  Joined Living Sanctuary: {summary.newlyUnlockedHeroes.slice(0, 3).join(', ')}!
+                </div>
+              )}
+
+              {summary.rescueBonusTokens && summary.rescueBonusTokens > 0 && (
+                <div className="mt-2 rounded-xl border border-cyan-400/45 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200">
+                  ✨ Hero Shard Bonus: +{summary.rescueBonusTokens}T from veteran rescues!
+                </div>
+              )}
+
               {summary.rescuedNames && summary.rescuedNames.length > 0 && (
-                <div className="mt-2.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
+                <div className="mt-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
                   🆘 Rescued Squad: {summary.rescuedNames.slice(0, 4).join(', ')}
                 </div>
               )}

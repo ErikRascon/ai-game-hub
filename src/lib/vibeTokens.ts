@@ -119,6 +119,34 @@ export function unlockHeroSprite(
   return { ok: true, wallet: saveWallet(wallet) };
 }
 
+/**
+ * Unlocks a Hero Sprite rescued in Deadblock Outpost directly into the Living Sanctuary
+ * (or awards +20 Hero Shard Bonus Tokens if already owned).
+ */
+export function unlockRescuedSprite(spriteId: string): {
+  isNew: boolean;
+  bonusTokens: number;
+  wallet: VibeWallet;
+} {
+  const wallet = readWallet();
+  const prev = wallet.unlocked[spriteId] || 0;
+  if (prev === 0) {
+    wallet.unlocked[spriteId] = 1;
+    if (!wallet.equippedSpriteId) {
+      wallet.equippedSpriteId = spriteId;
+    }
+    try {
+      window.localStorage.setItem(NEW_SPRITE_ARRIVAL_KEY, spriteId);
+    } catch {}
+    return { isNew: true, bonusTokens: 0, wallet: saveWallet(wallet) };
+  }
+  const bonusTokens = DUPLICATE_REFUND + 5; // +20T Hero Shard bonus!
+  wallet.unlocked[spriteId] = prev + 1;
+  wallet.tokens += bonusTokens;
+  wallet.lifetimeTokens += bonusTokens;
+  return { isNew: false, bonusTokens, wallet: saveWallet(wallet) };
+}
+
 export function canClaimDailyBonus(wallet: VibeWallet): boolean {
   const today = new Date().toISOString().slice(0, 10);
   return wallet.lastDailyClaim !== today;
