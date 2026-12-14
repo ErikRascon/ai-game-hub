@@ -3,477 +3,145 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
 import Icon from '../components/Icon.astro';
-import MyArcadeDock from '../components/MyArcadeDock';
-import GameSpriteSidekick from '../components/GameSpriteSidekick';
-import SpriteVaultTeaser from '../components/SpriteVaultTeaser';
+import SpriteWorldHabitat from '../components/SpriteWorldHabitat';
 import NewsletterSignup from '../components/NewsletterSignup';
-import { getGameCoverImage } from '../lib/artwork';
-import { genreToSlug } from '../lib/genres';
-import { getIframeSandboxPolicy, sanitizeLaunchUrl } from '../lib/urlSafety';
 
 const rawGames = await getCollection('games');
 const totalGames = rawGames.length;
-const allOriginals = rawGames.filter((g) => g.data.hostingType === 'self-hosted');
+const totalOriginals = rawGames.filter((g) => g.data.hostingType === 'self-hosted').length;
 
-// Top 5 Originals for the live playable homepage switcher (blending Flagship + Carnival Midway!)
-const STAGE_SLUGS = ['vibe-jokers', 'stacker-tower', 'neon-claw', 'coin-dozer', 'prism-blocks'];
-const stageGames = STAGE_SLUGS.map((slug) => {
-  const g = rawGames.find((item) => item.id === slug);
-  if (!g) return null;
-  const rawEmbed = g.data.embedUrl || g.data.playUrl;
-  const embedSrc = sanitizeLaunchUrl(rawEmbed);
-  return {
-    id: g.id,
-    title: g.data.title,
-    tagline: g.data.tagline,
-    genre: g.data.genre,
-    embedSrc,
-    sandbox: getIframeSandboxPolicy(embedSrc),
-  };
-}).filter((item): item is NonNullable<typeof item> => Boolean(item));
-
-const activeStage = stageGames[0];
-
-// Fresh Drop Spotlight (Azeroth Royale) + 3 runner-up hot drops
-const spotlightGame = rawGames.find((g) => g.id === 'azeroth-royale') ?? rawGames.find((g) => g.data.hostingType === 'external');
-const spotlightLaunchUrl = spotlightGame ? sanitizeLaunchUrl(spotlightGame.data.playUrl) : '/games';
-const spotlightCover = spotlightGame
-  ? getGameCoverImage(spotlightGame.id, spotlightGame.data.genre, spotlightGame.data.coverImage)
-  : '/images/hero-arcade.jpg';
-
-const RUNNER_UP_SLUGS = ['ricochet-swarm', 'viper-orbit', 'pokerogue'];
-const runnerUps = RUNNER_UP_SLUGS
+const FEATURED_SLUGS = ['vibe-jokers', 'stacker-tower', 'neon-claw', 'coin-dozer'];
+const featuredGames = FEATURED_SLUGS
   .map((slug) => rawGames.find((g) => g.id === slug))
   .filter((g): g is NonNullable<typeof g> => Boolean(g));
 ---
 
 <BaseLayout
-  title="Play Free Browser Games Instantly"
-  description="Play VibeArcade Originals live in your browser with zero downloads, discover hot new browser games, and collect 3,600 living sprites in Sprite World."
+  title="Living Sprite World & Free Browser Arcade"
+  description="Watch 3,600 living sprites climb trees, play pickup sports, hook up retro consoles, and hang out live in Vibe Park — plus 19 instant free browser games."
 >
-  <!-- 1. LIVE PLAYABLE FEATURED STAGE (ABOVE THE FOLD) -->
-  <section aria-label="Featured Playable Game" class="mb-9">
-    <div class="mb-3.5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-          Play Instantly.{' '}
+  <!-- 1. FULL-WIDTH LIVING SPRITE WORLD HERO (UNMISTAKABLE ABOVE THE FOLD) -->
+  <section aria-label="Living Sprite World" class="mb-10">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <span class="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" aria-hidden="true"></span>
+        <h1 class="font-display text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+          Living Sprite{' '}
           <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-300 bg-clip-text text-transparent">
-            Zero Downloads.
+            World
           </span>
         </h1>
       </div>
 
-      <!-- Compact Original Switcher -->
       <div class="flex flex-wrap items-center gap-2">
-        {stageGames.map((game, index) => (
-          <button
-            type="button"
-            data-stage-id={game.id}
-            data-stage-title={game.title}
-            data-stage-genre={game.genre}
-            data-stage-tagline={game.tagline}
-            data-stage-src={game.embedSrc}
-            data-stage-sandbox={game.sandbox}
-            class:list={[
-              'stage-tab btn-arcade rounded-xl px-3.5 py-2 text-xs',
-              index === 0 ? 'btn-arcade-mint' : 'btn-arcade-indigo',
-            ]}
-          >
-            <Icon name="play-filled" class="h-2.5 w-2.5" />
-            <span>{game.title}</span>
-          </button>
-        ))}
-        <a
-          href="/play"
-          class="btn-arcade btn-arcade-cyan rounded-xl px-3.5 py-2 text-xs"
-        >
-          <span>All {allOriginals.length}</span>
-          <Icon name="arrow-right" class="h-3 w-3" />
+        <a href="/play" class="btn-arcade btn-arcade-mint rounded-xl px-3.5 py-1.5 text-xs">
+          <Icon name="play-filled" class="h-3 w-3" />
+          <span>Arcade ({totalOriginals})</span>
+        </a>
+        <a href="/prizes" class="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-1.5 text-xs">
+          <Icon name="gift" class="h-3.5 w-3.5" />
+          <span>Vending &amp; Lotto</span>
         </a>
       </div>
     </div>
 
-    {activeStage && (
-      <div
-        id="homeStageCard"
-        class="cabinet-frame overflow-hidden rounded-3xl"
-      >
-        <!-- Stage Top Controls Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-300/20 bg-[#191642]/95 px-4 py-3">
-          <div class="flex min-w-0 items-center gap-2.5">
-            <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true"></span>
-            <span id="stageGameTitle" class="truncate font-display text-sm font-bold text-white sm:text-base">
-              {activeStage.title}
-            </span>
-            <span
-              id="stageGameGenre"
-              class="hidden rounded-md border border-white/[0.08] bg-[#080c14] px-2 py-0.5 text-[10px] font-semibold text-slate-300 sm:inline-block"
-            >
-              {activeStage.genre}
-            </span>
-            <span class="hidden items-center gap-1 rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200 md:inline-flex">
-              <Icon name="gift" class="h-3 w-3 text-amber-300" />
-              <span>Earns Vibe Tokens</span>
-            </span>
-          </div>
+    <SpriteWorldHabitat client:load heroMode />
+  </section>
 
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              id="homeRestartBtn"
-              class="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-[#080c14] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/45 hover:text-white"
-            >
-              <Icon name="rotate-ccw" class="h-3 w-3" />
-              <span class="hidden sm:inline">Restart</span>
-            </button>
-            <button
-              type="button"
-              id="homeFullscreenBtn"
-              class="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-[#080c14] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/45 hover:text-white"
-            >
-              <Icon name="maximize" class="h-3 w-3" />
-              <span class="hidden sm:inline">Fullscreen</span>
-            </button>
-            <a
-              id="stageDetailLink"
-              href={`/games/${activeStage.id}`}
-              class="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
-            >
-              <span>Leaderboard &amp; Full Page</span>
-              <Icon name="arrow-right" class="h-3 w-3" />
-            </a>
-          </div>
+  <!-- 2. STREAMLINED BELOW-THE-FOLD PORTAL STRIP -->
+  <section aria-label="Explore VibeArcade" class="mb-10 grid gap-3 sm:grid-cols-3">
+    <a
+      href="/play"
+      class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/35 bg-gradient-to-br from-[#14334b] via-[#19204c] to-[#17133a] p-4 shadow-xl"
+    >
+      <div class="min-w-0">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300">
+          {totalOriginals} Instant Originals
         </div>
-
-        <!-- Live Sandboxed Game Viewport -->
-        <div class="relative h-[480px] w-full bg-[#050810] sm:h-[540px] lg:h-[560px]">
-          <div
-            id="homeStageLoader"
-            class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#060911]/90 transition-opacity duration-300"
-          >
-            <span class="h-8 w-8 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400"></span>
-            <span class="text-xs font-semibold text-slate-300">Loading arcade cabinet...</span>
-          </div>
-          <iframe
-            id="homeGameFrame"
-            src={activeStage.embedSrc}
-            title={`Play ${activeStage.title} free in your browser`}
-            sandbox={activeStage.sandbox}
-            allow="fullscreen; gamepad"
-            class="h-full w-full border-0"
-          ></iframe>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-300/18 bg-[#151238]/95 px-4 py-2 text-xs">
-          <GameSpriteSidekick client:load />
-          <div class="flex shrink-0 items-center gap-3">
-            <a href="/world" class="inline-flex items-center gap-1 font-bold text-emerald-300 hover:text-white">
-              <Icon name="sparkles" class="h-3.5 w-3.5" />
-              <span>World</span>
-            </a>
-            <a href="/prizes" class="inline-flex items-center gap-1 font-bold text-amber-300 hover:text-white">
-              <Icon name="gift" class="h-3.5 w-3.5" />
-              <span>Vending &amp; Lotto &rarr;</span>
-            </a>
-          </div>
+        <div class="mt-0.5 truncate font-display text-base font-extrabold text-white group-hover:text-emerald-200">
+          Arcade &amp; Carnival Midway
         </div>
       </div>
-    )}
+      <span class="btn-arcade-mint flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+        <Icon name="play-filled" class="h-3.5 w-3.5" />
+      </span>
+    </a>
 
-    <!-- 3-CARD ARCADE FLOOR -->
-    <div class="mt-4 grid gap-3 sm:grid-cols-3">
-      <a
-        href="/play#carnival"
-        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/35 bg-gradient-to-br from-[#2d1b4e] via-[#1f1848] to-[#17133a] p-3.5 shadow-xl"
-      >
-        <div class="min-w-0">
-          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300">
-            Carnival · 1T–10T
-          </div>
-          <div class="mt-0.5 truncate font-display text-sm font-extrabold text-white group-hover:text-amber-200">
-            Stacker, Claw &amp; Live Dozer
-          </div>
+    <a
+      href="/prizes"
+      class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/35 bg-gradient-to-br from-[#35184d] via-[#22174c] to-[#17133a] p-4 shadow-xl"
+    >
+      <div class="min-w-0">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300">
+          3,600 Living Sprites
         </div>
-        <span class="btn-arcade-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-          <Icon name="play-filled" class="h-3.5 w-3.5" />
-        </span>
-      </a>
+        <div class="mt-0.5 truncate font-display text-base font-extrabold text-white group-hover:text-amber-200">
+          Holo-Glass Vending &amp; Lotto
+        </div>
+      </div>
+      <span class="btn-arcade-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+        <Icon name="gift" class="h-4 w-4" />
+      </span>
+    </a>
 
-      <a
-        href="/prizes"
-        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-pink-400/35 bg-gradient-to-br from-[#35184d] via-[#22174c] to-[#17133a] p-3.5 shadow-xl"
-      >
-        <div class="min-w-0">
-          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-pink-300">
-            Vending &amp; Lotto
-          </div>
-          <div class="mt-0.5 truncate font-display text-sm font-extrabold text-white group-hover:text-pink-200">
-            Holo-Glass &amp; 25T Wheel
-          </div>
+    <a
+      href="/games"
+      class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-cyan-400/35 bg-gradient-to-br from-[#182952] via-[#1c1b4c] to-[#17133a] p-4 shadow-xl"
+    >
+      <div class="min-w-0">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-cyan-300">
+          {totalGames} Browser Picks
         </div>
-        <span class="btn-arcade-pink flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-          <Icon name="gift" class="h-4 w-4" />
-        </span>
-      </a>
+        <div class="mt-0.5 truncate font-display text-base font-extrabold text-white group-hover:text-cyan-200">
+          Full Catalog &amp; Genres
+        </div>
+      </div>
+      <span class="btn-arcade-cyan flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+        <Icon name="arrow-right" class="h-4 w-4" />
+      </span>
+    </a>
+  </section>
 
+  <!-- 3. COMPACT EARN-TOKENS PLAY SHELF (BELOW THE FOLD) -->
+  <section aria-label="Play to Earn Vibe Tokens" class="mb-10">
+    <div class="mb-3.5 flex items-center justify-between gap-2">
+      <h2 class="font-display text-lg font-extrabold tracking-tight text-white">
+        Play to Earn Tokens
+      </h2>
       <a
-        href="/world"
-        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/35 bg-gradient-to-br from-[#14334b] via-[#19204c] to-[#17133a] p-3.5 shadow-xl"
+        href="/games"
+        class="inline-flex items-center gap-1 text-xs font-bold text-cyan-300 transition hover:text-white"
       >
-        <div class="min-w-0">
-          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300">
-            Sprite World
-          </div>
-          <div class="mt-0.5 truncate font-display text-sm font-extrabold text-white group-hover:text-emerald-200">
-            4 Biomes, Toys &amp; Chat
-          </div>
-        </div>
-        <span class="btn-arcade-mint flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-          <Icon name="sparkles" class="h-4 w-4" />
-        </span>
+        <span>All {totalGames} Games</span>
+        <Icon name="arrow-right" class="h-3.5 w-3.5" />
       </a>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {featuredGames.map((game) => (
+        <a
+          href={`/games/${game.id}`}
+          class="arcade-card studio-card group flex flex-col overflow-hidden rounded-2xl"
+        >
+          <GameThumbnail
+            id={game.id}
+            title={game.data.title}
+            genre={game.data.genre}
+            hostingType={game.data.hostingType}
+            editorScore={game.data.editorScore}
+            coverImage={game.data.coverImage}
+          />
+          <div class="p-3">
+            <div class="text-[10.5px] font-semibold text-emerald-400">{game.data.genre}</div>
+            <div class="mt-0.5 truncate font-display text-sm font-bold text-white transition group-hover:text-emerald-300">
+              {game.data.title}
+            </div>
+          </div>
+        </a>
+      ))}
     </div>
   </section>
 
-  <!-- 2. FRESH DROP SPOTLIGHT (ATTENTION-GRABBING NEW BROWSER GAME FEATURE) -->
-  {spotlightGame && (
-    <section aria-label="Fresh Drop Spotlight" class="mb-9">
-      <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-amber-400/15 text-amber-300">
-            <Icon name="flame" class="h-3.5 w-3.5" />
-          </span>
-          <h2 class="font-display text-lg font-extrabold tracking-tight text-white sm:text-xl">
-            Fresh Drop Spotlight
-          </h2>
-        </div>
-        <a
-          href="/games"
-          class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
-        >
-          <span>Browse All {totalGames} Games</span>
-          <Icon name="arrow-right" class="h-3.5 w-3.5" />
-        </a>
-      </div>
-
-      <!-- Featured New Game Card -->
-      <article class="cabinet-frame overflow-hidden rounded-3xl">
-        <div class="grid items-stretch lg:grid-cols-12">
-          <a
-            href={`/games/${spotlightGame.id}`}
-            class="group relative block aspect-video overflow-hidden bg-[#070b13] lg:col-span-6 lg:aspect-auto"
-          >
-            <img
-              src={spotlightCover}
-              alt={`${spotlightGame.data.title} featured artwork`}
-              class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-              loading="lazy"
-            />
-            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d16]/75 via-transparent to-black/25"></div>
-            <div class="absolute left-3.5 top-3.5 flex items-center gap-2">
-              <span class="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950 shadow">
-                <Icon name="flame" class="h-3 w-3" />
-                <span>Hot New Drop</span>
-              </span>
-              <span class="rounded-md border border-white/15 bg-[#080c14]/80 px-2 py-0.5 text-[10px] font-bold text-emerald-300 backdrop-blur-md">
-                {spotlightGame.data.editorScore}/10
-              </span>
-            </div>
-          </a>
-
-          <div class="flex flex-col justify-between p-5 sm:p-7 lg:col-span-6">
-            <div>
-              <div class="flex items-center gap-2 text-xs">
-                <a
-                  href={`/genres/${genreToSlug(spotlightGame.data.genre)}`}
-                  class="font-semibold text-emerald-400 hover:underline"
-                >
-                  {spotlightGame.data.genre}
-                </a>
-                <span class="text-slate-600">&middot;</span>
-                <span class="text-slate-400">Free Browser Pick</span>
-              </div>
-
-              <h3 class="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-                <a href={`/games/${spotlightGame.id}`} class="transition hover:text-emerald-300">
-                  {spotlightGame.data.title}
-                </a>
-              </h3>
-
-              <p class="mt-2 text-sm text-indigo-100/85">
-                {spotlightGame.data.tagline}
-              </p>
-
-              <div class="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-300">
-                <span class="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1">Zero Install</span>
-                <span class="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1">40-Player Arena</span>
-                <span class="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1">Mouse + WASD</span>
-              </div>
-            </div>
-
-            <div class="mt-6 flex flex-wrap items-center gap-2.5">
-              <a
-                href={spotlightLaunchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-track-click={spotlightGame.id}
-                class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400"
-              >
-                <span>Play {spotlightGame.data.title}</span>
-                <Icon name="arrow-up-right" class="h-4 w-4" />
-              </a>
-              <a
-                href={`/games/${spotlightGame.id}`}
-                class="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#080c14] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
-              >
-                <span>Quick Tips &amp; Details</span>
-                <Icon name="arrow-right" class="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- 3 Compact Runner-Up Hot Drops + Full Catalog CTA -->
-      <div class="mt-4 grid gap-4 sm:grid-cols-3">
-        {runnerUps.map((game) => (
-          <a
-            href={`/games/${game.id}`}
-            class="arcade-card studio-card group flex flex-col overflow-hidden rounded-2xl"
-          >
-            <GameThumbnail
-              id={game.id}
-              title={game.data.title}
-              genre={game.data.genre}
-              hostingType={game.data.hostingType}
-              editorScore={game.data.editorScore}
-              coverImage={game.data.coverImage}
-            />
-            <div class="p-3.5">
-              <div class="text-[11px] font-semibold text-emerald-400">{game.data.genre}</div>
-              <div class="mt-0.5 truncate font-display text-sm font-bold text-white transition group-hover:text-emerald-300">
-                {game.data.title}
-              </div>
-              <p class="mt-0.5 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
-            </div>
-          </a>
-        ))}
-      </div>
-
-      <div class="mt-5 flex justify-center">
-        <a
-          href="/games"
-          class="inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-6 py-2.5 text-sm font-bold text-emerald-300 transition hover:border-emerald-400 hover:bg-emerald-500 hover:text-slate-950"
-        >
-          <span>Explore All {totalGames} Free Games</span>
-          <Icon name="arrow-right" class="h-4 w-4" />
-        </a>
-      </div>
-    </section>
-  )}
-
-  <!-- 3. 1,200-SPRITE COLLECTIBLE VAULT PREVIEW -->
-  <div class="mb-9">
-    <SpriteVaultTeaser client:idle />
-  </div>
-
-  <!-- 4. MY ARCADE DOCK + NEWSLETTER -->
-  <MyArcadeDock client:visible />
-
-  <div class="mt-7">
-    <NewsletterSignup client:visible compact source="homepage" />
-  </div>
-
-  <script>
-    const frame = document.getElementById('homeGameFrame') as HTMLIFrameElement | null;
-    const loader = document.getElementById('homeStageLoader');
-    const titleEl = document.getElementById('stageGameTitle');
-    const genreEl = document.getElementById('stageGameGenre');
-    const taglineEl = document.getElementById('stageGameTagline');
-    const detailLink = document.getElementById('stageDetailLink') as HTMLAnchorElement | null;
-    const restartBtn = document.getElementById('homeRestartBtn');
-    const fullscreenBtn = document.getElementById('homeFullscreenBtn');
-    const tabs = Array.from(document.querySelectorAll('.stage-tab')) as HTMLButtonElement[];
-
-    function hideLoader() {
-      if (loader) {
-        loader.classList.add('opacity-0');
-        window.setTimeout(() => {
-          loader.style.display = 'none';
-        }, 250);
-      }
-    }
-
-    function showLoader() {
-      if (loader) {
-        loader.style.display = 'flex';
-        requestAnimationFrame(() => loader.classList.remove('opacity-0'));
-      }
-    }
-
-    frame?.addEventListener('load', hideLoader);
-    // Fallback timeout so loader never gets stuck
-    window.setTimeout(hideLoader, 2400);
-
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const id = tab.dataset.stageId || '';
-        const title = tab.dataset.stageTitle || '';
-        const genre = tab.dataset.stageGenre || '';
-        const tagline = tab.dataset.stageTagline || '';
-        const src = tab.dataset.stageSrc || '';
-        const sandbox = tab.dataset.stageSandbox || 'allow-scripts allow-pointer-lock';
-
-        if (!frame || !src) return;
-        showLoader();
-        frame.setAttribute('sandbox', sandbox);
-        frame.src = src;
-        frame.title = `Play ${title} free in your browser`;
-
-        if (titleEl) titleEl.textContent = title;
-        if (genreEl) genreEl.textContent = genre;
-        if (taglineEl) taglineEl.textContent = tagline;
-        if (detailLink) detailLink.href = `/games/${id}`;
-
-        tabs.forEach((b) => {
-          b.className = 'stage-tab btn-arcade btn-arcade-indigo rounded-xl px-3.5 py-2 text-xs';
-        });
-        tab.className = 'stage-tab btn-arcade btn-arcade-mint rounded-xl px-3.5 py-2 text-xs';
-      });
-    });
-
-    restartBtn?.addEventListener('click', () => {
-      if (!frame) return;
-      showLoader();
-      const current = frame.src;
-      frame.src = 'about:blank';
-      requestAnimationFrame(() => {
-        frame.src = current;
-      });
-    });
-
-    fullscreenBtn?.addEventListener('click', () => {
-      if (!frame) return;
-      const req =
-        frame.requestFullscreen ||
-        (frame as unknown as { webkitRequestFullscreen?: () => void }).webkitRequestFullscreen;
-      if (typeof req === 'function') {
-        req.call(frame);
-      }
-    });
-
-    // Track spotlight outbound play click
-    document.querySelectorAll('[data-track-click]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const gameId = (el as HTMLElement).dataset.trackClick;
-        if (!gameId) return;
-        const payload = JSON.stringify({ gameId, source: 'homepage_spotlight' });
-        if (navigator.sendBeacon) {
-          navigator.sendBeacon('/api/click', payload);
-        } else {
-          fetch('/api/click', { method: 'POST', body: payload, keepalive: true }).catch(() => {});
-        }
-      });
-    });
-  </script>
+  <!-- 4. COMPACT NEWSLETTER -->
+  <NewsletterSignup client:visible compact source="homepage" />
 </BaseLayout>

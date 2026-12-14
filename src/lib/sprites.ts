@@ -10,6 +10,126 @@ export type SpritePersonalityId =
   | 'dreamer'
   | 'loyal';
 
+export type SpriteTrait =
+  | 'climber'
+  | 'sports_fan'
+  | 'gamer'
+  | 'playful'
+  | 'rebel'
+  | 'chill'
+  | 'musician'
+  | 'social';
+
+export interface SpriteTraitMeta {
+  id: SpriteTrait;
+  label: string;
+  badgeClass: string;
+  accent: string;
+}
+
+export const TRAIT_META: Record<SpriteTrait, SpriteTraitMeta> = {
+  climber: {
+    id: 'climber',
+    label: 'Climber',
+    badgeClass: 'border-emerald-400/45 bg-emerald-500/18 text-emerald-200',
+    accent: '#34d399',
+  },
+  sports_fan: {
+    id: 'sports_fan',
+    label: 'Sports Fan',
+    badgeClass: 'border-sky-400/45 bg-sky-500/18 text-sky-200',
+    accent: '#38bdf8',
+  },
+  gamer: {
+    id: 'gamer',
+    label: 'Gamer',
+    badgeClass: 'border-violet-400/45 bg-violet-500/18 text-violet-200',
+    accent: '#a78bfa',
+  },
+  playful: {
+    id: 'playful',
+    label: 'Playful',
+    badgeClass: 'border-amber-400/45 bg-amber-500/18 text-amber-200',
+    accent: '#fbbf24',
+  },
+  rebel: {
+    id: 'rebel',
+    label: 'Rebel',
+    badgeClass: 'border-rose-400/45 bg-rose-500/18 text-rose-200',
+    accent: '#fb7185',
+  },
+  chill: {
+    id: 'chill',
+    label: 'Chill',
+    badgeClass: 'border-cyan-400/45 bg-cyan-500/18 text-cyan-200',
+    accent: '#22d3ee',
+  },
+  musician: {
+    id: 'musician',
+    label: 'Musician',
+    badgeClass: 'border-fuchsia-400/45 bg-fuchsia-500/18 text-fuchsia-200',
+    accent: '#e879f9',
+  },
+  social: {
+    id: 'social',
+    label: 'Social',
+    badgeClass: 'border-pink-400/45 bg-pink-500/18 text-pink-200',
+    accent: '#f472b6',
+  },
+};
+
+export type CarriedItemId =
+  | 'tv'
+  | 'game_console'
+  | 'soccer_ball'
+  | 'football'
+  | 'chalk'
+  | 'cigarette'
+  | 'boombox'
+  | 'skateboard'
+  | 'snack';
+
+export interface CarriedItemMeta {
+  id: CarriedItemId;
+  label: string;
+  icon: string;
+  accent: string;
+}
+
+export const CARRIED_ITEM_META: Record<CarriedItemId, CarriedItemMeta> = {
+  tv: { id: 'tv', label: 'Mini TV', icon: '📺', accent: '#38bdf8' },
+  game_console: { id: 'game_console', label: 'Console', icon: '🎮', accent: '#a855f7' },
+  soccer_ball: { id: 'soccer_ball', label: 'Soccer Ball', icon: '⚽', accent: '#34d399' },
+  football: { id: 'football', label: 'Football', icon: '🏈', accent: '#f97316' },
+  chalk: { id: 'chalk', label: 'Chalk', icon: '🖍️', accent: '#fde047' },
+  cigarette: { id: 'cigarette', label: 'Smoke', icon: '💨', accent: '#cbd5e1' },
+  boombox: { id: 'boombox', label: 'Boombox', icon: '📻', accent: '#f472b6' },
+  skateboard: { id: 'skateboard', label: 'Skateboard', icon: '🛹', accent: '#fb7185' },
+  snack: { id: 'snack', label: 'Snack', icon: '🍪', accent: '#fbbf24' },
+};
+
+const ALL_TRAITS: readonly SpriteTrait[] = [
+  'climber',
+  'sports_fan',
+  'gamer',
+  'playful',
+  'rebel',
+  'chill',
+  'musician',
+  'social',
+];
+
+const GENERAL_CARRIED_ITEMS: readonly CarriedItemId[] = [
+  'tv',
+  'game_console',
+  'soccer_ball',
+  'football',
+  'chalk',
+  'boombox',
+  'skateboard',
+  'snack',
+];
+
 export interface SpritePersonalityMeta {
   id: SpritePersonalityId;
   label: string;
@@ -178,6 +298,8 @@ export interface ArcadeSprite {
   accent: string;
   tagline: string;
   personality: SpritePersonalityId;
+  traits: readonly SpriteTrait[];
+  carriedItems: readonly CarriedItemId[];
   favoriteItem: string;
   backstory: string;
   readonly svgInner: string;
@@ -1787,6 +1909,72 @@ function buildCatalog(): ArcadeSprite[] {
         const quirk = quirks[(h >>> 17) % quirks.length];
         const backstory = `Born in ${origin}, ${displayName} treasures its ${favoriteItem} and ${quirk}.`;
 
+        // Deterministic personality traits (2-3 traits aligned with archetype + series)
+        const traitSet = new Set<SpriteTrait>();
+        if (personality === 'hyper') {
+          traitSet.add((h & 1) ? 'sports_fan' : 'playful');
+          traitSet.add((h & 2) ? 'climber' : 'gamer');
+        } else if (personality === 'chill') {
+          traitSet.add('chill');
+          traitSet.add((h & 1) ? 'musician' : 'social');
+        } else if (personality === 'mischievous') {
+          traitSet.add('rebel');
+          traitSet.add((h & 1) ? 'climber' : 'playful');
+        } else if (personality === 'shy') {
+          traitSet.add((h & 1) ? 'chill' : 'climber');
+          traitSet.add((h & 2) ? 'gamer' : 'playful');
+        } else if (personality === 'showoff') {
+          traitSet.add((h & 1) ? 'musician' : 'sports_fan');
+          traitSet.add((h & 2) ? 'social' : 'rebel');
+        } else if (personality === 'foodie') {
+          traitSet.add('social');
+          traitSet.add((h & 1) ? 'chill' : 'playful');
+        } else if (personality === 'dreamer') {
+          traitSet.add((h & 1) ? 'chill' : 'musician');
+          traitSet.add((h & 2) ? 'climber' : 'gamer');
+        } else {
+          traitSet.add('social');
+          traitSet.add((h & 1) ? 'sports_fan' : 'playful');
+        }
+        if (base.series === 'legends' || base.series === 'bots') traitSet.add('gamer');
+        else if (base.series === 'pop') traitSet.add('musician');
+        else if (base.series === 'pets' || base.series === 'dinos') traitSet.add('climber');
+        else if ((h >>> 21) % 3 === 0) traitSet.add(ALL_TRAITS[(h >>> 23) % ALL_TRAITS.length]);
+        const traits = Array.from(traitSet).slice(0, 3);
+
+        // Deterministic 0-2 carried items (strictly gating 'cigarette' to rebel/chill archetypes)
+        const itemSet = new Set<CarriedItemId>();
+        const itemRoll = (h >>> 11) % 10;
+        const itemCount = itemRoll === 0 ? 0 : itemRoll <= 6 ? 1 : 2;
+        if (itemCount > 0) {
+          if ((traits.includes('rebel') || traits.includes('chill')) && (h >>> 15) % 5 === 0) {
+            itemSet.add('cigarette');
+          } else if (traits.includes('gamer') && (h >>> 15) % 2 === 0) {
+            itemSet.add((h >>> 19) % 2 === 0 ? 'tv' : 'game_console');
+          } else if (traits.includes('sports_fan') && (h >>> 15) % 2 === 0) {
+            itemSet.add((h >>> 19) % 2 === 0 ? 'soccer_ball' : 'football');
+          } else if (traits.includes('musician') && (h >>> 15) % 2 === 0) {
+            itemSet.add('boombox');
+          } else if (personality === 'foodie' && (h >>> 15) % 2 === 0) {
+            itemSet.add('snack');
+          } else if (traits.includes('playful') && (h >>> 15) % 3 === 0) {
+            itemSet.add('chalk');
+          } else if (traits.includes('rebel') && (h >>> 15) % 2 === 0) {
+            itemSet.add('skateboard');
+          } else {
+            itemSet.add(GENERAL_CARRIED_ITEMS[(h >>> 15) % GENERAL_CARRIED_ITEMS.length]);
+          }
+          if (itemCount === 2) {
+            const second = GENERAL_CARRIED_ITEMS[(h >>> 25) % GENERAL_CARRIED_ITEMS.length];
+            if (!(second === 'tv' && itemSet.has('game_console')) && !(second === 'game_console' && itemSet.has('tv'))) {
+              itemSet.add(second);
+            } else {
+              itemSet.add('snack');
+            }
+          }
+        }
+        const carriedItems = Array.from(itemSet);
+
         list.push({
           id,
           number: num++,
@@ -1803,6 +1991,8 @@ function buildCatalog(): ArcadeSprite[] {
           accent: c2,
           tagline: `${ed.label} (${ed.accessoryLabel}${propText}) — ${base.note}`,
           personality,
+          traits,
+          carriedItems,
           favoriteItem,
           backstory,
           get svgInner() {
@@ -1886,4 +2076,46 @@ export function rollCapsuleSprite(
     seriesId === 'all' ? ARCADE_SPRITES : ARCADE_SPRITES.filter((s) => s.series === seriesId);
   const pool = scoped.filter((s) => s.rarity === rarity);
   return pool[Math.floor(Math.random() * pool.length)] ?? scoped[0] ?? ARCADE_SPRITES[0];
+}
+
+// Curated diverse visiting neighborhood crew so emergent combos (TV+Console, Pickup Sports, Hopscotch,
+// Tree Climbing, Smoke Break, Boombox Jam, Skateboard) trigger naturally even on a fresh visit!
+export function getShowcaseNeighbors(excludeIds: Set<string>, needed: number): ArcadeSprite[] {
+  if (needed <= 0) return [];
+  const picked: ArcadeSprite[] = [];
+  const used = new Set(excludeIds);
+
+  const tryPick = (predicate: (sp: ArcadeSprite) => boolean) => {
+    if (picked.length >= needed) return;
+    const found = ARCADE_SPRITES.find(
+      (sp) => !used.has(sp.id) && sp.editionId === 'classic' && predicate(sp)
+    ) ?? ARCADE_SPRITES.find((sp) => !used.has(sp.id) && predicate(sp));
+    if (found) {
+      used.add(found.id);
+      picked.push(found);
+    }
+  };
+
+  // Guarantee balanced synergy roles across the neighborhood
+  tryPick((s) => s.carriedItems.includes('tv'));
+  tryPick((s) => s.carriedItems.includes('game_console'));
+  tryPick((s) => s.carriedItems.includes('soccer_ball') && s.traits.includes('sports_fan'));
+  tryPick((s) => s.carriedItems.includes('football') && s.traits.includes('sports_fan'));
+  tryPick((s) => s.traits.includes('climber') && s.traits.includes('playful'));
+  tryPick((s) => s.carriedItems.includes('chalk') && s.traits.includes('playful'));
+  tryPick((s) => s.carriedItems.includes('cigarette') && (s.traits.includes('rebel') || s.traits.includes('chill')));
+  tryPick((s) => s.carriedItems.includes('boombox') && s.traits.includes('musician'));
+  tryPick((s) => s.carriedItems.includes('skateboard'));
+  tryPick((s) => s.carriedItems.includes('snack') && s.traits.includes('social'));
+  tryPick((s) => s.traits.includes('sports_fan') && s.traits.includes('social'));
+  tryPick((s) => s.traits.includes('rebel') && s.traits.includes('gamer'));
+
+  for (const sp of ARCADE_SPRITES) {
+    if (picked.length >= needed) break;
+    if (!used.has(sp.id) && sp.editionId === 'classic') {
+      used.add(sp.id);
+      picked.push(sp);
+    }
+  }
+  return picked;
 }

@@ -29,11 +29,10 @@ const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim(
 
 const path = Astro.url.pathname;
 const navItems = [
-  { href: '/', label: 'Home', active: path === '/' },
-  { href: '/games', label: 'Games', active: path.startsWith('/games') || path.startsWith('/genres') },
+  { href: '/', label: 'World', active: path === '/' || path.startsWith('/world'), accent: 'emerald' },
   { href: '/play', label: 'Arcade', active: path.startsWith('/play') },
   { href: '/prizes', label: 'Vending', active: path.startsWith('/prizes'), accent: 'amber' },
-  { href: '/world', label: 'World', active: path.startsWith('/world'), accent: 'emerald' },
+  { href: '/games', label: 'Games', active: path.startsWith('/games') || path.startsWith('/genres') },
 ];
 ---
 
@@ -146,7 +145,7 @@ const navItems = [
       </div>
     </header>
 
-    <main id="main-content" class="mx-auto max-w-6xl px-4 py-7 sm:py-10">
+    <main id="main-content" class="mx-auto max-w-6xl px-4 py-5 sm:py-7">
       <slot />
     </main>
 
