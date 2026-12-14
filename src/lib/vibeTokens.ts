@@ -1,4 +1,4 @@
-import { rollCapsuleSprite, type ArcadeSprite } from './sprites';
+import { rollCapsuleSprite, type ArcadeSprite, type SpriteSeriesId } from './sprites';
 
 export const CAPSULE_COST = 50;
 export const DUPLICATE_REFUND = 15;
@@ -89,7 +89,7 @@ export function claimDailyBonus(): { claimed: boolean; wallet: VibeWallet } {
   return { claimed: true, wallet: saveWallet(wallet) };
 }
 
-export function spinCapsule(): {
+export function spinCapsule(seriesId: SpriteSeriesId | 'all' = 'all'): {
   ok: boolean;
   sprite?: ArcadeSprite;
   isNew?: boolean;
@@ -104,7 +104,7 @@ export function spinCapsule(): {
   wallet.tokens -= CAPSULE_COST;
   wallet.totalSpins += 1;
 
-  const sprite = rollCapsuleSprite();
+  const sprite = rollCapsuleSprite(seriesId);
   const prevCount = wallet.unlocked[sprite.id] || 0;
   const isNew = prevCount === 0;
   wallet.unlocked[sprite.id] = prevCount + 1;

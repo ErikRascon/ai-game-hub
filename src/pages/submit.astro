@@ -99,38 +99,20 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
           </p>
         </div>
 
-        <div class="grid gap-6 sm:grid-cols-2">
-          <div>
-            <label for="genre" class="block text-sm font-semibold text-white">
-              Genre <span class="text-emerald-400">*</span>
-            </label>
-            <select
-              id="genre"
-              name="genre"
-              required
-              class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            >
-              {ALLOWED_GENRES.map((genre) => (
-                <option value={genre}>{genre}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label for="creationMode" class="block text-sm font-semibold text-white">
-              How Was It Made? <span class="text-emerald-400">*</span>
-            </label>
-            <select
-              id="creationMode"
-              name="creation_mode"
-              required
-              class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="ai-assisted">Human + AI Assisted</option>
-              <option value="fully-ai">Fully AI-Created</option>
-              <option value="indie-human">Indie Handcrafted (No AI)</option>
-            </select>
-          </div>
+        <div>
+          <label for="genre" class="block text-sm font-semibold text-white">
+            Genre <span class="text-emerald-400">*</span>
+          </label>
+          <select
+            id="genre"
+            name="genre"
+            required
+            class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+          >
+            {ALLOWED_GENRES.map((genre) => (
+              <option value={genre}>{genre}</option>
+            ))}
+          </select>
         </div>
 
         <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-white/[0.08] bg-[#080c14] px-3.5 py-2.5 transition hover:border-emerald-400/40">
@@ -161,7 +143,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
 
         <div>
           <label for="aiStack" class="block text-sm font-semibold text-white">
-            Engine &amp; Tech Tags <span class="font-normal text-slate-500">(optional)</span>
+            Game Engine / Tags <span class="font-normal text-slate-500">(optional)</span>
           </label>
           <input
             id="aiStack"
@@ -359,7 +341,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
     const titleInput = document.getElementById('gameTitle');
     const playUrlInput = document.getElementById('playUrl');
     const genreSelect = document.getElementById('genre');
-    const creationModeSelect = document.getElementById('creationMode');
     const allowEmbedCheckbox = document.getElementById('allowEmbed');
     const webgpuCheckbox = document.getElementById('requiresWebGPU');
     const aiStackInput = document.getElementById('aiStack');
@@ -390,14 +371,12 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
       const title = titleInput?.value.trim() || '';
       const playUrl = playUrlInput?.value.trim() || '';
       const genre = genreSelect?.value || 'Bullet Heaven';
-      const creationMode = creationModeSelect?.value || 'ai-assisted';
       const allowEmbed = Boolean(allowEmbedCheckbox?.checked);
       const requiresWebGPU = Boolean(webgpuCheckbox?.checked);
       const aiStack = aiStackInput?.value.trim() || '';
       const rawNotes = notesInput?.value.trim() || '';
 
       const noteSegments = [];
-      noteSegments.push(`Creation Mode: ${creationMode}.`);
       if (allowEmbed) {
         noteSegments.push('On-Site Embed Opt-In: Yes.');
       }
@@ -413,7 +392,6 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
         title,
         playUrl,
         genre,
-        creationMode,
         requiresWebGPU,
         aiStack,
         rawNotes,
@@ -488,7 +466,7 @@ const DEFAULT_WEBHOOK_URL = import.meta.env.PUBLIC_SUBMIT_WEBHOOK_URL ?? '';
         return 'Please enter a valid Playable URL (e.g. https://example.com/game).';
       }
       if (!values.rawNotes) {
-        return 'Please include short gameplay loop or AI stack notes.';
+        return 'Please include a short description of your gameplay loop.';
       }
       return null;
     }

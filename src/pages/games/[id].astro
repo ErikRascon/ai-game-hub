@@ -15,7 +15,6 @@ import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
 import { getGameCoverImage } from '../../lib/artwork';
-import { getCreationModeMeta } from '../../lib/creationModes';
 import {
   getIframeSandboxPolicy,
   sanitizeLaunchUrl,
@@ -48,7 +47,6 @@ const { game, playNextGames } = Astro.props;
 const { Content } = await render(game);
 const genreSlug = genreToSlug(game.data.genre);
 const cover = getGameCoverImage(game.id, game.data.genre, game.data.coverImage);
-const modeMeta = getCreationModeMeta(game.data.creationMode);
 const isSelfHosted = game.data.hostingType === 'self-hosted';
 const safePlayUrl = sanitizeLaunchUrl(game.data.playUrl);
 const safeEmbedSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
@@ -108,7 +106,7 @@ const gameJsonLd = {
 >
   <article id="gameDetailArticle" class="mx-auto max-w-4xl transition-[max-width] duration-200">
     <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-xs font-medium text-slate-400">
-      <a href="/" class="hover:text-emerald-400">Games</a>
+      <a href="/games" class="hover:text-emerald-400">Games</a>
       <span class="text-slate-600">/</span>
       <a href={`/genres/${genreSlug}`} class="hover:text-emerald-400">
         {game.data.genre}
@@ -142,7 +140,7 @@ const gameJsonLd = {
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#0e1422] px-4 py-3">
           <span class="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-950">
             <Icon name="play-filled" class="h-2.5 w-2.5" />
-            <span>Play On-Site</span>
+            <span>VibeArcade Original</span>
           </span>
           <div class="flex items-center gap-2">
             <a
@@ -208,16 +206,17 @@ const gameJsonLd = {
             >
               {game.data.genre}
             </a>
-            <span
-              title={modeMeta.description}
-              class:list={[
-                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                modeMeta.badgeClass,
-              ]}
-            >
-              <Icon name={modeMeta.icon} class="h-3 w-3" />
-              <span>{modeMeta.fullLabel}</span>
-            </span>
+            {isSelfHosted ? (
+              <span class="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <Icon name="gamepad" class="h-3 w-3" />
+                <span>VibeArcade Original</span>
+              </span>
+            ) : (
+              <span class="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
+                <Icon name="arrow-up-right" class="h-3 w-3 text-slate-400" />
+                <span>Curated Web Pick</span>
+              </span>
+            )}
           </div>
           <span class="tabular-nums text-slate-400">
             Score: <strong class="text-emerald-300">{game.data.editorScore}/10</strong>
@@ -231,8 +230,8 @@ const gameJsonLd = {
 
         <dl class="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-white/[0.07] bg-[#080c14]/85 p-3.5 text-xs sm:grid-cols-4">
           <div>
-            <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Made By</dt>
-            <dd class="mt-0.5 font-medium text-slate-200">{modeMeta.shortLabel}</dd>
+            <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Edition</dt>
+            <dd class="mt-0.5 font-medium text-slate-200">{isSelfHosted ? 'VibeArcade Original' : 'Free Web Pick'}</dd>
           </div>
           <div>
             <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Play Mode</dt>

@@ -7,7 +7,6 @@ import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { GENRE_META, type GenreMeta } from '../../lib/genres';
 import { getGenreCoverImage } from '../../lib/artwork';
-import { getCreationModeMeta } from '../../lib/creationModes';
 
 export async function getStaticPaths() {
   const games = await getCollection('games');
@@ -124,7 +123,7 @@ const collectionJsonLd = {
   {genreGames.length > 0 ? (
     <section class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {genreGames.map((game) => {
-        const modeMeta = getCreationModeMeta(game.data.creationMode);
+        const isOriginal = game.data.hostingType === 'self-hosted';
         return (
           <a
             href={`/games/${game.id}`}
@@ -141,15 +140,18 @@ const collectionJsonLd = {
               />
 
               <div class="p-4">
-                <span
-                  class:list={[
-                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                    modeMeta.badgeClass,
-                  ]}
-                >
-                  <Icon name={modeMeta.icon} class="h-2.5 w-2.5" />
-                  <span>{modeMeta.shortLabel}</span>
-                </span>
+                <div class="flex items-center gap-2">
+                  {isOriginal ? (
+                    <span class="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <Icon name="gamepad" class="h-2.5 w-2.5" />
+                      <span>VibeArcade Original</span>
+                    </span>
+                  ) : (
+                    <span class="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                      <span>Free Web Pick</span>
+                    </span>
+                  )}
+                </div>
                 <h2 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-emerald-300">
                   {game.data.title}
                 </h2>

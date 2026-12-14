@@ -105,7 +105,7 @@ export default function MyArcadeDock() {
           >
             <Gift className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
             <span className="tabular-nums">
-              {unlockedCount}/{ARCADE_SPRITES.length} Sprites
+              {unlockedCount.toLocaleString()}/{ARCADE_SPRITES.length.toLocaleString()} Sprites
             </span>
           </a>
           <a

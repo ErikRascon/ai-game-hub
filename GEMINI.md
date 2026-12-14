@@ -1,10 +1,12 @@
 ﻿# VibeArcade.gg (`ai-game-hub`) Agent Instructions & Autonomous Playbook
 
 ## Product North Star
-- **Positioning:** Poki × CrazyGames reimagined with a sleek, zero-clutter dark studio aesthetic — faster, cleaner, no pop-up junk, instant play in one click.
-- **Hybrid Catalog Strategy:**
-  1. **VibeArcade Originals (On-Site HTML5):** Study trending Steam / viral indie short-run hits (e.g., *Balatro*, *Vampire Survivors*, *Brotato*, *Suika*, *Shogun Showdown*, *Tower Defense*, *Daily Puzzles*) and build original, legally distinct neon-arcade HTML5 twists directly in `public/hosted-games/<slug>/index.html` wired to **Vibe Tokens (`VIBEARCADE_REWARD`)** and **Live D1 Leaderboards (`VIBEARCADE_SCORE`)**.
-  2. **Viral External Web Radar:** Stay lightning-fast on trending free browser games (e.g., *Azeroth Royale*, *PokéRogue*, *Suroi.io*) via live feeds in `scripts/scout-game.mjs` (Show HN, itch.io Web New & Popular, Reddit).
+- **Positioning:** Poki × CrazyGames reimagined with a sleek, zero-clutter dark studio aesthetic — faster, cleaner, no pop-up junk, instant play in one click. Brand proudly around **VibeArcade Originals** and **1,200 Free Collectible Sprites** with zero front-facing "AI" badge clutter on game pages or homepage.
+- **Curated Play-First Architecture (VibeArcade 3.0):**
+  1. **Playable Homepage (`/`):** Live playable VibeArcade Original right above the fold (with quick switcher between top Originals), followed by a bold **Fresh Drop Spotlight** on the hottest new browser game, an interactive **1,200-Sprite Vault Preview** (`SpriteVaultTeaser.tsx`) across 8 themed series, and a prominent link to the full `/games` catalog.
+  2. **Full Games Catalog (`/games`) & Originals Hub (`/play`):** Clean filtering by Genre and `VibeArcade Originals / Web Picks`, live D1 trending votes, and zero AI labels.
+  3. **1,200-Sprite Collectible Vault (`/prizes`):** 8 themed capsule series (`Ocean & Reef`, `Cats & Dogs`, `Cosmic Aliens`, `Toon Chaos`, `Arcade Legends`, `Pop Archetypes`, `Cyber Bots`, `Mythic Beasts`), 120 original characters × 10 editions = 1,200 sprites (`#0001–#1200`), 5 rarities (`Common` through `Mythic`), paginated searchable Vault, and D1 Cloud Save Sync.
+  4. **Viral External Web Radar:** Stay lightning-fast on trending free browser games (e.g., *Azeroth Royale*, *PokéRogue*, *Suroi.io*) via live feeds in `scripts/scout-game.mjs` (Show HN, itch.io Web New & Popular, Reddit).
 - **Monetization Rails:**
   - Self-serve creator promotions (`PUBLIC_BOOSTED_LAUNCH_URL` for $29 Boosted Launch, `PUBLIC_WEEKLY_SPONSOR_URL` for $149 Weekly Sponsor) + exclusive `SponsorSlot.astro`.
   - Clean optional AdSense / H5 ad architecture (`AdSlot.astro`, activated only via `PUBLIC_ADSENSE_CLIENT` + `PUBLIC_ADSENSE_SLOT` once connected to a custom domain).

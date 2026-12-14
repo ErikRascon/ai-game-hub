@@ -4,7 +4,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import SponsorSlot from '../../components/SponsorSlot.astro';
 import Icon from '../../components/Icon.astro';
-import { getCreationModeMeta } from '../../lib/creationModes';
 
 const games = await getCollection('games');
 const playableGames = games
@@ -13,68 +12,60 @@ const playableGames = games
 ---
 
 <BaseLayout
-  title="Instant-Play Arcade"
-  description="Play original free browser games directly inside VibeArcade.gg with zero downloads."
+  title="VibeArcade Originals — Instant-Play Arcade"
+  description="Play VibeArcade Originals directly inside your browser with zero downloads, live leaderboards, and free collectible sprite tokens."
 >
   <section class="mb-7">
     <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-      Instant-Play <span class="text-emerald-400">Arcade</span>
+      VibeArcade <span class="text-emerald-400">Originals</span>
     </h1>
     <p class="mt-2 text-sm text-slate-400">
-      Play directly in your browser. Zero redirects, local high-score saves, and free Vibe Tokens.
+      Instant-play browser games built for this site &mdash; zero redirects, live leaderboards, and free Vibe Tokens every run.
     </p>
   </section>
 
   <section class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-    {playableGames.map((game) => {
-      const modeMeta = getCreationModeMeta(game.data.creationMode);
-      return (
-        <article class="arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl">
-          <div>
-            <a href={`/play/${game.id}`} class="block">
-              <GameThumbnail
-                id={game.id}
-                title={game.data.title}
-                genre={game.data.genre}
-                hostingType={game.data.hostingType}
-                editorScore={game.data.editorScore}
-                coverImage={game.data.coverImage}
-              />
-            </a>
-            <div class="p-4">
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-emerald-400">{game.data.genre}</span>
-                <span
-                  class:list={[
-                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                    modeMeta.badgeClass,
-                  ]}
-                >
-                  <Icon name={modeMeta.icon} class="h-2.5 w-2.5" />
-                  <span>{modeMeta.shortLabel}</span>
-                </span>
-              </div>
-              <h2 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-emerald-300">
-                <a href={`/play/${game.id}`}>{game.data.title}</a>
-              </h2>
-              <p class="mt-1 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
+    {playableGames.map((game) => (
+      <article class="arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl">
+        <div>
+          <a href={`/play/${game.id}`} class="block">
+            <GameThumbnail
+              id={game.id}
+              title={game.data.title}
+              genre={game.data.genre}
+              hostingType={game.data.hostingType}
+              editorScore={game.data.editorScore}
+              coverImage={game.data.coverImage}
+            />
+          </a>
+          <div class="p-4">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-emerald-400">{game.data.genre}</span>
+              <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                <Icon name="gift" class="h-2.5 w-2.5 text-amber-300" />
+                <span>Earns Tokens</span>
+              </span>
             </div>
+            <h2 class="mt-2 font-display text-lg font-bold text-white transition group-hover:text-emerald-300">
+              <a href={`/play/${game.id}`}>{game.data.title}</a>
+            </h2>
+            <p class="mt-1 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
           </div>
-          <div class="flex items-center justify-between border-t border-white/[0.07] px-4 py-3">
-            <a href={`/games/${game.id}`} class="text-xs font-medium text-slate-400 transition hover:text-emerald-300">
-              Tips &amp; Details
-            </a>
-            <a
-              href={`/play/${game.id}`}
-              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
-            >
-              <Icon name="play-filled" class="h-2.5 w-2.5" />
-              <span>Play</span>
-            </a>
-          </div>
-        </article>
-      );
-    })}
+        </div>
+        <div class="flex items-center justify-between border-t border-white/[0.07] px-4 py-3">
+          <a href={`/games/${game.id}`} class="text-xs font-medium text-slate-400 transition hover:text-emerald-300">
+            Leaderboard &amp; Tips
+          </a>
+          <a
+            href={`/play/${game.id}`}
+            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+          >
+            <Icon name="play-filled" class="h-2.5 w-2.5" />
+            <span>Play</span>
+          </a>
+        </div>
+      </article>
+    ))}
   </section>
 
   <div class="mt-8">

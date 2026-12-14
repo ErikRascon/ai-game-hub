@@ -29,7 +29,7 @@ function sanitizeUnlocked(raw) {
   const clean = {};
   let count = 0;
   for (const [k, v] of Object.entries(raw)) {
-    if (count >= 40) break;
+    if (count >= 1250) break;
     if (!SPRITE_RE.test(k) || !k) continue;
     const n = Math.floor(Number(v) || 0);
     if (n > 0 && n <= 999) {

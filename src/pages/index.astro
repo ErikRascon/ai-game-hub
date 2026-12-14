@@ -2,480 +2,427 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SponsorSlot from '../components/SponsorSlot.astro';
-import AdSlot from '../components/AdSlot.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
 import Icon from '../components/Icon.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
+import SpriteVaultTeaser from '../components/SpriteVaultTeaser';
 import NewsletterSignup from '../components/NewsletterSignup';
-import { GENRE_META, genreToSlug } from '../lib/genres';
-import { CREATION_MODES, CREATION_MODE_META, getCreationModeMeta } from '../lib/creationModes';
 import { getGameCoverImage } from '../lib/artwork';
+import { genreToSlug } from '../lib/genres';
+import { getIframeSandboxPolicy, sanitizeLaunchUrl } from '../lib/urlSafety';
 
 const rawGames = await getCollection('games');
+const totalGames = rawGames.length;
+const allOriginals = rawGames.filter((g) => g.data.hostingType === 'self-hosted');
 
-const PINNED_ORDER = ['vibe-jokers', 'neon-survivors', 'neon-drop-merge', 'azeroth-royale', 'neon-dodge'];
+// Top 3 Originals for the live playable homepage switcher
+const STAGE_SLUGS = ['vibe-jokers', 'neon-survivors', 'neon-drop-merge'];
+const stageGames = STAGE_SLUGS.map((slug) => {
+  const g = rawGames.find((item) => item.id === slug);
+  if (!g) return null;
+  const rawEmbed = g.data.embedUrl || g.data.playUrl;
+  const embedSrc = sanitizeLaunchUrl(rawEmbed);
+  return {
+    id: g.id,
+    title: g.data.title,
+    tagline: g.data.tagline,
+    genre: g.data.genre,
+    embedSrc,
+    sandbox: getIframeSandboxPolicy(embedSrc),
+  };
+}).filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-const games = rawGames.sort((a, b) => {
-  const pa = PINNED_ORDER.indexOf(a.id);
-  const pb = PINNED_ORDER.indexOf(b.id);
-  if (pa !== -1 || pb !== -1) {
-    if (pa === -1) return 1;
-    if (pb === -1) return -1;
-    return pa - pb;
-  }
-  if (a.data.featured !== b.data.featured) {
-    return a.data.featured ? -1 : 1;
-  }
-  return b.data.editorScore - a.data.editorScore;
-});
+const activeStage = stageGames[0];
 
-const heroFeatured = games.find((g) => g.id === 'vibe-jokers') ?? games[0];
-const arcadeOriginals = games.filter((g) => g.data.hostingType === 'self-hosted');
-const genres = ['All', ...new Set(games.map((g) => g.data.genre))];
-const allGamePaths = games.map((g) => `/games/${g.id}`);
+// Fresh Drop Spotlight (Azeroth Royale) + 3 runner-up hot drops
+const spotlightGame = rawGames.find((g) => g.id === 'azeroth-royale') ?? rawGames.find((g) => g.data.hostingType === 'external');
+const spotlightLaunchUrl = spotlightGame ? sanitizeLaunchUrl(spotlightGame.data.playUrl) : '/games';
+const spotlightCover = spotlightGame
+  ? getGameCoverImage(spotlightGame.id, spotlightGame.data.genre, spotlightGame.data.coverImage)
+  : '/images/hero-arcade.jpg';
+
+const RUNNER_UP_SLUGS = ['pokerogue', 'worldguessr', 'smash-karts'];
+const runnerUps = RUNNER_UP_SLUGS
+  .map((slug) => rawGames.find((g) => g.id === slug))
+  .filter((g): g is NonNullable<typeof g> => Boolean(g));
 ---
 
-<BaseLayout title="Free Browser Games — Play Instantly">
-  <!-- Studio Hero Banner -->
-  <section class="relative mb-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1422]">
-    <img
-      src="/images/hero-arcade.jpg"
-      alt="VibeArcade browser games showcase"
-      class="absolute inset-0 h-full w-full object-cover object-center opacity-35"
-    />
-    <div class="absolute inset-0 bg-gradient-to-r from-[#080c14] via-[#080c14]/90 to-[#080c14]/40"></div>
-
-    <div class="relative z-10 grid gap-6 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
-      <div class="lg:col-span-7">
-        <h1 class="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
-          Free Browser Games.{' '}
-          <span class="text-emerald-400">Instant Play.</span>
-        </h1>
-        <p class="mt-2.5 max-w-md text-sm text-slate-300 sm:text-base">
-          Zero downloads. Zero logins. Click and play.
-        </p>
-
-        <div class="mt-5 flex flex-wrap items-center gap-2.5">
-          <a
-            href="/games/vibe-jokers"
-            class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400"
-          >
-            <Icon name="play-filled" class="h-3.5 w-3.5" />
-            <span>Play Vibe Jokers</span>
-          </a>
-          <a
-            href="/prizes"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-sm font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-400/18"
-          >
-            <Icon name="gift" class="h-4 w-4 text-amber-300" />
-            <span>Spin Prizes</span>
-          </a>
-          <button
-            type="button"
-            id="surpriseMeBtn"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#090d16]/85 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
-          >
-            <Icon name="shuffle" class="h-4 w-4 text-slate-400" />
-            <span>Random</span>
-          </button>
+<BaseLayout
+  title="Play Free Browser Games Instantly"
+  description="Play VibeArcade Originals live in your browser with zero downloads, discover hot new browser games, and collect 1,200 free arcade sprites."
+>
+  <!-- 1. LIVE PLAYABLE FEATURED STAGE (ABOVE THE FOLD) -->
+  <section aria-label="Featured Playable Game" class="mb-9">
+    <div class="mb-3.5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+          <Icon name="gamepad" class="h-3 w-3" />
+          <span>VibeArcade Originals &middot; Instant Play</span>
         </div>
+        <h1 class="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+          Play Right Here. <span class="text-emerald-400">Zero Downloads.</span>
+        </h1>
       </div>
 
-      {heroFeatured && (
-        <div class="lg:col-span-5">
-          <a
-            href={`/games/${heroFeatured.id}`}
-            class="arcade-card group block overflow-hidden rounded-2xl border border-white/[0.1] bg-[#090d16]/95 shadow-2xl shadow-black/50"
+      <!-- Compact Original Switcher -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        {stageGames.map((game, index) => (
+          <button
+            type="button"
+            data-stage-id={game.id}
+            data-stage-title={game.title}
+            data-stage-genre={game.genre}
+            data-stage-tagline={game.tagline}
+            data-stage-src={game.embedSrc}
+            data-stage-sandbox={game.sandbox}
+            class:list={[
+              'stage-tab inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition',
+              index === 0
+                ? 'border-emerald-400/60 bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                : 'border-white/[0.08] bg-[#0e1422] text-slate-300 hover:border-emerald-400/40 hover:text-white',
+            ]}
           >
-            <GameThumbnail
-              id={heroFeatured.id}
-              title={heroFeatured.data.title}
-              genre={heroFeatured.data.genre}
-              hostingType={heroFeatured.data.hostingType}
-              editorScore={heroFeatured.data.editorScore}
-              coverImage={heroFeatured.data.coverImage}
-            />
-            <div class="flex items-center justify-between gap-3 px-4 py-3">
-              <div class="min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                  {heroFeatured.data.sponsorLabel || 'Featured Original'}
-                </div>
-                <div class="truncate font-display text-sm font-bold text-white transition group-hover:text-emerald-300">
-                  {heroFeatured.data.title}
-                </div>
-              </div>
-              <span class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition group-hover:bg-emerald-400">
-                <Icon name="play-filled" class="h-2.5 w-2.5" />
-                <span>Play</span>
-              </span>
-            </div>
+            <Icon name="play-filled" class="h-2.5 w-2.5" />
+            <span>{game.title}</span>
+          </button>
+        ))}
+        <a
+          href="/play"
+          class="inline-flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
+        >
+          <span>All {allOriginals.length}</span>
+          <Icon name="arrow-right" class="h-3 w-3" />
+        </a>
+      </div>
+    </div>
+
+    {activeStage && (
+      <div
+        id="homeStageCard"
+        class="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#090d16] shadow-2xl shadow-black/60"
+      >
+        <!-- Stage Top Controls Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0e1422] px-4 py-2.5">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true"></span>
+            <span id="stageGameTitle" class="truncate font-display text-sm font-bold text-white sm:text-base">
+              {activeStage.title}
+            </span>
+            <span
+              id="stageGameGenre"
+              class="hidden rounded-md border border-white/[0.08] bg-[#080c14] px-2 py-0.5 text-[10px] font-semibold text-slate-300 sm:inline-block"
+            >
+              {activeStage.genre}
+            </span>
+            <span class="hidden items-center gap-1 rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200 md:inline-flex">
+              <Icon name="gift" class="h-3 w-3 text-amber-300" />
+              <span>Earns Vibe Tokens</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              id="homeRestartBtn"
+              class="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-[#080c14] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/45 hover:text-white"
+            >
+              <Icon name="rotate-ccw" class="h-3 w-3" />
+              <span class="hidden sm:inline">Restart</span>
+            </button>
+            <button
+              type="button"
+              id="homeFullscreenBtn"
+              class="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-[#080c14] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/45 hover:text-white"
+            >
+              <Icon name="maximize" class="h-3 w-3" />
+              <span class="hidden sm:inline">Fullscreen</span>
+            </button>
+            <a
+              id="stageDetailLink"
+              href={`/games/${activeStage.id}`}
+              class="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950"
+            >
+              <span>Leaderboard &amp; Full Page</span>
+              <Icon name="arrow-right" class="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+
+        <!-- Live Sandboxed Game Viewport -->
+        <div class="relative aspect-[16/10] min-h-[440px] w-full bg-[#050810] sm:min-h-[520px] lg:min-h-[560px]">
+          <div
+            id="homeStageLoader"
+            class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#060911]/90 transition-opacity duration-300"
+          >
+            <span class="h-8 w-8 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400"></span>
+            <span class="text-xs font-semibold text-slate-300">Loading arcade cabinet...</span>
+          </div>
+          <iframe
+            id="homeGameFrame"
+            src={activeStage.embedSrc}
+            title={`Play ${activeStage.title} free in your browser`}
+            sandbox={activeStage.sandbox}
+            allow="fullscreen; gamepad"
+            class="h-full w-full border-0"
+          ></iframe>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0b101c] px-4 py-2 text-xs text-slate-400">
+          <span id="stageGameTagline" class="truncate">{activeStage.tagline}</span>
+          <a
+            href="/prizes"
+            class="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
+          >
+            <Icon name="gift" class="h-3.5 w-3.5" />
+            <span>Spend earned tokens on 1,200 Sprites &rarr;</span>
           </a>
         </div>
-      )}
-    </div>
+      </div>
+    )}
   </section>
 
-  <!-- Compact Player Profile & Retention Dock -->
-  <MyArcadeDock client:load />
-
-  <!-- Poki-style Instant-Play Originals Quick-Launch Shelf -->
-  {arcadeOriginals.length > 0 && (
-    <section aria-label="Play Right Here" class="mb-7">
-      <div class="mb-3 flex items-center justify-between gap-2">
+  <!-- 2. FRESH DROP SPOTLIGHT (ATTENTION-GRABBING NEW BROWSER GAME FEATURE) -->
+  {spotlightGame && (
+    <section aria-label="Fresh Drop Spotlight" class="mb-9">
+      <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
-            <Icon name="gamepad" class="h-3.5 w-3.5" />
+          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-amber-400/15 text-amber-300">
+            <Icon name="flame" class="h-3.5 w-3.5" />
           </span>
-          <h2 class="font-display text-base font-bold text-white sm:text-lg">
-            Play Right Here <span class="font-normal text-slate-400">({arcadeOriginals.length})</span>
+          <h2 class="font-display text-lg font-extrabold tracking-tight text-white sm:text-xl">
+            Fresh Drop Spotlight
           </h2>
         </div>
         <a
-          href="/play"
+          href="/games"
           class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
         >
-          <span>Full Arcade</span>
+          <span>Browse All {totalGames} Games</span>
           <Icon name="arrow-right" class="h-3.5 w-3.5" />
         </a>
       </div>
 
-      <div class="no-scrollbar flex gap-3 overflow-x-auto pb-1">
-        {arcadeOriginals.map((game) => (
+      <!-- Featured New Game Card -->
+      <article class="overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-[#101829] via-[#0d1321] to-[#090d16] shadow-2xl shadow-black/40">
+        <div class="grid items-stretch lg:grid-cols-12">
           <a
-            href={`/games/${game.id}`}
-            class="arcade-card studio-card group relative w-44 shrink-0 overflow-hidden rounded-xl sm:w-48"
+            href={`/games/${spotlightGame.id}`}
+            class="group relative block aspect-video overflow-hidden bg-[#070b13] lg:col-span-6 lg:aspect-auto"
           >
-            <div class="relative aspect-video w-full overflow-hidden bg-[#070b13]">
-              <img
-                src={getGameCoverImage(game.id, game.data.genre, game.data.coverImage)}
-                alt={game.data.title}
-                class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                loading="lazy"
-              />
-              <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d16]/85 via-transparent to-transparent"></div>
-              <span class="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-md transition group-hover:scale-110">
-                <Icon name="play-filled" class="h-3 w-3" />
+            <img
+              src={spotlightCover}
+              alt={`${spotlightGame.data.title} featured artwork`}
+              class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+              loading="lazy"
+            />
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d16]/75 via-transparent to-black/25"></div>
+            <div class="absolute left-3.5 top-3.5 flex items-center gap-2">
+              <span class="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950 shadow">
+                <Icon name="flame" class="h-3 w-3" />
+                <span>Hot New Drop</span>
+              </span>
+              <span class="rounded-md border border-white/15 bg-[#080c14]/80 px-2 py-0.5 text-[10px] font-bold text-emerald-300 backdrop-blur-md">
+                {spotlightGame.data.editorScore}/10
               </span>
             </div>
-            <div class="px-3 py-2.5">
-              <div class="truncate font-display text-xs font-bold text-white transition group-hover:text-emerald-300">
+          </a>
+
+          <div class="flex flex-col justify-between p-5 sm:p-7 lg:col-span-6">
+            <div>
+              <div class="flex items-center gap-2 text-xs">
+                <a
+                  href={`/genres/${genreToSlug(spotlightGame.data.genre)}`}
+                  class="font-semibold text-emerald-400 hover:underline"
+                >
+                  {spotlightGame.data.genre}
+                </a>
+                <span class="text-slate-600">&middot;</span>
+                <span class="text-slate-400">Free Browser Pick</span>
+              </div>
+
+              <h3 class="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                <a href={`/games/${spotlightGame.id}`} class="transition hover:text-emerald-300">
+                  {spotlightGame.data.title}
+                </a>
+              </h3>
+
+              <p class="mt-2.5 text-sm leading-relaxed text-slate-300">
+                {spotlightGame.data.tagline} Drop straight into a live 40-player fantasy arena right inside your tab &mdash; loot spell combos, claim mounts, and outlast the shrinking storm with zero client downloads.
+              </p>
+
+              <div class="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-300">
+                <span class="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1">Zero Install</span>
+                <span class="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1">40-Player Arena</span>
+                <span class="rounded-lg border border-white/[0.08] bg-[#080c14] px-2.5 py-1">Mouse + WASD</span>
+              </div>
+            </div>
+
+            <div class="mt-6 flex flex-wrap items-center gap-2.5">
+              <a
+                href={spotlightLaunchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-track-click={spotlightGame.id}
+                class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400"
+              >
+                <span>Play {spotlightGame.data.title}</span>
+                <Icon name="arrow-up-right" class="h-4 w-4" />
+              </a>
+              <a
+                href={`/games/${spotlightGame.id}`}
+                class="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#080c14] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
+              >
+                <span>Quick Tips &amp; Details</span>
+                <Icon name="arrow-right" class="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3 Compact Runner-Up Hot Drops + Full Catalog CTA -->
+      <div class="mt-4 grid gap-4 sm:grid-cols-3">
+        {runnerUps.map((game) => (
+          <a
+            href={`/games/${game.id}`}
+            class="arcade-card studio-card group flex flex-col overflow-hidden rounded-2xl"
+          >
+            <GameThumbnail
+              id={game.id}
+              title={game.data.title}
+              genre={game.data.genre}
+              hostingType={game.data.hostingType}
+              editorScore={game.data.editorScore}
+              coverImage={game.data.coverImage}
+            />
+            <div class="p-3.5">
+              <div class="text-[11px] font-semibold text-emerald-400">{game.data.genre}</div>
+              <div class="mt-0.5 truncate font-display text-sm font-bold text-white transition group-hover:text-emerald-300">
                 {game.data.title}
               </div>
-              <div class="mt-0.5 truncate text-[10px] font-medium text-slate-400">
-                {game.data.genre} &middot; Leaderboard
-              </div>
+              <p class="mt-0.5 line-clamp-1 text-xs text-slate-400">{game.data.tagline}</p>
             </div>
           </a>
         ))}
       </div>
+
+      <div class="mt-5 flex justify-center">
+        <a
+          href="/games"
+          class="inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-6 py-2.5 text-sm font-bold text-emerald-300 transition hover:border-emerald-400 hover:bg-emerald-500 hover:text-slate-950"
+        >
+          <span>Explore All {totalGames} Free Games</span>
+          <Icon name="arrow-right" class="h-4 w-4" />
+        </a>
+      </div>
     </section>
   )}
 
-  <!-- Streamlined Discovery Controls -->
-  <section class="mb-6 space-y-3">
-    <div
-      id="genreFilters"
-      class="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap"
-    >
-      {genres.map((genre, idx) => (
-        <button
-          type="button"
-          data-genre={genre}
-          class:list={[
-            'genre-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
-            idx === 0
-              ? 'bg-emerald-500 text-slate-950'
-              : 'border border-white/[0.08] bg-[#0e1422] text-slate-300 hover:border-emerald-400/40 hover:text-white',
-          ]}
-        >
-          {genre}
-        </button>
-      ))}
-    </div>
+  <!-- 3. 1,200-SPRITE COLLECTIBLE VAULT PREVIEW -->
+  <div class="mb-9">
+    <SpriteVaultTeaser client:visible />
+  </div>
 
-    <div class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-      <div
-        id="modeFilters"
-        class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto text-xs"
-      >
-        <span class="mr-0.5 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Made by
-        </span>
-        <button
-          type="button"
-          data-mode="all"
-          class="mode-btn inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-950 transition"
-        >
-          All
-        </button>
-        {CREATION_MODES.map((mode) => {
-          const meta = CREATION_MODE_META[mode];
-          return (
-            <button
-              type="button"
-              data-mode={mode}
-              title={meta.description}
-              class="mode-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-[#0e1422] px-3 py-1 font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
-            >
-              <Icon name={meta.icon} class={`h-3 w-3 ${meta.dotClass}`} />
-              <span>{meta.filterLabel}</span>
-            </button>
-          );
-        })}
-      </div>
+  <!-- 4. MY ARCADE DOCK + SPONSOR + NEWSLETTER -->
+  <MyArcadeDock client:visible />
 
-      <div class="flex items-center gap-2">
-        <div class="inline-flex shrink-0 rounded-lg border border-white/[0.08] bg-[#0e1422] p-0.5 text-xs font-semibold">
-          <button
-            type="button"
-            id="sortScoreBtn"
-            data-sort="score"
-            class="sort-btn rounded-md bg-emerald-500 px-2.5 py-1 text-slate-950 transition"
-          >
-            Top
-          </button>
-          <button
-            type="button"
-            id="sortVotesBtn"
-            data-sort="votes"
-            class="sort-btn inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white"
-          >
-            <Icon name="chevron-up" class="h-3.5 w-3.5" />
-            <span>Trending</span>
-          </button>
-        </div>
-
-        <div class="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
-          <Icon
-            name="search"
-            class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-          />
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="Search games..."
-            aria-label="Search games"
-            class="w-full rounded-lg border border-white/[0.08] bg-[#0e1422] py-1.5 pl-8 pr-3 text-sm text-white placeholder-slate-500 transition focus:border-emerald-400/60 focus:outline-none"
-          />
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Full Visual Game Grid -->
-  <section id="gamesGrid" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-    {games.map((game) => {
-      const modeMeta = getCreationModeMeta(game.data.creationMode);
-      const pinRank = PINNED_ORDER.indexOf(game.id);
-      const featuredWeight = pinRank !== -1 ? 20 - pinRank : game.data.featured ? 5 : 0;
-      return (
-        <article
-          data-game-id={game.id}
-          data-genre={game.data.genre}
-          data-mode={modeMeta.id}
-          data-score={game.data.editorScore}
-          data-featured={String(featuredWeight)}
-          data-votes="0"
-          data-search={`${game.data.title} ${game.data.tagline} ${game.data.genre} ${modeMeta.fullLabel}`.toLowerCase()}
-          class="game-card arcade-card studio-card group flex flex-col justify-between overflow-hidden rounded-2xl"
-        >
-          <div>
-            <a href={`/games/${game.id}`} class="block">
-              <GameThumbnail
-                id={game.id}
-                title={game.data.title}
-                genre={game.data.genre}
-                hostingType={game.data.hostingType}
-                editorScore={game.data.editorScore}
-                coverImage={game.data.coverImage}
-              />
-            </a>
-
-            <div class="p-4">
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <div class="flex min-w-0 items-center gap-2">
-                  <a
-                    href={`/genres/${genreToSlug(game.data.genre)}`}
-                    class="truncate font-semibold text-emerald-400 hover:underline"
-                  >
-                    {game.data.genre}
-                  </a>
-                  <span
-                    title={modeMeta.description}
-                    class:list={[
-                      'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                      modeMeta.badgeClass,
-                    ]}
-                  >
-                    <Icon name={modeMeta.icon} class="h-2.5 w-2.5" />
-                    <span>{modeMeta.shortLabel}</span>
-                  </span>
-                </div>
-                <div class="flex shrink-0 items-center gap-1.5">
-                  <span class="hot-badge hidden items-center gap-0.5 rounded-full border border-amber-400/30 bg-amber-400/12 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-amber-300">
-                    <Icon name="flame" class="h-2.5 w-2.5" />
-                    <span>Hot</span>
-                  </span>
-                  <span
-                    class="vote-pill inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums text-slate-400"
-                    title="Community Upvotes"
-                  >
-                    <Icon name="chevron-up" class="h-3.5 w-3.5 text-slate-500" />
-                    <span class="vote-count">0</span>
-                  </span>
-                </div>
-              </div>
-
-              <h2 class="mt-2 font-display text-base font-bold text-white sm:text-lg">
-                <a href={`/games/${game.id}`} class="transition group-hover:text-emerald-300">
-                  {game.data.title}
-                </a>
-              </h2>
-              <p class="mt-1 line-clamp-1 text-xs leading-relaxed text-slate-400">
-                {game.data.tagline}
-              </p>
-            </div>
-          </div>
-        </article>
-      );
-    })}
-  </section>
-
-  <!-- Optional Ad Slot (renders nothing until PUBLIC_ADSENSE_CLIENT is configured) -->
-  <AdSlot placement="homepage_bottom" />
-
-  <!-- Compact Genre Hub Links -->
-  <section class="mt-10 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-6 text-xs">
-    <span class="font-semibold uppercase tracking-wider text-slate-500">Genres</span>
-    {GENRE_META.map((meta) => (
-      <a
-        href={`/genres/${meta.slug}`}
-        class="rounded-lg border border-white/[0.08] bg-[#0e1422] px-2.5 py-1 font-medium text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
-      >
-        {meta.name}
-      </a>
-    ))}
-  </section>
-
-  <div class="mt-8 space-y-5">
+  <div class="mt-7 space-y-5">
     <SponsorSlot placement="homepage_bottom" />
     <NewsletterSignup client:visible compact source="homepage" />
   </div>
 
-  <script define:vars={{ allGamePaths }}>
-    const surpriseBtn = document.getElementById('surpriseMeBtn');
-    surpriseBtn?.addEventListener('click', () => {
-      if (!Array.isArray(allGamePaths) || allGamePaths.length === 0) return;
-      const pick = allGamePaths[Math.floor(Math.random() * allGamePaths.length)];
-      window.location.href = pick;
-    });
-  </script>
-
   <script>
-    import { fetchAllVoteCounts } from '../lib/supabase';
+    const frame = document.getElementById('homeGameFrame') as HTMLIFrameElement | null;
+    const loader = document.getElementById('homeStageLoader');
+    const titleEl = document.getElementById('stageGameTitle');
+    const genreEl = document.getElementById('stageGameGenre');
+    const taglineEl = document.getElementById('stageGameTagline');
+    const detailLink = document.getElementById('stageDetailLink') as HTMLAnchorElement | null;
+    const restartBtn = document.getElementById('homeRestartBtn');
+    const fullscreenBtn = document.getElementById('homeFullscreenBtn');
+    const tabs = Array.from(document.querySelectorAll('.stage-tab')) as HTMLButtonElement[];
 
-    const grid = document.getElementById('gamesGrid');
-    const buttons = document.querySelectorAll('.genre-btn');
-    const modeButtons = document.querySelectorAll('.mode-btn');
-    const sortButtons = document.querySelectorAll('.sort-btn');
-    const cards = Array.from(document.querySelectorAll('.game-card')) as HTMLElement[];
-    const searchInput = document.getElementById('searchInput') as HTMLInputElement | null;
+    function hideLoader() {
+      if (loader) {
+        loader.classList.add('opacity-0');
+        window.setTimeout(() => {
+          loader.style.display = 'none';
+        }, 250);
+      }
+    }
 
-    let activeGenre = 'All';
-    let activeMode = 'all';
-    let activeSort: 'score' | 'votes' = 'score';
+    function showLoader() {
+      if (loader) {
+        loader.style.display = 'flex';
+        requestAnimationFrame(() => loader.classList.remove('opacity-0'));
+      }
+    }
 
-    function sortCards() {
-      if (!grid) return;
-      const sorted = [...cards].sort((a, b) => {
-        if (activeSort === 'votes') {
-          const votesDiff = Number(b.dataset.votes || 0) - Number(a.dataset.votes || 0);
-          if (votesDiff !== 0) return votesDiff;
+    frame?.addEventListener('load', hideLoader);
+    // Fallback timeout so loader never gets stuck
+    window.setTimeout(hideLoader, 2400);
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const id = tab.dataset.stageId || '';
+        const title = tab.dataset.stageTitle || '';
+        const genre = tab.dataset.stageGenre || '';
+        const tagline = tab.dataset.stageTagline || '';
+        const src = tab.dataset.stageSrc || '';
+        const sandbox = tab.dataset.stageSandbox || 'allow-scripts allow-pointer-lock';
+
+        if (!frame || !src) return;
+        showLoader();
+        frame.setAttribute('sandbox', sandbox);
+        frame.src = src;
+        frame.title = `Play ${title} free in your browser`;
+
+        if (titleEl) titleEl.textContent = title;
+        if (genreEl) genreEl.textContent = genre;
+        if (taglineEl) taglineEl.textContent = tagline;
+        if (detailLink) detailLink.href = `/games/${id}`;
+
+        tabs.forEach((b) => {
+          b.className =
+            'stage-tab inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0e1422] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-white';
+        });
+        tab.className =
+          'stage-tab inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/60 bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 px-3 py-1.5 text-xs font-semibold transition';
+      });
+    });
+
+    restartBtn?.addEventListener('click', () => {
+      if (!frame) return;
+      showLoader();
+      const current = frame.src;
+      frame.src = 'about:blank';
+      requestAnimationFrame(() => {
+        frame.src = current;
+      });
+    });
+
+    fullscreenBtn?.addEventListener('click', () => {
+      if (!frame) return;
+      const req =
+        frame.requestFullscreen ||
+        (frame as unknown as { webkitRequestFullscreen?: () => void }).webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        req.call(frame);
+      }
+    });
+
+    // Track spotlight outbound play click
+    document.querySelectorAll('[data-track-click]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const gameId = (el as HTMLElement).dataset.trackClick;
+        if (!gameId) return;
+        const payload = JSON.stringify({ gameId, source: 'homepage_spotlight' });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/click', payload);
         } else {
-          const featDiff = Number(b.dataset.featured || 0) - Number(a.dataset.featured || 0);
-          if (featDiff !== 0) return featDiff;
+          fetch('/api/click', { method: 'POST', body: payload, keepalive: true }).catch(() => {});
         }
-        return Number(b.dataset.score || 0) - Number(a.dataset.score || 0);
-      });
-      sorted.forEach((card) => grid.appendChild(card));
-    }
-
-    function filterCards() {
-      const term = (searchInput?.value || '').trim().toLowerCase();
-      cards.forEach((el) => {
-        const matchesGenre = activeGenre === 'All' || el.dataset.genre === activeGenre;
-        const matchesMode = activeMode === 'all' || el.dataset.mode === activeMode;
-        const matchesSearch = !term || (el.dataset.search || '').includes(term);
-        el.style.display = matchesGenre && matchesMode && matchesSearch ? 'flex' : 'none';
-      });
-    }
-
-    modeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeMode = (btn as HTMLElement).dataset.mode || 'all';
-        modeButtons.forEach((b) => {
-          b.className =
-            'mode-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-[#0e1422] px-3 py-1 font-medium text-slate-300 transition hover:border-white/20 hover:text-white';
-        });
-        btn.className =
-          'mode-btn inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-950 transition';
-        filterCards();
       });
     });
-
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeGenre = (btn as HTMLElement).dataset.genre || 'All';
-        buttons.forEach((b) => {
-          b.className =
-            'genre-btn shrink-0 rounded-lg border border-white/[0.08] bg-[#0e1422] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-white';
-        });
-        btn.className =
-          'genre-btn shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition';
-        filterCards();
-      });
-    });
-
-    sortButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeSort = ((btn as HTMLElement).dataset.sort as 'score' | 'votes') || 'score';
-        sortButtons.forEach((b) => {
-          b.className = 'sort-btn inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-slate-300 transition hover:text-white';
-        });
-        btn.className = 'sort-btn inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1 text-slate-950 transition';
-        sortCards();
-      });
-    });
-
-    searchInput?.addEventListener('input', filterCards);
-
-    // Live D1 votes + Hot Trending highlights
-    fetchAllVoteCounts().then((voteMap) => {
-      cards.forEach((card) => {
-        const id = card.dataset.gameId || '';
-        const count = voteMap[id] ?? 0;
-        card.dataset.votes = String(count);
-        const countEl = card.querySelector('.vote-count');
-        if (countEl) countEl.textContent = String(count);
-      });
-      if (activeSort === 'votes') sortCards();
-    });
-
-    fetch('/api/stats')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((stats) => {
-        const hotIds = new Set(Array.isArray(stats?.trendingGameIds) ? stats.trendingGameIds.slice(0, 5) : []);
-        cards.forEach((card) => {
-          const id = card.dataset.gameId || '';
-          if (hotIds.has(id)) {
-            const badge = card.querySelector('.hot-badge');
-            if (badge) {
-              badge.classList.remove('hidden');
-              badge.classList.add('inline-flex');
-            }
-          }
-        });
-      })
-      .catch(() => {});
   </script>
 </BaseLayout>
