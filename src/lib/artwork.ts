@@ -1,6 +1,8 @@
 import { genreToSlug } from './genres';
 
 const GAME_COVERS: Record<string, string> = {
+  'crt-overload': '/images/games/crt-overload.svg',
+  'turf-blitz': '/images/games/turf-blitz.svg',
   'stacker-tower': '/images/games/stacker-tower.svg',
   'neon-claw': '/images/games/neon-claw.svg',
   'coin-dozer': '/images/games/coin-dozer.svg',

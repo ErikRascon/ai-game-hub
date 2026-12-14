@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0824"/>
+      <stop offset="55%" stop-color="#1b1452"/>
+      <stop offset="100%" stop-color="#0a1f3c"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <g stroke="rgba(56,189,248,0.16)" stroke-width="1">
+    <path d="M0 90 H800 M0 180 H800 M0 270 H800 M0 360 H800"/>
+    <path d="M160 0 V450 M320 0 V450 M480 0 V450 M640 0 V450"/>
+  </g>
+  <rect x="130" y="54" width="540" height="342" rx="34" fill="#131036" stroke="url(#screen)" stroke-width="8"/>
+  <rect x="164" y="88" width="472" height="274" rx="18" fill="#070517" stroke="#38bdf8" stroke-width="3"/>
+  <line x1="168" y1="168" x2="632" y2="168" stroke="#f43f5e" stroke-width="10" opacity="0.85"/>
+  <line x1="168" y1="168" x2="632" y2="168" stroke="#ffffff" stroke-width="3"/>
+  <polygon points="260,245 278,225 296,245 278,265" fill="#38bdf8" stroke="#fef08a" stroke-width="3"/>
+  <polygon points="520,255 538,235 556,255 538,275" fill="#38bdf8" stroke="#fef08a" stroke-width="3"/>
+  <circle cx="400" cy="255" r="34" fill="#34d399" stroke="#fef08a" stroke-width="5"/>
+  <circle cx="389" cy="248" r="5" fill="#09071a"/>
+  <circle cx="411" cy="248" r="5" fill="#09071a"/>
+  <polygon points="384,218 392,202 400,213 408,202 416,218" fill="#fbbf24" stroke="#fef08a" stroke-width="2"/>
+  <text x="400" y="334" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="30" fill="#fef08a" letter-spacing="3">CRT OVERLOAD</text>
+</svg>

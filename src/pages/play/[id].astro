@@ -5,6 +5,8 @@ import GameUpvoteButton from '../../components/GameUpvoteButton';
 import GameLeaderboard from '../../components/GameLeaderboard';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import GameSpriteSidekick from '../../components/GameSpriteSidekick';
+import CrtOverloadGame from '../../components/games/CrtOverloadGame';
+import TurfBlitzGame from '../../components/games/TurfBlitzGame';
 import Icon from '../../components/Icon.astro';
 import { genreToSlug } from '../../lib/genres';
 import {
@@ -28,6 +30,7 @@ export async function getStaticPaths() {
 }
 
 const { game, otherPlayables } = Astro.props;
+const isReactCanvasGame = game.id === 'crt-overload' || game.id === 'turf-blitz';
 const safeIframeSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
 const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
 const tournamentSponsorName = (import.meta.env.PUBLIC_TOURNAMENT_SPONSOR_NAME || '').trim();
@@ -59,57 +62,74 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
     </a>
   </div>
 
-  <section class="cabinet-frame overflow-hidden rounded-3xl">
-    <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-[#09071d]">
-      <div
-        id="arcadeLoadingState"
-        class="absolute inset-0 z-10 flex items-center justify-center bg-[#09071d] text-xs font-bold text-indigo-200"
-      >
-        Loading {game.data.title}...
-      </div>
-      <iframe
-        id="arcadeIframe"
-        src={safeIframeSrc}
-        title={`Play ${game.data.title}`}
-        allow="fullscreen; gamepad; autoplay"
-        sandbox={sandboxAttr}
-        referrerpolicy="strict-origin-when-cross-origin"
-        class="relative z-20 h-full w-full border-0"
-      ></iframe>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-300/20 bg-[#191642]/95 px-4 py-3 sm:px-5">
-      <div class="flex flex-wrap items-center gap-3">
-        <h1 class="font-display text-lg font-extrabold text-white">{game.data.title}</h1>
-        <GameSpriteSidekick client:load />
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <GameUpvoteButton
-          client:load
-          gameId={game.id}
-          gameTitle={game.data.title}
-          showShare={false}
-        />
-        <button
-          type="button"
-          id="restartGameBtn"
-          class="btn-arcade btn-arcade-indigo rounded-xl px-3 py-2 text-xs"
+  {game.id === 'crt-overload' ? (
+    <CrtOverloadGame client:load />
+  ) : game.id === 'turf-blitz' ? (
+    <TurfBlitzGame client:load />
+  ) : (
+    <section class="cabinet-frame overflow-hidden rounded-3xl">
+      <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-[#09071d]">
+        <div
+          id="arcadeLoadingState"
+          class="absolute inset-0 z-10 flex items-center justify-center bg-[#09071d] text-xs font-bold text-indigo-200"
         >
-          <Icon name="rotate-ccw" class="h-3.5 w-3.5 text-cyan-300" />
-          <span>Restart</span>
-        </button>
-        <button
-          type="button"
-          id="fullscreenBtn"
-          class="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs"
-        >
-          <Icon name="maximize" class="h-3.5 w-3.5" />
-          <span>Fullscreen</span>
-        </button>
+          Loading {game.data.title}...
+        </div>
+        <iframe
+          id="arcadeIframe"
+          src={safeIframeSrc}
+          title={`Play ${game.data.title}`}
+          allow="fullscreen; gamepad; autoplay"
+          sandbox={sandboxAttr}
+          referrerpolicy="strict-origin-when-cross-origin"
+          class="relative z-20 h-full w-full border-0"
+        ></iframe>
       </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-300/20 bg-[#191642]/95 px-4 py-3 sm:px-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="font-display text-lg font-extrabold text-white">{game.data.title}</h1>
+          <GameSpriteSidekick client:load />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <GameUpvoteButton
+            client:load
+            gameId={game.id}
+            gameTitle={game.data.title}
+            showShare={false}
+          />
+          <button
+            type="button"
+            id="restartGameBtn"
+            class="btn-arcade btn-arcade-indigo rounded-xl px-3 py-2 text-xs"
+          >
+            <Icon name="rotate-ccw" class="h-3.5 w-3.5 text-cyan-300" />
+            <span>Restart</span>
+          </button>
+          <button
+            type="button"
+            id="fullscreenBtn"
+            class="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs"
+          >
+            <Icon name="maximize" class="h-3.5 w-3.5" />
+            <span>Fullscreen</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  )}
+  {isReactCanvasGame && (
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-300/20 bg-[#151238]/90 px-4 py-2.5">
+      <GameSpriteSidekick client:load />
+      <GameUpvoteButton
+        client:load
+        gameId={game.id}
+        gameTitle={game.data.title}
+        showShare={false}
+      />
     </div>
-  </section>
+  )}
 
   <GameLeaderboard
     client:load

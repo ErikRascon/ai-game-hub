@@ -5,14 +5,38 @@ import {
   type SpritePersonalityId,
   type SpriteTrait,
 } from './sprites';
+import { computeSpriteGearStats, type SpriteGearLoadout } from './spriteGear';
+
+export const WORLD_WIDTH = 2800;
 
 export type WorldBiomeId = 'meadow' | 'arcade' | 'reef' | 'space';
 export type FaceMood = 'normal' | 'happy' | 'sleepy' | 'surprised';
+export type WeatherKind = 'clear' | 'rain' | 'blizzard' | 'heatwave';
+export type ZoneId = 'woods' | 'mine' | 'town' | 'camp' | 'turf';
+
+export interface ZoneDef {
+  id: ZoneId;
+  label: string;
+  short: string;
+  xStart: number;
+  xEnd: number;
+  focusX: number;
+  color: string;
+}
+
+export const WORLD_ZONES: readonly ZoneDef[] = [
+  { id: 'woods', label: 'Deep Woods', short: 'Woods', xStart: 0, xEnd: 560, focusX: 280, color: '#22c55e' },
+  { id: 'mine', label: 'Crystal Quarry', short: 'Mine', xStart: 560, xEnd: 1080, focusX: 820, color: '#38bdf8' },
+  { id: 'town', label: 'Vibe Town & Store', short: 'Store', xStart: 1080, xEnd: 1680, focusX: 1380, color: '#f472b6' },
+  { id: 'camp', label: 'Camp & Pond', short: 'Camp', xStart: 1680, xEnd: 2220, focusX: 1950, color: '#f59e0b' },
+  { id: 'turf', label: 'Open Turf Field', short: 'Turf', xStart: 2220, xEnd: 2800, focusX: 2510, color: '#34d399' },
+];
 
 export type ActorState =
   | 'wander'
   | 'rest'
   | 'happy'
+  | 'dazed'
   | 'climb_walk'
   | 'climb_up'
   | 'tree_perch'
@@ -26,6 +50,13 @@ export type ActorState =
   | 'keepy_uppies'
   | 'tree_nap'
   | 'snack_munch'
+  | 'mine_ore'
+  | 'shop_store'
+  | 'drink_pond'
+  | 'forage_bush'
+  | 'warm_campfire'
+  | 'defend_threat'
+  | 'help_friend'
   | 'event'
   | 'spectate'
   | 'tag_chase';
@@ -44,6 +75,19 @@ export interface ClimbTree {
   canopyR: number;
   perches: readonly PerchSpot[];
   shadeSpot: { x: number; y: number };
+}
+
+export interface OreNode {
+  id: string;
+  x: number;
+  y: number;
+  color: string;
+}
+
+export interface BerryBush {
+  id: string;
+  x: number;
+  y: number;
 }
 
 export interface WallSpot {
@@ -66,10 +110,68 @@ export interface WorldLayout {
   minY: number;
   maxY: number;
   trees: readonly ClimbTree[];
+  oreNodes: readonly OreNode[];
+  bushes: readonly BerryBush[];
+  store: { x: number; y: number; awningXMin: number; awningXMax: number };
+  pond: { x: number; y: number; rx: number; ry: number };
+  campClearing: { x: number; y: number };
   turf: { xMin: number; xMax: number; yMin: number; yMax: number; cx: number; cy: number };
   pavement: { xMin: number; xMax: number; yMin: number; yMax: number; cy: number };
   walls: readonly WallSpot[];
   benches: readonly BenchSpot[];
+}
+
+export interface CampfireProp {
+  id: string;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  byPlayer: boolean;
+}
+
+export interface WildAnimal {
+  id: string;
+  kind: 'boar' | 'raccoon' | 'bear_cub';
+  label: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  life: number;
+  maxLife: number;
+  fleeing: boolean;
+  hitFlash: number;
+  attackCooldown: number;
+}
+
+export interface AlienScout {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  maxHp: number;
+  hitFlash: number;
+}
+
+export interface UfoVisit {
+  id: string;
+  x: number;
+  y: number;
+  targetX: number;
+  beamActive: boolean;
+  scouts: AlienScout[];
+  hp: number;
+  maxHp: number;
+  life: number;
+  maxLife: number;
+  fleeing: boolean;
+  hitFlash: number;
 }
 
 export interface HopscotchGrid {
@@ -205,6 +307,22 @@ export type WorldEvent =
   | RPSDuelEvent
   | PickupSportEvent;
 
+export interface SpriteVitals {
+  hunger: number; // 0-100
+  thirst: number; // 0-100
+  warmth: number; // 0-100
+  health: number; // 0-100
+}
+
+export interface SpritePersonalBag {
+  food: number;
+  water: number;
+  medkit: number;
+  firewood: number;
+  hasUmbrella: boolean;
+  hasPickaxe: boolean;
+}
+
 export interface SimActor {
   sprite: ArcadeSprite;
   isNeighbor: boolean;
@@ -234,7 +352,14 @@ export interface SimActor {
   pendingReplyDelay: number;
   welcomeTimer: number;
   size: number;
-  // Contextual state slots (all cleared cleanly on resetActorToWander)
+  // Survival, Inventory & Autonomous Economy!
+  vitals: SpriteVitals;
+  coins: number;
+  bag: SpritePersonalBag;
+  dazedTimer: number;
+  mineTickTimer: number;
+  attackTimer: number;
+  // Contextual state slots
   eventId: string | null;
   team: 'A' | 'B' | null;
   treeId: string | null;
@@ -243,6 +368,7 @@ export interface SimActor {
   targetX: number;
   targetY: number;
   targetActorId: string | null;
+  helpKind: 'food' | 'water' | 'medkit' | null;
   hopSquareIdx: number;
   hopStepTimer: number;
   skateDir: 1 | -1;
@@ -259,11 +385,19 @@ export interface EngineCallbacks {
   onTicker: (message: string, icon?: string) => void;
   onBurst: (x: number, y: number, color: string, symbol?: string, confetti?: boolean) => void;
   onChirp: (pitchIndex?: number, type?: OscillatorType, duration?: number) => void;
+  onMilestone?: (kind: 'mine' | 'share' | 'blizzard' | 'animal_repel' | 'ufo_repel') => void;
+  getLoadout?: (spriteId: string) => SpriteGearLoadout | undefined;
 }
 
 export interface WorldSimState {
   events: WorldEvent[];
   hopscotch: HopscotchGrid | null;
+  campfires: CampfireProp[];
+  weather: WeatherKind;
+  weatherTimer: number;
+  wildAnimal: WildAnimal | null;
+  ufo: UfoVisit | null;
+  eventDirectorTimer: number;
   smokePuffs: SmokePuff[];
   fallingLeaves: FallingLeaf[];
   treeShake: Record<string, number>;
@@ -276,80 +410,170 @@ export function createWorldSimState(): WorldSimState {
   return {
     events: [],
     hopscotch: null,
+    campfires: [
+      { id: 'camp-starter', x: 1850, y: 318, life: 0, maxLife: 180, byPlayer: false },
+    ],
+    weather: 'clear',
+    weatherTimer: 42,
+    wildAnimal: null,
+    ufo: null,
+    eventDirectorTimer: 22,
     smokePuffs: [],
     fallingLeaves: [],
     treeShake: {},
-    matcherTimer: 1.1,
+    matcherTimer: 1.0,
     spectatorTimer: 2.2,
     banterTimer: 3.5,
   };
 }
 
-export function computeWorldLayout(w: number, h: number, biome: WorldBiomeId): WorldLayout {
+export function computeWorldLayout(h: number, biome: WorldBiomeId): WorldLayout {
+  const w = WORLD_WIDTH;
   const isFloat = biome === 'reef' || biome === 'space';
-  const minY = isFloat ? h * 0.24 : h * 0.36;
+  const minY = isFloat ? h * 0.25 : h * 0.37;
   const maxY = h - 22;
 
-  const leftTreeX = Math.max(66, w * 0.11);
-  const leftTreeBaseY = h * 0.56;
-  const rightTreeX = Math.min(w - 66, w * 0.89);
-  const rightTreeBaseY = h * 0.58;
-
   const trees: ClimbTree[] = [
+    // Deep Woods climbable trees
     {
-      id: 'tree-left',
-      x: leftTreeX,
-      baseY: leftTreeBaseY,
-      trunkTopY: leftTreeBaseY - 96,
-      canopyR: 52,
-      perches: [
-        { id: 'tree-left-p1', x: leftTreeX - 24, y: leftTreeBaseY - 94 },
-        { id: 'tree-left-p2', x: leftTreeX + 26, y: leftTreeBaseY - 82 },
-      ],
-      shadeSpot: { x: leftTreeX + 26, y: leftTreeBaseY + 12 },
-    },
-    {
-      id: 'tree-right',
-      x: rightTreeX,
-      baseY: rightTreeBaseY,
-      trunkTopY: rightTreeBaseY - 98,
+      id: 'tree-woods-1',
+      x: 135,
+      baseY: h * 0.56,
+      trunkTopY: h * 0.56 - 98,
       canopyR: 54,
       perches: [
-        { id: 'tree-right-p1', x: rightTreeX - 26, y: rightTreeBaseY - 86 },
-        { id: 'tree-right-p2', x: rightTreeX + 22, y: rightTreeBaseY - 98 },
+        { id: 't-w1-p1', x: 111, y: h * 0.56 - 94 },
+        { id: 't-w1-p2', x: 160, y: h * 0.56 - 84 },
       ],
-      shadeSpot: { x: rightTreeX - 28, y: rightTreeBaseY + 12 },
+      shadeSpot: { x: 168, y: h * 0.56 + 12 },
+    },
+    {
+      id: 'tree-woods-2',
+      x: 345,
+      baseY: h * 0.52,
+      trunkTopY: h * 0.52 - 104,
+      canopyR: 58,
+      perches: [
+        { id: 't-w2-p1', x: 318, y: h * 0.52 - 98 },
+        { id: 't-w2-p2', x: 372, y: h * 0.52 - 88 },
+      ],
+      shadeSpot: { x: 378, y: h * 0.52 + 12 },
+    },
+    {
+      id: 'tree-woods-3',
+      x: 505,
+      baseY: h * 0.62,
+      trunkTopY: h * 0.62 - 94,
+      canopyR: 50,
+      perches: [
+        { id: 't-w3-p1', x: 482, y: h * 0.62 - 90 },
+        { id: 't-w3-p2', x: 528, y: h * 0.62 - 82 },
+      ],
+      shadeSpot: { x: 472, y: h * 0.62 + 14 },
+    },
+    // Town / Camp border shade tree
+    {
+      id: 'tree-town-1',
+      x: 1140,
+      baseY: h * 0.54,
+      trunkTopY: h * 0.54 - 94,
+      canopyR: 50,
+      perches: [
+        { id: 't-t1-p1', x: 1118, y: h * 0.54 - 90 },
+        { id: 't-t1-p2', x: 1164, y: h * 0.54 - 82 },
+      ],
+      shadeSpot: { x: 1168, y: h * 0.54 + 12 },
+    },
+    // Turf edge scenic oak
+    {
+      id: 'tree-turf-1',
+      x: 2710,
+      baseY: h * 0.57,
+      trunkTopY: h * 0.57 - 96,
+      canopyR: 52,
+      perches: [
+        { id: 't-tf1-p1', x: 2685, y: h * 0.57 - 92 },
+        { id: 't-tf1-p2', x: 2732, y: h * 0.57 - 84 },
+      ],
+      shadeSpot: { x: 2676, y: h * 0.57 + 12 },
     },
   ];
 
+  const oreNodes: OreNode[] = [
+    { id: 'ore-1', x: 675, y: h * 0.49, color: '#38bdf8' },
+    { id: 'ore-2', x: 830, y: h * 0.58, color: '#a855f7' },
+    { id: 'ore-3', x: 970, y: h * 0.48, color: '#fbbf24' },
+  ];
+
+  const bushes: BerryBush[] = [
+    { id: 'bush-1', x: 235, y: h * 0.67 },
+    { id: 'bush-2', x: 425, y: h * 0.68 },
+  ];
+
+  const store = {
+    x: 1380,
+    y: h * 0.44,
+    awningXMin: 1295,
+    awningXMax: 1465,
+  };
+
+  const pond = {
+    x: 2060,
+    y: h * 0.58,
+    rx: 84,
+    ry: 34,
+  };
+
+  const campClearing = {
+    x: 1850,
+    y: h * 0.57,
+  };
+
   const turf = {
-    xMin: w * 0.24,
-    xMax: w * 0.76,
-    yMin: h * 0.46,
+    xMin: 2250,
+    xMax: 2665,
+    yMin: h * 0.45,
     yMax: h * 0.72,
-    cx: w * 0.5,
-    cy: h * 0.59,
+    cx: 2458,
+    cy: h * 0.585,
   };
 
   const pavement = {
-    xMin: Math.max(76, w * 0.12),
-    xMax: Math.min(w - 76, w * 0.88),
+    xMin: 1090,
+    xMax: 1690,
     yMin: h * 0.78,
     yMax: h * 0.92,
     cy: h * 0.85,
   };
 
   const walls: WallSpot[] = [
-    { id: 'wall-left', x: w * 0.23, y: h * 0.41, leanDir: 1 },
-    { id: 'wall-right', x: w * 0.77, y: h * 0.41, leanDir: -1 },
+    { id: 'wall-town-l', x: 1230, y: h * 0.42, leanDir: 1 },
+    { id: 'wall-town-r', x: 1550, y: h * 0.42, leanDir: -1 },
   ];
 
   const benches: BenchSpot[] = [
-    { id: 'bench-left', x: w * 0.37, y: h * 0.41 },
-    { id: 'bench-right', x: w * 0.63, y: h * 0.41 },
+    { id: 'bench-town-1', x: 1250, y: h * 0.67 },
+    { id: 'bench-town-2', x: 1565, y: h * 0.67 },
+    { id: 'bench-camp-1', x: 1755, y: h * 0.45 },
   ];
 
-  return { w, h, biome, minY, maxY, trees, turf, pavement, walls, benches };
+  return {
+    w,
+    h,
+    biome,
+    minY,
+    maxY,
+    trees,
+    oreNodes,
+    bushes,
+    store,
+    pond,
+    campClearing,
+    turf,
+    pavement,
+    walls,
+    benches,
+  };
 }
 
 export function hasTrait(sp: ArcadeSprite, trait: SpriteTrait): boolean {
@@ -388,7 +612,106 @@ export function setCooldown(actor: SimActor, key: string, sec: number) {
   actor.cooldowns[key] = sec;
 }
 
-export function resetActorToWander(actor: SimActor, layout: WorldLayout, activity = 'Strolling around') {
+export function getLowNeedIcon(actor: SimActor): string | null {
+  if (actor.state === 'dazed' || actor.dazedTimer > 0) return '💫';
+  if (actor.vitals.health < 35) return '🩹';
+  if (actor.vitals.warmth < 28) return '🥶';
+  if (actor.vitals.thirst < 28) return '💧';
+  if (actor.vitals.hunger < 28) return '🍖';
+  return null;
+}
+
+export function placeCampfireInWorld(
+  sim: WorldSimState,
+  x: number,
+  y: number,
+  byPlayer: boolean,
+  cb: EngineCallbacks
+): CampfireProp {
+  const fire: CampfireProp = {
+    id: `fire-${Date.now()}-${Math.random()}`,
+    x: Math.max(80, Math.min(WORLD_WIDTH - 80, x)),
+    y,
+    life: 0,
+    maxLife: 160,
+    byPlayer,
+  };
+  sim.campfires.push(fire);
+  if (sim.campfires.length > 5) sim.campfires.shift();
+  cb.onBurst(fire.x, fire.y - 10, '#f97316', '🔥 WARMTH!', true);
+  cb.onChirp(3, 'triangle');
+  cb.onTicker(
+    byPlayer ? '🔥 You lit a crackling Campfire in the park!' : '🔥 Sprites built a cozy Campfire!',
+    '🔥'
+  );
+  return fire;
+}
+
+export function hitWorldThreat(
+  sim: WorldSimState,
+  worldX: number,
+  worldY: number,
+  damage: number,
+  cb: EngineCallbacks
+): boolean {
+  if (sim.wildAnimal && !sim.wildAnimal.fleeing) {
+    const a = sim.wildAnimal;
+    if (Math.hypot(worldX - a.x, worldY - (a.y - 16)) < 46) {
+      a.hp -= damage;
+      a.hitFlash = 0.25;
+      cb.onBurst(a.x, a.y - 20, '#fbbf24', 'SHOO!');
+      cb.onChirp(4, 'triangle');
+      if (a.hp <= 0) {
+        a.fleeing = true;
+        cb.onBurst(a.x, a.y - 24, '#34d399', 'REPELLED!', true);
+        cb.onTicker(`🐾 You helped shoo away the ${a.label}! +Loot chance!`, '🐾');
+        cb.onMilestone?.('animal_repel');
+      }
+      return true;
+    }
+  }
+  if (sim.ufo && !sim.ufo.fleeing) {
+    const u = sim.ufo;
+    // Check scouts first
+    for (let i = u.scouts.length - 1; i >= 0; i--) {
+      const sc = u.scouts[i];
+      if (Math.hypot(worldX - sc.x, worldY - (sc.y - 12)) < 36) {
+        sc.hp -= damage;
+        sc.hitFlash = 0.25;
+        cb.onBurst(sc.x, sc.y - 14, '#4ade80', 'ZAP!');
+        cb.onChirp(5, 'triangle');
+        if (sc.hp <= 0) u.scouts.splice(i, 1);
+        u.hp -= 1;
+        if (u.hp <= 0) {
+          u.fleeing = true;
+          u.scouts = [];
+          cb.onBurst(u.x, u.y, '#fbbf24', 'UFO REPELLED!', true);
+          cb.onTicker('🛸 UFO & Alien Scouts repelled! Rare/Holo-Gold Box dropped!', '🛸');
+          cb.onMilestone?.('ufo_repel');
+        }
+        return true;
+      }
+    }
+    // Direct click on UFO saucer!
+    if (Math.hypot(worldX - u.x, worldY - u.y) < 58) {
+      u.hp -= damage;
+      u.hitFlash = 0.28;
+      cb.onBurst(u.x, u.y, '#38bdf8', 'ZAP!');
+      cb.onChirp(5, 'triangle');
+      if (u.hp <= 0) {
+        u.fleeing = true;
+        u.scouts = [];
+        cb.onBurst(u.x, u.y, '#fbbf24', 'UFO REPELLED!', true);
+        cb.onTicker('🛸 UFO chased out of VibeArcade skies! Loot Box earned!', '🛸');
+        cb.onMilestone?.('ufo_repel');
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resetActorToWander(actor: SimActor, layout: WorldLayout, activity = 'Exploring the world') {
   actor.state = 'wander';
   actor.eventId = null;
   actor.team = null;
@@ -396,23 +719,23 @@ export function resetActorToWander(actor: SimActor, layout: WorldLayout, activit
   actor.perchId = null;
   actor.wallId = null;
   actor.targetActorId = null;
+  actor.helpKind = null;
   actor.spectateTargetId = null;
   actor.skateOllieDone = false;
   actor.hopSquareIdx = 0;
   actor.activityText = activity;
   actor.faceMood = 'normal';
   const pMeta = PERSONALITY_META[actor.sprite.personality];
-  const speed = (24 + Math.random() * 24) * pMeta.speedMult;
+  const speed = (26 + Math.random() * 26) * pMeta.speedMult;
   const ang = Math.random() * Math.PI * 2;
   actor.vx = Math.cos(ang) * speed;
-  actor.vy = Math.sin(ang) * speed * 0.46;
-  actor.stateTimer = 2.2 + Math.random() * 2.8;
+  actor.vy = Math.sin(ang) * speed * 0.44;
+  actor.stateTimer = 2.0 + Math.random() * 2.8;
   actor.maxStateTimer = actor.stateTimer;
-  // Gently clamp back into walkable area if they were perched in a tree
   actor.y = Math.max(layout.minY, Math.min(layout.maxY, actor.y));
 }
 
-function moveToward(actor: SimActor, tx: number, ty: number, speed: number, arriveDist = 12): boolean {
+function moveToward(actor: SimActor, tx: number, ty: number, speed: number, arriveDist = 14): boolean {
   const dx = tx - actor.x;
   const dy = ty - actor.y;
   const dist = Math.hypot(dx, dy);
@@ -428,7 +751,7 @@ function moveToward(actor: SimActor, tx: number, ty: number, speed: number, arri
 }
 
 function createHopscotchGrid(layout: WorldLayout, creatorId: string): HopscotchGrid {
-  const startX = Math.max(layout.pavement.xMin + 52, Math.min(layout.pavement.xMax - 175, layout.w * 0.36 + (Math.random() - 0.5) * layout.w * 0.2));
+  const startX = Math.max(layout.pavement.xMin + 55, Math.min(layout.pavement.xMax - 185, 1310 + (Math.random() - 0.5) * 180));
   const cy = layout.pavement.cy;
   const cell = 22;
   const squares = [
@@ -454,50 +777,31 @@ function createHopscotchGrid(layout: WorldLayout, creatorId: string): HopscotchG
 }
 
 // =========================================================================
-// REUSABLE INTERACTION REGISTRY (PAIR SYNERGIES + GROUP PICKUP SPORTS!)
+// REUSABLE INTERACTION REGISTRY (ALL EXISTING EMERGENT COMBOS PRESERVED!)
 // =========================================================================
 interface InteractionRule {
   id: string;
-  cooldown: number;
-  tryStart: (
-    actors: SimActor[],
-    layout: WorldLayout,
-    sim: WorldSimState,
-    cb: EngineCallbacks
-  ) => boolean;
+  tryStart: (actors: SimActor[], layout: WorldLayout, sim: WorldSimState, cb: EngineCallbacks) => boolean;
 }
 
 const INTERACTION_REGISTRY: readonly InteractionRule[] = [
-  // 1. TV + GAME CONSOLE FLAGSHIP SYNERGY
+  // 1. TV + GAME CONSOLE
   {
     id: 'tv_console',
-    cooldown: 22,
     tryStart(actors, layout, sim, cb) {
       if (sim.events.some((e) => e.kind === 'tv_console')) return false;
-      const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'tv_console'));
+      const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'tv_console') && a.vitals.health > 35);
       if (idle.length < 2) return false;
-
-      const tvHolder =
-        idle.find((a) => hasItem(a.sprite, 'tv')) ??
-        idle.find((a) => hasTrait(a.sprite, 'gamer'));
+      const tvHolder = idle.find((a) => hasItem(a.sprite, 'tv')) ?? idle.find((a) => hasTrait(a.sprite, 'gamer'));
       if (!tvHolder) return false;
-
       const consoleHolder =
         idle.find((a) => a.sprite.id !== tvHolder.sprite.id && hasItem(a.sprite, 'game_console')) ??
-        idle.find(
-          (a) =>
-            a.sprite.id !== tvHolder.sprite.id &&
-            hasTrait(a.sprite, 'gamer') &&
-            hasItem(tvHolder.sprite, 'tv')
-        );
+        idle.find((a) => a.sprite.id !== tvHolder.sprite.id && hasTrait(a.sprite, 'gamer') && hasItem(tvHolder.sprite, 'tv'));
       if (!consoleHolder) return false;
 
-      const spotX = Math.max(layout.w * 0.24, Math.min(layout.w * 0.76, (tvHolder.x + consoleHolder.x) * 0.5));
-      const spotY = layout.h * 0.44 + (Math.random() - 0.5) * 26;
+      const spotX = 1280 + Math.random() * 260;
+      const spotY = layout.h * 0.62;
       const outcomes: readonly ('win' | 'rage' | 'highfive')[] = ['win', 'rage', 'highfive'];
-      const outcome = outcomes[Math.floor(Math.random() * outcomes.length)];
-      const winnerId = Math.random() > 0.5 ? tvHolder.sprite.id : consoleHolder.sprite.id;
-
       const ev: TVConsoleEvent = {
         kind: 'tv_console',
         id: `tv-${Date.now()}`,
@@ -507,87 +811,62 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         consoleActorId: consoleHolder.sprite.id,
         phase: 'approach',
         elapsed: 0,
-        duration: 15.5,
-        outcome,
-        winnerId,
+        duration: 16,
+        outcome: outcomes[Math.floor(Math.random() * outcomes.length)],
+        winnerId: Math.random() > 0.5 ? tvHolder.sprite.id : consoleHolder.sprite.id,
         screenHue: Math.floor(Math.random() * 360),
       };
       sim.events.push(ev);
-
-      tvHolder.state = 'event';
-      tvHolder.eventId = ev.id;
-      tvHolder.stateTimer = 17;
-      tvHolder.maxStateTimer = 17;
-      tvHolder.activityText = `Hooked up a console with ${consoleHolder.sprite.name}`;
-      setThought(tvHolder, '📺?', 3.2);
-      setCooldown(tvHolder, 'tv_console', 26);
-
-      consoleHolder.state = 'event';
-      consoleHolder.eventId = ev.id;
-      consoleHolder.stateTimer = 17;
-      consoleHolder.maxStateTimer = 17;
-      consoleHolder.activityText = `Gaming on TV with ${tvHolder.sprite.name}`;
-      setThought(consoleHolder, '🎮!', 3.2);
-      setCooldown(consoleHolder, 'tv_console', 26);
-
-      cb.onTicker(`⚡ ${tvHolder.sprite.name} & ${consoleHolder.sprite.name} plugged a console into a TV!`, '🎮');
+      for (const [actor, partner, icon] of [
+        [tvHolder, consoleHolder, '📺?'],
+        [consoleHolder, tvHolder, '🎮!'],
+      ] as const) {
+        actor.state = 'event';
+        actor.eventId = ev.id;
+        actor.stateTimer = 18;
+        actor.maxStateTimer = 18;
+        actor.activityText = `Gaming on TV with ${partner.sprite.name}`;
+        setThought(actor, icon, 3.0);
+        setCooldown(actor, 'tv_console', 28);
+      }
+      cb.onTicker(`⚡ ${tvHolder.sprite.name} & ${consoleHolder.sprite.name} plugged a console into a TV in Vibe Town!`, '🎮');
       cb.onChirp(3, 'triangle');
       return true;
     },
   },
 
-  // 2. SPONTANEOUS GROUP PICKUP SPORTS (1v1, 2v2, or 3v3 SOCCER / FOOTBALL!)
+  // 2. SPONTANEOUS PICKUP SOCCER / FOOTBALL ON OPEN TURF FIELD!
   {
     id: 'pickup_sport',
-    cooldown: 26,
     tryStart(actors, layout, sim, cb) {
       if (sim.events.some((e) => e.kind === 'pickup_sport')) return false;
-      const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'pickup_sport'));
+      if (sim.weather === 'blizzard') return false;
+      const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'pickup_sport') && a.vitals.health > 40);
       if (idle.length < 2) return false;
-
       const initiator = idle.find(
-        (a) =>
-          hasItem(a.sprite, 'soccer_ball') ||
-          hasItem(a.sprite, 'football') ||
-          hasTrait(a.sprite, 'sports_fan')
+        (a) => hasItem(a.sprite, 'soccer_ball') || hasItem(a.sprite, 'football') || hasTrait(a.sprite, 'sports_fan')
       );
       if (!initiator) return false;
-
       const sport: 'soccer' | 'football' = hasItem(initiator.sprite, 'football')
         ? 'football'
         : hasItem(initiator.sprite, 'soccer_ball')
           ? 'soccer'
-          : Math.random() > 0.42
+          : Math.random() > 0.45
             ? 'soccer'
             : 'football';
 
-      // Recruit compatible nearby sprites (prefer sports_fan, playful, social) up to 6 total (even count!)
       const candidates = idle
         .filter((a) => a.sprite.id !== initiator.sprite.id)
-        .sort((a, b) => {
-          const scoreA =
-            (hasTrait(a.sprite, 'sports_fan') ? 3 : 0) +
-            (hasTrait(a.sprite, 'playful') || hasTrait(a.sprite, 'social') ? 1 : 0);
-          const scoreB =
-            (hasTrait(b.sprite, 'sports_fan') ? 3 : 0) +
-            (hasTrait(b.sprite, 'playful') || hasTrait(b.sprite, 'social') ? 1 : 0);
-          return scoreB - scoreA;
-        });
-
-      const recruited: SimActor[] = [initiator];
-      for (const c of candidates) {
-        if (recruited.length >= 6) break;
-        recruited.push(c);
-      }
-      // Keep even balanced teams (1v1, 2v2, or 3v3)
+        .sort((a, b) => Math.abs(a.x - layout.turf.cx) - Math.abs(b.x - layout.turf.cx));
+      const recruited: SimActor[] = [initiator, ...candidates.slice(0, 5)];
       if (recruited.length % 2 !== 0 && recruited.length > 2) recruited.pop();
       if (recruited.length < 2) return false;
 
       const perSide = recruited.length / 2;
       const teamA = recruited.slice(0, perSide);
       const teamB = recruited.slice(perSide);
-      const halfW = Math.min(200, (layout.turf.xMax - layout.turf.xMin) * 0.46);
-      const halfH = Math.min(68, (layout.turf.yMax - layout.turf.yMin) * 0.46);
+      const halfW = (layout.turf.xMax - layout.turf.xMin) * 0.44;
+      const halfH = (layout.turf.yMax - layout.turf.yMin) * 0.44;
 
       const ev: PickupSportEvent = {
         kind: 'pickup_sport',
@@ -611,69 +890,58 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         goalBanner: '',
         goalBannerTimer: 0,
         elapsed: 0,
-        duration: 21 + Math.random() * 6,
-        passCooldown: 0.6,
+        duration: 22 + Math.random() * 5,
+        passCooldown: 0.7,
         celebrateTimer: 0,
       };
       sim.events.push(ev);
 
-      const sportLabel = sport === 'soccer' ? 'Soccer' : 'Football';
       const icon = sport === 'soccer' ? '⚽!' : '🏈!';
+      const label = sport === 'soccer' ? 'Soccer' : 'Football';
       for (const p of teamA) {
         p.state = 'event';
         p.eventId = ev.id;
         p.team = 'A';
-        p.stateTimer = ev.duration + 2;
-        p.maxStateTimer = ev.duration + 2;
-        p.activityText = `Playing ${perSide}v${perSide} ${sportLabel}`;
-        setThought(p, icon, 2.4);
-        setCooldown(p, 'pickup_sport', 28);
+        p.stateTimer = ev.duration + 3;
+        p.maxStateTimer = ev.duration + 3;
+        p.activityText = `Playing ${perSide}v${perSide} ${label} on Turf`;
+        setThought(p, icon, 2.5);
+        setCooldown(p, 'pickup_sport', 30);
       }
       for (const p of teamB) {
         p.state = 'event';
         p.eventId = ev.id;
         p.team = 'B';
-        p.stateTimer = ev.duration + 2;
-        p.maxStateTimer = ev.duration + 2;
-        p.activityText = `Playing ${perSide}v${perSide} ${sportLabel}`;
-        setThought(p, icon, 2.4);
-        setCooldown(p, 'pickup_sport', 28);
+        p.stateTimer = ev.duration + 3;
+        p.maxStateTimer = ev.duration + 3;
+        p.activityText = `Playing ${perSide}v${perSide} ${label} on Turf`;
+        setThought(p, icon, 2.5);
+        setCooldown(p, 'pickup_sport', 30);
       }
       speak(initiator, sport === 'soccer' ? 'Pickup soccer!!' : 'Touchdown time!!', 2.2, 'happy');
-      cb.onTicker(
-        `${sport === 'soccer' ? '⚽' : '🏈'} ${recruited.length} sprites started a ${perSide}v${perSide} pickup ${sport} match!`,
-        sport === 'soccer' ? '⚽' : '🏈'
-      );
+      cb.onTicker(`${sport === 'soccer' ? '⚽' : '🏈'} ${recruited.length} sprites started ${perSide}v${perSide} pickup ${sport} on Turf Field!`, icon);
       cb.onChirp(4, 'triangle');
       return true;
     },
   },
 
-  // 3. TREE CLIMBER + PRANKSTER (SHAKE TRUNK OR WAVE UP!)
+  // 3. TREE CLIMBER + PRANKSTER
   {
     id: 'tree_prank',
-    cooldown: 16,
     tryStart(actors, _layout, sim, cb) {
       if (sim.events.some((e) => e.kind === 'tree_prank')) return false;
       const perched = actors.find((a) => a.state === 'tree_perch' && a.treeId && !isOnCooldown(a, 'tree_prank'));
       if (!perched || !perched.treeId) return false;
-
       const prankster = actors.find(
         (a) =>
           a.sprite.id !== perched.sprite.id &&
           isActorIdle(a) &&
           !isOnCooldown(a, 'tree_prank') &&
-          (hasTrait(a.sprite, 'rebel') || hasTrait(a.sprite, 'playful') || a.sprite.personality === 'mischievous')
+          Math.abs(a.x - perched.x) < 420 &&
+          (hasTrait(a.sprite, 'rebel') || hasTrait(a.sprite, 'playful'))
       );
       if (!prankster) return false;
-
-      const mode: 'shake' | 'wave' =
-        hasTrait(prankster.sprite, 'rebel') || prankster.sprite.personality === 'mischievous'
-          ? 'shake'
-          : Math.random() > 0.4
-            ? 'shake'
-            : 'wave';
-
+      const mode: 'shake' | 'wave' = hasTrait(prankster.sprite, 'rebel') ? 'shake' : Math.random() > 0.4 ? 'shake' : 'wave';
       const ev: TreePrankEvent = {
         kind: 'tree_prank',
         id: `prank-${Date.now()}`,
@@ -686,53 +954,41 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         duration: 6.5,
       };
       sim.events.push(ev);
-
       prankster.state = 'event';
       prankster.eventId = ev.id;
       prankster.stateTimer = 7.5;
       prankster.maxStateTimer = 7.5;
-      prankster.activityText =
-        mode === 'shake' ? `Shaking ${perched.sprite.name}'s tree` : `Waving up at ${perched.sprite.name}`;
+      prankster.activityText = mode === 'shake' ? `Shaking ${perched.sprite.name}'s tree` : `Waving up at ${perched.sprite.name}`;
       setThought(prankster, mode === 'shake' ? '😈!' : '👋', 2.4);
-      setCooldown(prankster, 'tree_prank', 20);
-      setCooldown(perched, 'tree_prank', 20);
-      // Extend perch slightly so climber stays up for the prank
+      setCooldown(prankster, 'tree_prank', 22);
+      setCooldown(perched, 'tree_prank', 22);
       perched.stateTimer = Math.max(perched.stateTimer, 5.2);
-
       cb.onTicker(
         mode === 'shake'
-          ? `🌳 ${prankster.sprite.name} ran over to shake ${perched.sprite.name}'s tree!`
-          : `🌳 ${prankster.sprite.name} waved up at ${perched.sprite.name} in the branches!`,
+          ? `🌳 ${prankster.sprite.name} shook ${perched.sprite.name}'s tree branch!`
+          : `🌳 ${prankster.sprite.name} waved up at ${perched.sprite.name}!`,
         '🌳'
       );
       return true;
     },
   },
 
-  // 4. BOOMBOX + DANCER/CROWD STREET JAM
+  // 4. BOOMBOX STREET JAM
   {
     id: 'boombox_jam',
-    cooldown: 24,
     tryStart(actors, layout, sim, cb) {
       if (sim.events.some((e) => e.kind === 'boombox_jam')) return false;
       const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'boombox_jam'));
       if (idle.length < 2) return false;
-
       const host = idle.find((a) => hasItem(a.sprite, 'boombox') || hasTrait(a.sprite, 'musician'));
       if (!host) return false;
-
       const dancers = idle
-        .filter(
-          (a) =>
-            a.sprite.id !== host.sprite.id &&
-            (hasTrait(a.sprite, 'social') || hasTrait(a.sprite, 'playful') || hasTrait(a.sprite, 'musician'))
-        )
+        .filter((a) => a.sprite.id !== host.sprite.id && Math.abs(a.x - host.x) < 420)
         .slice(0, 3);
       if (dancers.length === 0) return false;
 
-      const jx = Math.max(layout.pavement.xMin + 80, Math.min(layout.pavement.xMax - 80, host.x));
+      const jx = Math.max(1160, Math.min(1620, host.x));
       const jy = layout.pavement.cy - 10;
-
       const ev: BoomboxJamEvent = {
         kind: 'boombox_jam',
         id: `jam-${Date.now()}`,
@@ -744,7 +1000,6 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         duration: 11.5,
       };
       sim.events.push(ev);
-
       host.state = 'event';
       host.eventId = ev.id;
       host.stateTimer = 13;
@@ -752,7 +1007,6 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
       host.activityText = 'Spinning beats on the boombox';
       setThought(host, '🎵!', 2.6);
       setCooldown(host, 'boombox_jam', 28);
-
       for (const d of dancers) {
         d.state = 'event';
         d.eventId = ev.id;
@@ -762,70 +1016,15 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         setThought(d, '🎶', 2.4);
         setCooldown(d, 'boombox_jam', 26);
       }
-
-      cb.onTicker(`🎵 ${host.sprite.name} dropped a boombox for a ${dancers.length + 1}-sprite street jam!`, '🎵');
+      cb.onTicker(`🎵 ${host.sprite.name} started a ${dancers.length + 1}-sprite Boombox Jam!`, '🎵');
       cb.onChirp(5, 'triangle');
       return true;
     },
   },
 
-  // 5. SNACK + TIRED / CHILL SPRITE SHARING FOOD
-  {
-    id: 'snack_share',
-    cooldown: 20,
-    tryStart(actors, _layout, sim, cb) {
-      if (sim.events.some((e) => e.kind === 'snack_share')) return false;
-      const sharer = actors.find(
-        (a) => isActorIdle(a) && !isOnCooldown(a, 'snack_share') && hasItem(a.sprite, 'snack')
-      );
-      if (!sharer) return false;
-
-      const receiver = actors.find(
-        (a) =>
-          a.sprite.id !== sharer.sprite.id &&
-          !isOnCooldown(a, 'snack_share') &&
-          (a.state === 'tree_nap' || a.state === 'rest' || (isActorIdle(a) && (hasTrait(a.sprite, 'chill') || a.sprite.personality === 'foodie')))
-      );
-      if (!receiver) return false;
-
-      const ev: SnackShareEvent = {
-        kind: 'snack_share',
-        id: `snack-${Date.now()}`,
-        x: receiver.x,
-        y: receiver.y,
-        sharerId: sharer.sprite.id,
-        receiverId: receiver.sprite.id,
-        phase: 'approach',
-        elapsed: 0,
-        duration: 8.5,
-      };
-      sim.events.push(ev);
-
-      sharer.state = 'event';
-      sharer.eventId = ev.id;
-      sharer.stateTimer = 10;
-      sharer.maxStateTimer = 10;
-      sharer.activityText = `Sharing a snack with ${receiver.sprite.name}`;
-      setThought(sharer, '🍪?', 2.5);
-      setCooldown(sharer, 'snack_share', 24);
-
-      receiver.state = 'event';
-      receiver.eventId = ev.id;
-      receiver.stateTimer = 10;
-      receiver.maxStateTimer = 10;
-      receiver.activityText = `Sharing snacks with ${sharer.sprite.name}`;
-      setThought(receiver, '♥!', 2.5);
-      setCooldown(receiver, 'snack_share', 24);
-
-      cb.onTicker(`🍪 ${sharer.sprite.name} shared a snack with ${receiver.sprite.name}!`, '🍪');
-      return true;
-    },
-  },
-
-  // 6. TWO GAMERS / RIVALS ROCK-PAPER-SCISSORS DUEL
+  // 5. ROCK-PAPER-SCISSORS DUEL
   {
     id: 'rps_duel',
-    cooldown: 18,
     tryStart(actors, _layout, sim, cb) {
       if (sim.events.some((e) => e.kind === 'rps_duel')) return false;
       const idle = actors.filter(
@@ -835,19 +1034,16 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
           (hasTrait(a.sprite, 'gamer') || hasTrait(a.sprite, 'rebel') || hasTrait(a.sprite, 'social'))
       );
       if (idle.length < 2) return false;
-
-      // Pick a nearby pair
       let pair: [SimActor, SimActor] | null = null;
       for (let i = 0; i < idle.length && !pair; i++) {
         for (let j = i + 1; j < idle.length; j++) {
-          if (Math.hypot(idle[i].x - idle[j].x, idle[i].y - idle[j].y) < 230) {
+          if (Math.hypot(idle[i].x - idle[j].x, idle[i].y - idle[j].y) < 260) {
             pair = [idle[i], idle[j]];
             break;
           }
         }
       }
       if (!pair) return false;
-
       const [a, b] = pair;
       const moves: readonly ('rock' | 'paper' | 'scissors')[] = ['rock', 'paper', 'scissors'];
       const moveA = moves[Math.floor(Math.random() * 3)];
@@ -862,7 +1058,6 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
       } else if (moveA !== moveB) {
         winnerId = b.sprite.id;
       }
-
       const ev: RPSDuelEvent = {
         kind: 'rps_duel',
         id: `rps-${Date.now()}`,
@@ -872,40 +1067,36 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         actorBId: b.sprite.id,
         phase: 'approach',
         elapsed: 0,
-        duration: 7.4,
+        duration: 7.2,
         moveA,
         moveB,
         winnerId,
         announced: false,
       };
       sim.events.push(ev);
-
       a.state = 'event';
       a.eventId = ev.id;
-      a.stateTimer = 8.5;
-      a.maxStateTimer = 8.5;
-      a.activityText = `Playing Rock-Paper-Scissors vs ${b.sprite.name}`;
-      setThought(a, '✊!', 2.0);
-      setCooldown(a, 'rps_duel', 22);
-
+      a.stateTimer = 8.2;
+      a.maxStateTimer = 8.2;
+      a.activityText = `Rock-Paper-Scissors vs ${b.sprite.name}`;
       b.state = 'event';
       b.eventId = ev.id;
-      b.stateTimer = 8.5;
-      b.maxStateTimer = 8.5;
-      b.activityText = `Playing Rock-Paper-Scissors vs ${a.sprite.name}`;
+      b.stateTimer = 8.2;
+      b.maxStateTimer = 8.2;
+      b.activityText = `Rock-Paper-Scissors vs ${a.sprite.name}`;
+      setThought(a, '✊!', 2.0);
       setThought(b, '✌️!', 2.0);
+      setCooldown(a, 'rps_duel', 22);
       setCooldown(b, 'rps_duel', 22);
-
-      cb.onTicker(`✌️ ${a.sprite.name} & ${b.sprite.name} squared off in Rock-Paper-Scissors!`, '✌️');
       return true;
     },
   },
 ];
 
 // =========================================================================
-// SOLO CONTEXTUAL BEHAVIOR PICKER
+// PRIORITY UTILITY AI (DANGER > SURVIVAL > WORK/SHOP > AUTONOMOUS SHARING > PLAY!)
 // =========================================================================
-function tryStartSoloBehavior(
+function pickNextUtilityBehavior(
   actor: SimActor,
   actors: SimActor[],
   layout: WorldLayout,
@@ -913,41 +1104,188 @@ function tryStartSoloBehavior(
   cb: EngineCallbacks
 ): boolean {
   const sp = actor.sprite;
-  const roll = Math.random();
+  const stats = computeSpriteGearStats(cb.getLoadout?.(sp.id));
 
-  // 1. Join existing Hopscotch queue if playful!
+  // ---------- PRIORITY 1: DANGER (Wild Animal or UFO Scout!) ----------
+  const threatX =
+    sim.wildAnimal && !sim.wildAnimal.fleeing
+      ? sim.wildAnimal.x
+      : sim.ufo && !sim.ufo.fleeing
+        ? sim.ufo.scouts[0]?.x ?? sim.ufo.x
+        : null;
+
+  if (threatX !== null && Math.abs(actor.x - threatX) < 620) {
+    const isBrave = stats.defense >= 16 || hasTrait(sp, 'rebel') || hasTrait(sp, 'sports_fan');
+    if (isBrave && actor.vitals.health > 35) {
+      actor.state = 'defend_threat';
+      actor.stateTimer = 7.5;
+      actor.maxStateTimer = 7.5;
+      actor.attackTimer = 0.5;
+      actor.activityText = sim.ufo ? 'Fending off UFO scouts!' : 'Shooing away wild animal!';
+      setThought(actor, stats.defense >= 16 ? '🛡️!' : '💢!', 2.4);
+      return true;
+    } else {
+      // Timid / climber scrambles up nearest tree!
+      const nearestTree = [...layout.trees].sort((a, b) => Math.abs(a.x - actor.x) - Math.abs(b.x - actor.x))[0];
+      if (nearestTree) {
+        actor.state = 'climb_walk';
+        actor.treeId = nearestTree.id;
+        actor.perchId = nearestTree.perches[0].id;
+        actor.targetX = nearestTree.x;
+        actor.targetY = nearestTree.baseY + 2;
+        actor.stateTimer = 8;
+        actor.maxStateTimer = 8;
+        actor.activityText = 'Scrambling up a tree for safety!';
+        setThought(actor, '😱🌳', 2.2);
+        return true;
+      }
+    }
+  }
+
+  // ---------- PRIORITY 2: SURVIVAL NEEDS (Warmth, Thirst, Hunger) ----------
+  if (actor.vitals.warmth < 38 || (sim.weather === 'blizzard' && actor.vitals.warmth < 60)) {
+    const activeFire = sim.campfires[0];
+    if (activeFire) {
+      actor.state = 'warm_campfire';
+      actor.targetX = activeFire.x + (Math.random() - 0.5) * 68;
+      actor.targetY = activeFire.y + 12 + (Math.random() - 0.5) * 24;
+      actor.stateTimer = 8.5;
+      actor.maxStateTimer = 8.5;
+      actor.activityText = 'Warming up by the Campfire';
+      setThought(actor, '🔥', 2.4);
+      return true;
+    } else if (actor.bag.firewood > 0) {
+      actor.bag.firewood -= 1;
+      placeCampfireInWorld(sim, layout.campClearing.x + (Math.random() - 0.5) * 60, layout.campClearing.y, false, cb);
+      return true;
+    }
+  }
+
+  if (actor.vitals.thirst < 36 || (sim.weather === 'heatwave' && actor.vitals.thirst < 55)) {
+    if (actor.bag.water > 0) {
+      actor.bag.water -= 1;
+      actor.vitals.thirst = Math.min(100, actor.vitals.thirst + 48);
+      speak(actor, 'Refreshing! 💧', 1.9, 'happy');
+      cb.onBurst(actor.x, actor.y - 20, '#38bdf8', '+WATER');
+      return false;
+    }
+    actor.state = 'drink_pond';
+    actor.targetX = layout.pond.x + (Math.random() > 0.5 ? -layout.pond.rx - 8 : layout.pond.rx + 8);
+    actor.targetY = layout.pond.y + (Math.random() - 0.5) * 24;
+    actor.stateTimer = 9;
+    actor.maxStateTimer = 9;
+    actor.activityText = 'Walking to Spring Pond for water';
+    setThought(actor, '💧', 2.4);
+    return true;
+  }
+
+  if (actor.vitals.hunger < 36) {
+    if (actor.bag.food > 0) {
+      actor.bag.food -= 1;
+      actor.vitals.hunger = Math.min(100, actor.vitals.hunger + 46);
+      actor.vitals.health = Math.min(100, actor.vitals.health + 12);
+      speak(actor, 'Tasty ration! 🍖', 1.9, 'happy');
+      cb.onBurst(actor.x, actor.y - 20, '#fbbf24', '+FOOD');
+      return false;
+    }
+    const bush = layout.bushes[Math.floor(Math.random() * layout.bushes.length)];
+    actor.state = 'forage_bush';
+    actor.targetX = bush.x + (Math.random() - 0.5) * 24;
+    actor.targetY = bush.y + 8;
+    actor.stateTimer = 9.5;
+    actor.maxStateTimer = 9.5;
+    actor.activityText = 'Foraging wild berries in Woods';
+    setThought(actor, '🫐', 2.4);
+    return true;
+  }
+
+  // ---------- PRIORITY 3: AUTONOMOUS SHARING WITH FRIENDS ----------
+  if (!isOnCooldown(actor, 'help_friend')) {
+    const needy = actors.find((other) => {
+      if (other.sprite.id === sp.id || Math.abs(other.x - actor.x) > 380) return false;
+      if ((other.state === 'dazed' || other.vitals.health < 45) && actor.bag.medkit > 0) return true;
+      if (other.vitals.hunger < 45 && actor.bag.food > 1) return true;
+      if (other.vitals.thirst < 45 && actor.bag.water > 1) return true;
+      return false;
+    });
+    if (needy) {
+      actor.state = 'help_friend';
+      actor.targetActorId = needy.sprite.id;
+      actor.helpKind =
+        (needy.state === 'dazed' || needy.vitals.health < 45) && actor.bag.medkit > 0
+          ? 'medkit'
+          : needy.vitals.hunger < 45 && actor.bag.food > 1
+            ? 'food'
+            : 'water';
+      actor.stateTimer = 7.5;
+      actor.maxStateTimer = 7.5;
+      actor.activityText = `Sharing ${actor.helpKind} with ${needy.sprite.name}`;
+      setThought(actor, '🤝', 2.4);
+      setCooldown(actor, 'help_friend', 20);
+      return true;
+    }
+  }
+
+  // ---------- PRIORITY 4: WORK (CRYSTAL QUARRY) & SHOP (CORNER STORE) ----------
+  const roll = Math.random();
+  if ((actor.coins < 14 || roll < 0.16) && !isOnCooldown(actor, 'mine_ore')) {
+    const ore = layout.oreNodes[Math.floor(Math.random() * layout.oreNodes.length)];
+    actor.state = 'mine_ore';
+    actor.targetX = ore.x + (Math.random() > 0.5 ? -26 : 26);
+    actor.targetY = ore.y + 8;
+    actor.mineTickTimer = 1.4;
+    actor.stateTimer = 10.5;
+    actor.maxStateTimer = 10.5;
+    actor.activityText = 'Mining Sprite Coins at Quarry';
+    setThought(actor, '⛏️', 2.4);
+    setCooldown(actor, 'mine_ore', 22);
+    return true;
+  }
+
+  if (actor.coins >= 12 && (actor.bag.food < 2 || actor.bag.water < 2 || actor.bag.medkit < 1) && !isOnCooldown(actor, 'shop_store')) {
+    actor.state = 'shop_store';
+    actor.targetX = layout.store.x + (Math.random() - 0.5) * 52;
+    actor.targetY = layout.store.y + 34;
+    actor.stateTimer = 9.5;
+    actor.maxStateTimer = 9.5;
+    actor.activityText = 'Shopping at Vibe Corner Store';
+    setThought(actor, '🏪', 2.4);
+    setCooldown(actor, 'shop_store', 26);
+    return true;
+  }
+
+  // ---------- PRIORITY 5: ALL EMERGENT SOLO PLAY & VIGNETTES! ----------
   if (
     sim.hopscotch &&
     (hasTrait(sp, 'playful') || hasItem(sp, 'chalk')) &&
     !isOnCooldown(actor, 'hopscotch') &&
     sim.hopscotch.queueIds.length < 3 &&
     sim.hopscotch.activeHopperId !== sp.id &&
-    !sim.hopscotch.queueIds.includes(sp.id) &&
-    roll < 0.34
+    Math.abs(actor.x - sim.hopscotch.x) < 420
   ) {
     sim.hopscotch.queueIds.push(sp.id);
     actor.state = 'hopscotch_queue';
     actor.stateTimer = 14;
     actor.maxStateTimer = 14;
     actor.activityText = 'Lining up for hopscotch';
-    setThought(actor, '🖍️', 2.2);
+    setThought(actor, '🖍️', 2.0);
     setCooldown(actor, 'hopscotch', 18);
     return true;
   }
 
-  // 2. Tree Climbing (climber or playful near a tree with a free perch!)
-  if ((hasTrait(sp, 'climber') || hasTrait(sp, 'playful')) && !isOnCooldown(actor, 'tree_climb') && roll < 0.28) {
-    const occupiedPerches = new Set(actors.map((x) => x.perchId).filter(Boolean));
-    for (const tree of layout.trees) {
-      const freePerch = tree.perches.find((p) => !occupiedPerches.has(p.id));
+  if ((hasTrait(sp, 'climber') || hasTrait(sp, 'playful')) && !isOnCooldown(actor, 'tree_climb') && roll < 0.34) {
+    const occupied = new Set(actors.map((x) => x.perchId).filter(Boolean));
+    const sortedTrees = [...layout.trees].sort((a, b) => Math.abs(a.x - actor.x) - Math.abs(b.x - actor.x));
+    for (const tree of sortedTrees) {
+      const freePerch = tree.perches.find((p) => !occupied.has(p.id));
       if (freePerch) {
         actor.state = 'climb_walk';
         actor.treeId = tree.id;
         actor.perchId = freePerch.id;
         actor.targetX = tree.x;
         actor.targetY = tree.baseY + 4;
-        actor.stateTimer = 9;
-        actor.maxStateTimer = 9;
+        actor.stateTimer = 10;
+        actor.maxStateTimer = 10;
         actor.activityText = 'Heading to climb a tree';
         setThought(actor, '🌳', 2.4);
         setCooldown(actor, 'tree_climb', 22);
@@ -956,65 +1294,57 @@ function tryStartSoloBehavior(
     }
   }
 
-  // 3. Draw Hopscotch Grid on flat pavement (chalk or playful!)
-  if (
-    !sim.hopscotch &&
-    (hasItem(sp, 'chalk') || hasTrait(sp, 'playful')) &&
-    !isOnCooldown(actor, 'hopscotch') &&
-    roll < 0.44
-  ) {
+  if (!sim.hopscotch && (hasItem(sp, 'chalk') || hasTrait(sp, 'playful')) && !isOnCooldown(actor, 'hopscotch') && roll < 0.46) {
     const grid = createHopscotchGrid(layout, sp.id);
     sim.hopscotch = grid;
     actor.state = 'hopscotch_draw';
     actor.targetX = grid.squares[0].x - 16;
     actor.targetY = grid.squares[0].y;
-    actor.stateTimer = 6.5;
-    actor.maxStateTimer = 6.5;
-    actor.activityText = 'Drawing a hopscotch grid';
-    setThought(actor, '🖍️', 2.6);
+    actor.stateTimer = 9;
+    actor.maxStateTimer = 9;
+    actor.activityText = 'Drawing hopscotch in Vibe Town';
+    setThought(actor, '🖍️', 2.4);
     setCooldown(actor, 'hopscotch', 26);
-    cb.onTicker(`🖍️ ${sp.name} drew a numbered hopscotch grid on the sidewalk!`, '🖍️');
+    cb.onTicker(`🖍️ ${sp.name} drew a numbered hopscotch grid on the Vibe Town sidewalk!`, '🖍️');
     return true;
   }
 
-  // 4. Smoke Break (STRICTLY rebel or chill / cigarette carriers near wall or tree trunk!)
   if (canSmoke(sp) && !isOnCooldown(actor, 'smoke_break') && roll < 0.56) {
     const wallCandidates = [
       ...layout.walls.map((w) => ({ id: w.id, x: w.x, y: w.y })),
-      ...layout.trees.map((t) => ({ id: t.id, x: t.x + (t.x < layout.w * 0.5 ? 20 : -20), y: t.baseY + 4 })),
+      ...layout.trees.slice(0, 2).map((t) => ({ id: t.id, x: t.x + 20, y: t.baseY + 4 })),
     ];
-    const occupiedWalls = new Set(actors.map((x) => x.wallId).filter(Boolean));
-    const freeSpot = wallCandidates.find((s) => !occupiedWalls.has(s.id));
+    const occupied = new Set(actors.map((x) => x.wallId).filter(Boolean));
+    const freeSpot = wallCandidates.find((s) => !occupied.has(s.id));
     if (freeSpot) {
       actor.state = 'smoke_walk';
       actor.wallId = freeSpot.id;
       actor.targetX = freeSpot.x;
       actor.targetY = freeSpot.y;
-      actor.stateTimer = 8;
-      actor.maxStateTimer = 8;
-      actor.activityText = 'Heading for a quick smoke break';
-      setThought(actor, '💨', 2.4);
+      actor.stateTimer = 9.5;
+      actor.maxStateTimer = 9.5;
+      actor.activityText = 'Heading for a smoke break';
+      setThought(actor, '💨', 2.2);
       setCooldown(actor, 'smoke_break', 26);
       return true;
     }
   }
 
-  // 5. Ambient Vignette A: Skateboard Ollie on flat pavement!
-  if ((hasItem(sp, 'skateboard') || hasTrait(sp, 'rebel') || hasTrait(sp, 'playful')) && !isOnCooldown(actor, 'skate_ollie') && roll < 0.68) {
+  if ((hasItem(sp, 'skateboard') || hasTrait(sp, 'rebel')) && !isOnCooldown(actor, 'skate_ollie') && roll < 0.68) {
     actor.state = 'skate_ollie';
-    actor.skateDir = actor.x < layout.w * 0.5 ? 1 : -1;
+    actor.skateDir = actor.x < 1380 ? 1 : -1;
     actor.facing = actor.skateDir;
     actor.skateOllieDone = false;
-    actor.targetY = layout.pavement.cy + (Math.random() - 0.5) * 18;
-    actor.stateTimer = 4.6;
-    actor.maxStateTimer = 4.6;
+    actor.targetX = Math.max(layout.pavement.xMin + 40, Math.min(layout.pavement.xMax - 40, actor.x));
+    actor.targetY = layout.pavement.cy;
+    actor.stateTimer = 5.4;
+    actor.maxStateTimer = 5.4;
     actor.activityText = 'Shredding a skateboard ollie';
     setThought(actor, '🛹', 2.2);
-    setCooldown(actor, 'skate_ollie', 20);
+    setCooldown(actor, 'skate_ollie', 22);
     return true;
   }
 
-  // 6. Ambient Vignette B: Solo Keepy-Uppies with soccer ball!
   if ((hasItem(sp, 'soccer_ball') || hasTrait(sp, 'sports_fan')) && !isOnCooldown(actor, 'keepy_uppies') && roll < 0.78) {
     actor.state = 'keepy_uppies';
     actor.juggleCount = 0;
@@ -1022,40 +1352,38 @@ function tryStartSoloBehavior(
     actor.juggleBallVy = 120;
     actor.vx = 0;
     actor.vy = 0;
-    actor.stateTimer = 5.4;
-    actor.maxStateTimer = 5.4;
+    actor.stateTimer = 5.2;
+    actor.maxStateTimer = 5.2;
     actor.activityText = 'Practicing soccer keepy-uppies';
-    setThought(actor, '⚽', 2.2);
+    setThought(actor, '⚽', 2.0);
     setCooldown(actor, 'keepy_uppies', 20);
     return true;
   }
 
-  // 7. Ambient Vignette C: Tree-Shade Nap!
-  if ((hasTrait(sp, 'chill') || sp.personality === 'dreamer' || sp.personality === 'shy') && !isOnCooldown(actor, 'tree_nap') && roll < 0.88) {
+  if (hasTrait(sp, 'chill') && !isOnCooldown(actor, 'tree_nap') && roll < 0.88) {
     const tree = layout.trees[Math.floor(Math.random() * layout.trees.length)];
     actor.state = 'tree_nap';
     actor.treeId = tree.id;
-    actor.targetX = tree.shadeSpot.x + (Math.random() - 0.5) * 18;
-    actor.targetY = tree.shadeSpot.y + (Math.random() - 0.5) * 10;
-    actor.stateTimer = 6.5;
-    actor.maxStateTimer = 6.5;
+    actor.targetX = tree.shadeSpot.x;
+    actor.targetY = tree.shadeSpot.y;
+    actor.stateTimer = 8;
+    actor.maxStateTimer = 8;
     actor.activityText = 'Napping in the tree shade';
     setThought(actor, '💤', 2.4);
-    setCooldown(actor, 'tree_nap', 22);
+    setCooldown(actor, 'tree_nap', 24);
     return true;
   }
 
-  // 8. Ambient Vignette D: Snack Break on bench or turf!
   if ((hasItem(sp, 'snack') || sp.personality === 'foodie') && !isOnCooldown(actor, 'snack_munch') && roll < 0.96) {
     const bench = layout.benches[Math.floor(Math.random() * layout.benches.length)];
     actor.state = 'snack_munch';
-    actor.targetX = bench.x + (Math.random() - 0.5) * 26;
+    actor.targetX = bench.x;
     actor.targetY = bench.y + 8;
-    actor.stateTimer = 5.5;
-    actor.maxStateTimer = 5.5;
-    actor.activityText = 'Enjoying a quick snack';
+    actor.stateTimer = 7;
+    actor.maxStateTimer = 7;
+    actor.activityText = 'Munching a snack on a bench';
     setThought(actor, '🍪', 2.2);
-    setCooldown(actor, 'snack_munch', 20);
+    setCooldown(actor, 'snack_munch', 22);
     return true;
   }
 
@@ -1063,7 +1391,7 @@ function tryStartSoloBehavior(
 }
 
 // =========================================================================
-// MAIN SIMULATION STEPPER (60FPS SAFE, ZERO STUCK STATES!)
+// MAIN 60FPS WORLD ENGINE STEPPER (WEATHER + WILDLIFE + UFO + SURVIVAL + PLAY!)
 // =========================================================================
 export function stepWorldSimulation(
   dt: number,
@@ -1077,45 +1405,186 @@ export function stepWorldSimulation(
 ) {
   const actorMap = new Map<string, SimActor>(actors.map((a) => [a.sprite.id, a]));
 
-  // Decrement tree shake timers
   for (const key of Object.keys(sim.treeShake)) {
     sim.treeShake[key] = Math.max(0, sim.treeShake[key] - dt);
   }
 
-  // Update Smoke Puffs
+  // Update Campfires
+  for (let i = sim.campfires.length - 1; i >= 0; i--) {
+    const f = sim.campfires[i];
+    f.life += dt;
+    if (f.life >= f.maxLife && sim.campfires.length > 1) {
+      sim.campfires.splice(i, 1);
+    }
+  }
+
+  // ---------- DYNAMIC WEATHER DIRECTOR ----------
+  sim.weatherTimer -= dt;
+  if (sim.weatherTimer <= 0) {
+    const prevWeather = sim.weather;
+    if (prevWeather === 'blizzard') {
+      cb.onMilestone?.('blizzard');
+      cb.onTicker('☀️ Blizzard cleared! Sprites survived the Cold Snap!', '☀️');
+    }
+    const order: WeatherKind[] = ['clear', 'rain', 'blizzard', 'heatwave'];
+    const pool = prevWeather === 'clear' ? (['rain', 'blizzard', 'heatwave'] as WeatherKind[]) : (['clear', 'clear', ...order] as WeatherKind[]);
+    sim.weather = pool[Math.floor(Math.random() * pool.length)];
+    sim.weatherTimer = sim.weather === 'clear' ? 46 + Math.random() * 18 : 26 + Math.random() * 14;
+    if (sim.weather === 'rain') cb.onTicker('⛈️ Rainstorm rolled in — umbrellas & tree shelter!', '⛈️');
+    else if (sim.weather === 'blizzard') cb.onTicker('❄️ Cold Snap Blizzard! Warm gear & Campfires protect sprites!', '❄️');
+    else if (sim.weather === 'heatwave') cb.onTicker('☀️ Heatwave hit the park — sprites heading to Spring Pond!', '☀️');
+  }
+
+  // ---------- UNSCRIPTED EVENT DIRECTOR (WILD ANIMALS & UFO VISITS!) ----------
+  sim.eventDirectorTimer -= dt;
+  if (sim.eventDirectorTimer <= 0 && !sim.wildAnimal && !sim.ufo && actors.length >= 3) {
+    sim.eventDirectorTimer = 34 + Math.random() * 20;
+    if (Math.random() < 0.62) {
+      const types: ReadonlyArray<{ kind: WildAnimal['kind']; label: string }> = [
+        { kind: 'boar', label: 'Grumpy Wild Boar' },
+        { kind: 'raccoon', label: 'Scrappy Raccoon' },
+        { kind: 'bear_cub', label: 'Grizzly Cub' },
+      ];
+      const pick = types[Math.floor(Math.random() * types.length)];
+      sim.wildAnimal = {
+        id: `animal-${Date.now()}`,
+        kind: pick.kind,
+        label: pick.label,
+        x: 65,
+        y: layout.h * 0.62,
+        vx: 72,
+        vy: 0,
+        facing: 1,
+        hp: 4,
+        maxHp: 4,
+        life: 0,
+        maxLife: 28,
+        fleeing: false,
+        hitFlash: 0,
+        attackCooldown: 1.5,
+      };
+      cb.onTicker(`🐾 A ${pick.label} wandered out of Deep Woods! Click or gear up to shoo it!`, '🐾');
+      cb.onChirp(1, 'sawtooth', 0.16);
+    } else {
+      const targetX = layout.turf.cx + (Math.random() - 0.5) * 180;
+      sim.ufo = {
+        id: `ufo-${Date.now()}`,
+        x: WORLD_WIDTH - 40,
+        y: 88,
+        targetX,
+        beamActive: false,
+        scouts: [],
+        hp: 5,
+        maxHp: 5,
+        life: 0,
+        maxLife: 30,
+        fleeing: false,
+        hitFlash: 0,
+      };
+      cb.onTicker('🛸 UFO spotted over Turf Field! Click it or send geared sprites for a Rare/Holo-Gold Box!', '🛸');
+      cb.onChirp(5, 'sine', 0.25);
+    }
+  }
+
+  // Update Wild Animal
+  if (sim.wildAnimal) {
+    const a = sim.wildAnimal;
+    a.life += dt;
+    if (a.hitFlash > 0) a.hitFlash -= dt;
+    if (a.attackCooldown > 0) a.attackCooldown -= dt;
+    if (a.life >= a.maxLife) a.fleeing = true;
+
+    if (a.fleeing) {
+      a.vx = -165;
+      a.facing = -1;
+      a.x += a.vx * dt;
+      if (a.x < -50) sim.wildAnimal = null;
+    } else {
+      const target = actors
+        .filter((s) => s.state !== 'tree_perch' && s.state !== 'dazed')
+        .sort((p1, p2) => Math.hypot(p1.x - a.x, p1.y - a.y) - Math.hypot(p2.x - a.x, p2.y - a.y))[0];
+      if (target) {
+        const dx = target.x - a.x;
+        const dy = target.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        a.vx = (dx / d) * 68;
+        a.vy = (dy / d) * 68;
+        a.facing = a.vx >= 0 ? 1 : -1;
+        a.x += a.vx * dt;
+        a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y + a.vy * dt));
+        if (d < 30 && a.attackCooldown <= 0) {
+          a.attackCooldown = 2.6;
+          const stats = computeSpriteGearStats(cb.getLoadout?.(target.sprite.id));
+          const dmg = Math.max(5, 22 - Math.floor(stats.defense * 0.4));
+          target.vitals.health = Math.max(0, target.vitals.health - dmg);
+          target.hopVel = 150;
+          speak(target, stats.defense >= 18 ? 'Armor blocked it!' : 'Oof! Hey!', 1.5, 'surprised');
+          cb.onBurst(target.x, target.y - 20, '#fb7185', `-${dmg}`);
+          if (target.vitals.health <= 0) {
+            target.state = 'dazed';
+            target.dazedTimer = 6.5;
+            target.activityText = 'Dazed — recovering soon!';
+            setThought(target, '💫', 3.0);
+          }
+        }
+      }
+    }
+  }
+
+  // Update UFO & Alien Scouts
+  if (sim.ufo) {
+    const u = sim.ufo;
+    u.life += dt;
+    if (u.hitFlash > 0) u.hitFlash -= dt;
+    if (u.life >= u.maxLife) u.fleeing = true;
+
+    if (u.fleeing) {
+      u.x += 220 * dt;
+      u.y -= 65 * dt;
+      u.beamActive = false;
+      if (u.x > WORLD_WIDTH + 90 || u.y < -60) sim.ufo = null;
+    } else {
+      const dx = u.targetX - u.x;
+      if (Math.abs(dx) > 12) {
+        u.x += Math.sign(dx) * 140 * dt;
+      } else {
+        u.beamActive = true;
+        if (u.scouts.length === 0 && u.life < 16) {
+          u.scouts.push(
+            { id: 'scout-1', x: u.x - 24, y: layout.turf.cy, vx: -40, vy: 0, hp: 2, maxHp: 2, hitFlash: 0 },
+            { id: 'scout-2', x: u.x + 24, y: layout.turf.cy + 16, vx: 40, vy: 0, hp: 2, maxHp: 2, hitFlash: 0 }
+          );
+        }
+      }
+      for (const sc of u.scouts) {
+        if (sc.hitFlash > 0) sc.hitFlash -= dt;
+        sc.x += Math.sin(elapsed * 3 + sc.y) * 38 * dt;
+      }
+    }
+  }
+
+  // Smoke puffs & falling leaves
   for (let i = sim.smokePuffs.length - 1; i >= 0; i--) {
     const p = sim.smokePuffs[i];
     p.life += dt;
-    if (p.life >= p.maxLife) {
-      sim.smokePuffs.splice(i, 1);
-      continue;
-    }
+    if (p.life >= p.maxLife) { sim.smokePuffs.splice(i, 1); continue; }
     p.x += (p.vx + Math.sin(elapsed * 3 + i) * 7) * dt;
     p.y += p.vy * dt;
     p.r += dt * 2.8;
   }
-
-  // Update Falling Leaves
   for (let i = sim.fallingLeaves.length - 1; i >= 0; i--) {
     const lf = sim.fallingLeaves[i];
     lf.life += dt;
-    if (lf.life >= lf.maxLife) {
-      sim.fallingLeaves.splice(i, 1);
-      continue;
-    }
+    if (lf.life >= lf.maxLife) { sim.fallingLeaves.splice(i, 1); continue; }
     lf.x += (lf.vx + Math.sin(elapsed * 5 + i) * 24) * dt;
     lf.y += lf.vy * dt;
     lf.rot += dt * 3.4;
   }
 
-  // Update Hopscotch Grid Lifetime & Queue Promotion
+  // Hopscotch Grid
   if (sim.hopscotch) {
     sim.hopscotch.life += dt;
-    // Remove missing/interrupted queue members
-    sim.hopscotch.queueIds = sim.hopscotch.queueIds.filter((id) => {
-      const q = actorMap.get(id);
-      return q && q.state === 'hopscotch_queue';
-    });
+    sim.hopscotch.queueIds = sim.hopscotch.queueIds.filter((id) => actorMap.get(id)?.state === 'hopscotch_queue');
     const curHopper = sim.hopscotch.activeHopperId ? actorMap.get(sim.hopscotch.activeHopperId) : null;
     if (!curHopper || (curHopper.state !== 'hopscotch_draw' && curHopper.state !== 'hopscotch_hop')) {
       sim.hopscotch.activeHopperId = null;
@@ -1130,18 +1599,13 @@ export function stepWorldSimulation(
           nextActor.stateTimer = 8;
           nextActor.maxStateTimer = 8;
           nextActor.activityText = 'Hopping through hopscotch';
-          setThought(nextActor, '1-8!', 1.8);
         }
       }
     }
-    if (sim.hopscotch.life >= sim.hopscotch.maxLife && !sim.hopscotch.activeHopperId) {
-      sim.hopscotch = null;
-    }
+    if (sim.hopscotch.life >= sim.hopscotch.maxLife && !sim.hopscotch.activeHopperId) sim.hopscotch = null;
   }
 
-  // =========================================================================
-  // UPDATE ACTIVE PAIR & GROUP EVENTS
-  // =========================================================================
+  // ---------- UPDATE PAIR & GROUP EVENTS ----------
   for (let eIdx = sim.events.length - 1; eIdx >= 0; eIdx--) {
     const ev = sim.events[eIdx];
     ev.elapsed += dt;
@@ -1149,81 +1613,46 @@ export function stepWorldSimulation(
     if (ev.kind === 'tv_console') {
       const a = actorMap.get(ev.tvActorId);
       const b = actorMap.get(ev.consoleActorId);
-      const expired =
-        !a ||
-        !b ||
-        a.eventId !== ev.id ||
-        b.eventId !== ev.id ||
-        ev.elapsed >= ev.duration;
-      if (expired) {
+      if (!a || !b || a.eventId !== ev.id || b.eventId !== ev.id || ev.elapsed >= ev.duration) {
         if (a && a.eventId === ev.id) resetActorToWander(a, layout);
         if (b && b.eventId === ev.id) resetActorToWander(b, layout);
         sim.events.splice(eIdx, 1);
         continue;
       }
-
-      const seatAx = ev.x - 26;
-      const seatBx = ev.x + 26;
-      const seatY = ev.y + 18;
-
+      const seatAx = ev.x - 26, seatBx = ev.x + 26, seatY = ev.y + 18;
       if (ev.phase === 'approach') {
-        const arrivedA = moveToward(a, seatAx, seatY, 78, 10);
-        const arrivedB = moveToward(b, seatBx, seatY, 78, 10);
-        if ((arrivedA && arrivedB) || ev.elapsed > 4.0) {
+        const okA = moveToward(a, seatAx, seatY, 105, 10);
+        const okB = moveToward(b, seatBx, seatY, 105, 10);
+        if ((okA && okB) || ev.elapsed > 5.0) {
           ev.phase = 'playing';
-          a.x = seatAx;
-          a.y = seatY;
-          b.x = seatBx;
-          b.y = seatY;
-          a.facing = 1;
-          b.facing = -1;
-          a.vx = 0;
-          a.vy = 0;
-          b.vx = 0;
-          b.vy = 0;
+          a.x = seatAx; a.y = seatY; b.x = seatBx; b.y = seatY;
+          a.facing = 1; b.facing = -1; a.vx = 0; a.vy = 0; b.vx = 0; b.vy = 0;
           speak(a, 'Player 1 ready!', 2.0, 'happy');
           speak(b, 'Let’s play!!', 2.0, 'happy');
           cb.onBurst(ev.x, ev.y - 6, '#38bdf8', 'PLUGGED IN!');
-          cb.onChirp(4, 'triangle');
         }
       } else if (ev.phase === 'playing') {
-        a.vx = 0;
-        a.vy = 0;
-        b.vx = 0;
-        b.vy = 0;
-        a.facing = 1;
-        b.facing = -1;
+        a.vx = 0; a.vy = 0; b.vx = 0; b.vy = 0; a.facing = 1; b.facing = -1;
         ev.screenHue = (ev.screenHue + dt * 110) % 360;
-        if (Math.random() < dt * 1.3 && a.hopHeight === 0) a.hopVel = 60;
-        if (Math.random() < dt * 1.3 && b.hopHeight === 0) b.hopVel = 60;
         if (ev.elapsed >= ev.duration - 2.4) {
           ev.phase = 'finale';
           const winner = ev.winnerId === a.sprite.id ? a : b;
           const loser = winner === a ? b : a;
           if (ev.outcome === 'win') {
             winner.hopVel = 220;
-            setThought(winner, '🏆', 2.4);
             speak(winner, 'GG!! I WON!', 2.2, 'happy');
             speak(loser, 'Nice combo!', 2.2, 'happy');
             cb.onBurst(winner.x, winner.y - 30, '#fbbf24', 'GG!', true);
-            cb.onTicker(`🏆 ${winner.sprite.name} beat ${loser.sprite.name} on the console!`, '🏆');
           } else if (ev.outcome === 'rage') {
-            winner.hopVel = 180;
             loser.hopVel = 230;
             speak(winner, 'EZ WIN lol', 2.2, 'happy');
             speak(loser, 'NO WAY!! REMATCH!', 2.2, 'surprised');
-            setThought(loser, '💢', 2.2);
-            cb.onBurst(loser.x, loser.y - 26, '#fb7185', 'RAGE!');
-            cb.onTicker(`🎮 ${loser.sprite.name} demanded a console rematch with ${winner.sprite.name}!`, '🎮');
           } else {
-            a.hopVel = 190;
-            b.hopVel = 190;
+            a.hopVel = 190; b.hopVel = 190;
             speak(a, 'Co-op cleared!', 2.2, 'happy');
             speak(b, 'High five!!', 2.2, 'happy');
             cb.onBurst(ev.x, ev.y - 20, '#34d399', 'HIGH FIVE!', true);
-            cb.onTicker(`🙌 ${a.sprite.name} & ${b.sprite.name} cleared co-op together!`, '🙌');
           }
-          cb.onChirp(5, 'triangle');
         }
       }
     } else if (ev.kind === 'boombox_jam') {
@@ -1235,17 +1664,13 @@ export function stepWorldSimulation(
         sim.events.splice(eIdx, 1);
         continue;
       }
-      moveToward(host, ev.x - 32, ev.y + 4, 72, 10);
-      if (Math.hypot(host.x - (ev.x - 32), host.y - (ev.y + 4)) <= 14) {
+      if (moveToward(host, ev.x - 32, ev.y + 4, 86, 10)) {
         host.facing = 1;
         if (host.hopHeight === 0 && Math.random() < dt * 2.5) host.hopVel = 115;
       }
       dancers.forEach((d, idx) => {
         const ang = (idx / Math.max(1, dancers.length)) * Math.PI - Math.PI * 0.25;
-        const tx = ev.x + 36 + Math.cos(ang) * 26;
-        const ty = ev.y + Math.sin(ang) * 18;
-        const arrived = moveToward(d, tx, ty, 78, 12);
-        if (arrived) {
+        if (moveToward(d, ev.x + 36 + Math.cos(ang) * 26, ev.y + Math.sin(ang) * 18, 90, 12)) {
           d.facing = ev.x >= d.x ? 1 : -1;
           if (d.hopHeight === 0 && Math.random() < dt * 3.0) d.hopVel = 135;
         }
@@ -1259,18 +1684,14 @@ export function stepWorldSimulation(
         sim.events.splice(eIdx, 1);
         continue;
       }
-      const arrived = moveToward(prankster, tree.x + (tree.x < layout.w * 0.5 ? 18 : -18), tree.baseY + 8, 92, 12);
+      const arrived = moveToward(prankster, tree.x + 18, tree.baseY + 8, 96, 12);
       if (ev.phase === 'approach' && arrived) {
         ev.phase = 'action';
-        prankster.facing = tree.x >= prankster.x ? 1 : -1;
+        prankster.facing = -1;
         if (ev.mode === 'shake') {
           sim.treeShake[tree.id] = 2.6;
           speak(prankster, 'Timberrr!!', 2.2, 'happy');
           speak(climber, 'WHOA!! Hey!!', 2.4, 'surprised');
-          setThought(climber, '😮!', 2.2);
-          cb.onChirp(2, 'triangle');
-          // Spawn fluttering pixel leaves!
-          const leafColors = layout.biome === 'arcade' ? ['#34d399', '#38bdf8'] : ['#4ade80', '#22c55e', '#fbbf24'];
           for (let k = 0; k < 12; k++) {
             sim.fallingLeaves.push({
               x: tree.x + (Math.random() - 0.5) * tree.canopyR * 1.5,
@@ -1278,44 +1699,15 @@ export function stepWorldSimulation(
               vx: (Math.random() - 0.5) * 30,
               vy: 26 + Math.random() * 24,
               rot: Math.random() * Math.PI * 2,
-              color: leafColors[k % leafColors.length],
+              color: k % 2 === 0 ? '#4ade80' : '#fbbf24',
               life: 0,
-              maxLife: 2.2 + Math.random() * 0.9,
+              maxLife: 2.3,
             });
           }
         } else {
-          speak(prankster, 'Nice view up there?', 2.3, 'happy');
-          speak(climber, 'Best seat in town!', 2.3, 'happy');
-          prankster.hopVel = 120;
+          speak(prankster, 'Nice view?', 2.2, 'happy');
+          speak(climber, 'Best seat in town!', 2.2, 'happy');
         }
-      } else if (ev.phase === 'action' && ev.mode === 'shake') {
-        prankster.x = tree.x + (tree.x < layout.w * 0.5 ? 18 : -18) + Math.sin(elapsed * 28) * 3;
-      }
-    } else if (ev.kind === 'snack_share') {
-      const sharer = actorMap.get(ev.sharerId);
-      const receiver = actorMap.get(ev.receiverId);
-      if (!sharer || !receiver || sharer.eventId !== ev.id || receiver.eventId !== ev.id || ev.elapsed >= ev.duration) {
-        if (sharer && sharer.eventId === ev.id) resetActorToWander(sharer, layout);
-        if (receiver && receiver.eventId === ev.id) resetActorToWander(receiver, layout);
-        sim.events.splice(eIdx, 1);
-        continue;
-      }
-      receiver.vx = 0;
-      receiver.vy = 0;
-      const arrived = moveToward(sharer, receiver.x - 32, receiver.y, 76, 10);
-      if (ev.phase === 'approach' && (arrived || ev.elapsed > 3.2)) {
-        ev.phase = 'eating';
-        sharer.facing = 1;
-        receiver.facing = -1;
-        speak(sharer, 'Want half?', 2.2, 'happy');
-        receiver.pendingReply = 'Bestie!! ♥';
-        receiver.pendingReplyDelay = 1.0;
-        receiver.faceMood = 'happy';
-        cb.onBurst((sharer.x + receiver.x) * 0.5, receiver.y - 24, '#fbbf24', '♥');
-        cb.onChirp(4);
-      } else if (ev.phase === 'eating') {
-        sharer.talkTimer = 0.25;
-        receiver.talkTimer = 0.25;
       }
     } else if (ev.kind === 'rps_duel') {
       const a = actorMap.get(ev.actorAId);
@@ -1327,42 +1719,28 @@ export function stepWorldSimulation(
         continue;
       }
       if (ev.phase === 'approach') {
-        const okA = moveToward(a, ev.x - 30, ev.y, 82, 8);
-        const okB = moveToward(b, ev.x + 30, ev.y, 82, 8);
-        if ((okA && okB) || ev.elapsed > 2.2) {
+        if ((moveToward(a, ev.x - 30, ev.y, 88, 8) && moveToward(b, ev.x + 30, ev.y, 88, 8)) || ev.elapsed > 2.4) {
           ev.phase = 'countdown';
-          a.facing = 1;
-          b.facing = -1;
-          a.vx = 0;
-          a.vy = 0;
-          b.vx = 0;
-          b.vy = 0;
+          a.facing = 1; b.facing = -1; a.vx = 0; a.vy = 0; b.vx = 0; b.vy = 0;
           speak(a, '1... 2... 3!', 1.8, 'happy');
           speak(b, 'Shoot!!', 1.8, 'happy');
         }
-      } else if (ev.phase === 'countdown') {
-        if (a.hopHeight === 0 && Math.random() < dt * 4) a.hopVel = 75;
-        if (b.hopHeight === 0 && Math.random() < dt * 4) b.hopVel = 75;
-        if (ev.elapsed >= 4.2) {
-          ev.phase = 'reveal';
-          const iconMap = { rock: '✊', paper: '✋', scissors: '✌️' };
-          setThought(a, iconMap[ev.moveA], 3.0);
-          setThought(b, iconMap[ev.moveB], 3.0);
-          if (!ev.announced) {
-            ev.announced = true;
-            if (ev.winnerId === 'tie') {
-              speak(a, 'TIE!!', 2.2, 'surprised');
-              speak(b, 'Again!!', 2.2, 'surprised');
-            } else {
-              const win = ev.winnerId === a.sprite.id ? a : b;
-              const lose = win === a ? b : a;
-              win.hopVel = 210;
-              speak(win, 'YES!! 🏆', 2.3, 'happy');
-              speak(lose, 'Nooo! Rematch!', 2.3, 'surprised');
-              cb.onBurst(win.x, win.y - 26, '#fbbf24', 'WIN!');
-              cb.onTicker(`✌️ ${win.sprite.name} beat ${lose.sprite.name} at Rock-Paper-Scissors!`, '✌️');
-              cb.onChirp(5);
-            }
+      } else if (ev.phase === 'countdown' && ev.elapsed >= 4.2) {
+        ev.phase = 'reveal';
+        const iconMap = { rock: '✊', paper: '✋', scissors: '✌️' };
+        setThought(a, iconMap[ev.moveA], 3.0);
+        setThought(b, iconMap[ev.moveB], 3.0);
+        if (!ev.announced) {
+          ev.announced = true;
+          if (ev.winnerId === 'tie') {
+            speak(a, 'TIE!!', 2.0, 'surprised');
+            speak(b, 'Again!!', 2.0, 'surprised');
+          } else {
+            const win = ev.winnerId === a.sprite.id ? a : b;
+            const lose = win === a ? b : a;
+            win.hopVel = 210;
+            speak(win, 'YES!! 🏆', 2.2, 'happy');
+            speak(lose, 'Rematch!', 2.2, 'surprised');
           }
         }
       }
@@ -1370,245 +1748,110 @@ export function stepWorldSimulation(
       const teamA = ev.teamAIds.map((id) => actorMap.get(id)).filter((x): x is SimActor => Boolean(x && x.eventId === ev.id));
       const teamB = ev.teamBIds.map((id) => actorMap.get(id)).filter((x): x is SimActor => Boolean(x && x.eventId === ev.id));
       const allPlayers = [...teamA, ...teamB];
-
       if (teamA.length === 0 || teamB.length === 0 || ev.elapsed >= ev.duration) {
-        if (allPlayers.length > 0 && ev.elapsed >= ev.duration) {
-          const msg =
-            ev.scoreA > ev.scoreB
-              ? `🏆 Cyan wins ${ev.scoreA}-${ev.scoreB}!`
-              : ev.scoreB > ev.scoreA
-                ? `🏆 Pink wins ${ev.scoreB}-${ev.scoreA}!`
-                : `🤝 Pickup ${ev.sport} ended ${ev.scoreA}-${ev.scoreB}!`;
-          cb.onTicker(msg, '🏆');
-          for (const p of allPlayers) {
-            p.hopVel = 160;
-            speak(p, 'GG!!', 1.9, 'happy');
-          }
-        }
         for (const p of allPlayers) resetActorToWander(p, layout);
         sim.events.splice(eIdx, 1);
         continue;
       }
-
       if (ev.goalBannerTimer > 0) ev.goalBannerTimer -= dt;
       if (ev.passCooldown > 0) ev.passCooldown -= dt;
       if (ev.celebrateTimer > 0) {
         ev.celebrateTimer -= dt;
         for (const p of allPlayers) {
-          p.vx *= 0.85;
-          p.vy *= 0.85;
-          if (p.hopHeight === 0 && Math.random() < dt * 3.5) p.hopVel = 175;
+          p.vx *= 0.85; p.vy *= 0.85;
+          if (p.hopHeight === 0 && Math.random() < dt * 3.5) p.hopVel = 170;
         }
         continue;
       }
-
-      // Ball physics
       if (ev.holderId) {
         const holder = actorMap.get(ev.holderId);
-        if (!holder || holder.eventId !== ev.id) {
-          ev.holderId = null;
-        } else {
-          ev.ballX = holder.x + holder.facing * 14;
-          ev.ballY = holder.y - 4;
-          ev.ballZ = 8;
-        }
+        if (!holder || holder.eventId !== ev.id) ev.holderId = null;
+        else { ev.ballX = holder.x + holder.facing * 14; ev.ballY = holder.y - 4; ev.ballZ = 8; }
       } else {
-        ev.ballX += ev.ballVx * dt;
-        ev.ballY += ev.ballVy * dt;
-        ev.ballVx *= Math.pow(0.45, dt);
-        ev.ballVy *= Math.pow(0.45, dt);
-        ev.ballZ += ev.ballVz * dt;
-        ev.ballVz -= 460 * dt;
-        if (ev.ballZ < 0) {
-          ev.ballZ = 0;
-          ev.ballVz = Math.abs(ev.ballVz) > 35 ? -ev.ballVz * 0.55 : 0;
-        }
-        // Keep ball inside pitch bounds vertically
-        if (ev.ballY < ev.cy - ev.halfH) {
-          ev.ballY = ev.cy - ev.halfH;
-          ev.ballVy = Math.abs(ev.ballVy) * 0.7;
-        } else if (ev.ballY > ev.cy + ev.halfH) {
-          ev.ballY = ev.cy + ev.halfH;
-          ev.ballVy = -Math.abs(ev.ballVy) * 0.7;
-        }
+        ev.ballX += ev.ballVx * dt; ev.ballY += ev.ballVy * dt;
+        ev.ballVx *= Math.pow(0.45, dt); ev.ballVy *= Math.pow(0.45, dt);
+        ev.ballZ += ev.ballVz * dt; ev.ballVz -= 460 * dt;
+        if (ev.ballZ < 0) { ev.ballZ = 0; ev.ballVz = Math.abs(ev.ballVz) > 35 ? -ev.ballVz * 0.55 : 0; }
+        if (ev.ballY < ev.cy - ev.halfH) { ev.ballY = ev.cy - ev.halfH; ev.ballVy = Math.abs(ev.ballVy) * 0.7; }
+        else if (ev.ballY > ev.cy + ev.halfH) { ev.ballY = ev.cy + ev.halfH; ev.ballVy = -Math.abs(ev.ballVy) * 0.7; }
       }
-
-      const leftGoalX = ev.cx - ev.halfW;
-      const rightGoalX = ev.cx + ev.halfW;
-
-      // Check Score!
+      const leftGoalX = ev.cx - ev.halfW, rightGoalX = ev.cx + ev.halfW;
       if (ev.ballX <= leftGoalX + 8 || ev.ballX >= rightGoalX - 8) {
         const scoredByA = ev.ballX >= rightGoalX - 8;
-        if (scoredByA) ev.scoreA += 1;
-        else ev.scoreB += 1;
+        if (scoredByA) ev.scoreA += 1; else ev.scoreB += 1;
         const label = ev.sport === 'soccer' ? 'GOAL!!' : 'TOUCHDOWN!!';
         ev.goalBanner = `${scoredByA ? 'CYAN' : 'PINK'} ${label}`;
-        ev.goalBannerTimer = 2.6;
-        ev.celebrateTimer = 1.9;
-        ev.holderId = null;
-        ev.ballX = ev.cx;
-        ev.ballY = ev.cy;
-        ev.ballVx = (scoredByA ? -1 : 1) * 45;
-        ev.ballVy = (Math.random() - 0.5) * 35;
-        ev.ballZ = 34;
-        ev.ballVz = 120;
+        ev.goalBannerTimer = 2.6; ev.celebrateTimer = 1.9; ev.holderId = null;
+        ev.ballX = ev.cx; ev.ballY = ev.cy; ev.ballVx = (scoredByA ? -1 : 1) * 40; ev.ballVy = 0; ev.ballZ = 34; ev.ballVz = 120;
         cb.onBurst(scoredByA ? rightGoalX : leftGoalX, ev.cy - 18, scoredByA ? '#22d3ee' : '#f472b6', label, true);
         cb.onChirp(5, 'triangle');
-        const scorers = scoredByA ? teamA : teamB;
-        if (scorers[0]) {
-          speak(scorers[0], label, 2.2, 'happy');
-          setThought(scorers[0], '🏆', 2.2);
-        }
-        cb.onTicker(
-          `${ev.sport === 'soccer' ? '⚽' : '🏈'} ${label} Cyan ${ev.scoreA} - ${ev.scoreB} Pink!`,
-          '🏆'
-        );
         continue;
       }
-
-      // AI Movement for Players (Chasers, Receivers, Defenders!)
       const closestA = [...teamA].sort((p1, p2) => Math.hypot(p1.x - ev.ballX, p1.y - ev.ballY) - Math.hypot(p2.x - ev.ballX, p2.y - ev.ballY))[0];
       const closestB = [...teamB].sort((p1, p2) => Math.hypot(p1.x - ev.ballX, p1.y - ev.ballY) - Math.hypot(p2.x - ev.ballX, p2.y - ev.ballY))[0];
-
       for (const p of allPlayers) {
         const isTeamA = p.team === 'A';
         const attackX = isTeamA ? rightGoalX : leftGoalX;
         const teammates = isTeamA ? teamA : teamB;
-        const opponents = isTeamA ? teamB : teamA;
-
-        if (ev.sport === 'football' && ev.holderId === p.sprite.id) {
-          // Run toward opponent endzone or throw a spiraling forward pass!
-          moveToward(p, attackX, ev.cy + Math.sin(elapsed * 3 + p.phase) * ev.halfH * 0.5, 118, 6);
-          const nearDef = opponents.find((o) => Math.hypot(o.x - p.x, o.y - p.y) < 34);
-          if (ev.passCooldown <= 0 && (nearDef || Math.random() < dt * 0.9)) {
-            const receiver = teammates.find((t) => t.sprite.id !== p.sprite.id);
-            if (receiver && Math.random() < 0.72) {
-              const dx = receiver.x - p.x;
-              const dy = receiver.y - p.y;
-              const d = Math.hypot(dx, dy) || 1;
-              ev.holderId = null;
-              ev.ballVx = (dx / d) * 230;
-              ev.ballVy = (dy / d) * 230;
-              ev.ballVz = 155;
-              ev.passCooldown = 0.9;
-              speak(p, 'Go long!!', 1.4, 'happy');
-              cb.onChirp(4, 'sine', 0.08);
-            } else if (nearDef) {
-              // Tackled/tagged — turnover!
-              ev.holderId = nearDef.sprite.id;
-              ev.passCooldown = 0.8;
-              nearDef.hopVel = 130;
-              speak(nearDef, 'Intercepted!', 1.5, 'happy');
-            }
-          }
-          continue;
-        }
-
         const isChaser = p === closestA || p === closestB;
         if (isChaser) {
-          const speed = 112 + (hasTrait(p.sprite, 'sports_fan') ? 16 : 0);
-          moveToward(p, ev.ballX, ev.ballY, speed, 8);
-          const distBall = Math.hypot(p.x - ev.ballX, p.y - ev.ballY);
-          if (distBall < 24 && ev.ballZ < 30 && ev.passCooldown <= 0) {
-            if (ev.sport === 'football' && !ev.holderId) {
-              ev.holderId = p.sprite.id;
-              ev.passCooldown = 0.75;
-              p.hopVel = 110;
-              speak(p, 'Got it!', 1.2, 'happy');
-            } else if (ev.sport === 'soccer') {
-              // Pass to open teammate OR shoot at goal!
-              const openMate = teammates.find(
-                (t) =>
-                  t.sprite.id !== p.sprite.id &&
-                  (isTeamA ? t.x > p.x + 15 : t.x < p.x - 15)
-              );
-              const shootGoal = !openMate || Math.abs(attackX - p.x) < ev.halfW * 0.95 || Math.random() < 0.55;
-              const tx = shootGoal ? attackX : openMate!.x;
-              const ty = shootGoal ? ev.cy + (Math.random() - 0.5) * 44 : openMate!.y;
-              const dx = tx - ev.ballX;
-              const dy = ty - ev.ballY;
-              const d = Math.hypot(dx, dy) || 1;
-              const power = shootGoal ? 250 + Math.random() * 60 : 195;
-              ev.ballVx = (dx / d) * power;
-              ev.ballVy = (dy / d) * power;
-              ev.ballVz = shootGoal ? 115 : 65;
-              ev.passCooldown = 0.45;
-              p.hopVel = 110;
-              if (shootGoal && Math.random() < 0.45) speak(p, 'SHOOT!!', 1.2, 'happy');
-              cb.onBurst(ev.ballX, ev.ballY - 6, isTeamA ? '#22d3ee' : '#f472b6');
-              cb.onChirp(5, 'triangle', 0.07);
-            }
+          moveToward(p, ev.ballX, ev.ballY, 128, 8);
+          if (Math.hypot(p.x - ev.ballX, p.y - ev.ballY) < 24 && ev.ballZ < 30 && ev.passCooldown <= 0) {
+            const dx = attackX - ev.ballX;
+            const dy = ev.cy + (Math.random() - 0.5) * 46 - ev.ballY;
+            const d = Math.hypot(dx, dy) || 1;
+            ev.ballVx = (dx / d) * 240; ev.ballVy = (dy / d) * 240; ev.ballVz = 105;
+            ev.passCooldown = 0.65; p.hopVel = 110;
+            cb.onChirp(5, 'triangle', 0.06);
           }
         } else {
-          // Wing / Support positioning
           const idx = teammates.indexOf(p);
-          const homeX = ev.cx + (isTeamA ? -1 : 1) * (ev.halfW * 0.42) + (ev.ballX - ev.cx) * 0.45;
-          const homeY = ev.cy + (idx % 2 === 0 ? -1 : 1) * (ev.halfH * 0.56);
-          moveToward(p, Math.max(leftGoalX + 26, Math.min(rightGoalX - 26, homeX)), homeY, 88, 12);
+          moveToward(p, ev.cx + (isTeamA ? -1 : 1) * (ev.halfW * 0.42), ev.cy + (idx % 2 === 0 ? -1 : 1) * (ev.halfH * 0.54), 105, 12);
         }
       }
     }
   }
 
-  // =========================================================================
-  // PERIODIC INTERACTION MATCHER + SPECTATOR RECRUITER
-  // =========================================================================
+  // Interaction Matcher
   if (!externalToyActive) {
     sim.matcherTimer -= dt;
     if (sim.matcherTimer <= 0) {
-      sim.matcherTimer = 1.6 + Math.random() * 1.4;
-      // Shuffle rule order slightly so every interaction gets fair spotlight!
-      const startOffset = Math.floor(Math.random() * INTERACTION_REGISTRY.length);
+      sim.matcherTimer = 1.8 + Math.random() * 1.4;
+      const offset = Math.floor(Math.random() * INTERACTION_REGISTRY.length);
       for (let i = 0; i < INTERACTION_REGISTRY.length; i++) {
-        const rule = INTERACTION_REGISTRY[(startOffset + i) % INTERACTION_REGISTRY.length];
-        if (rule.tryStart(actors, layout, sim, cb)) break;
-      }
-    }
-
-    // Recruit nearby idle sprites to Spectate active Pickup Sports, TV+Console, or Boombox Jam!
-    sim.spectatorTimer -= dt;
-    if (sim.spectatorTimer <= 0) {
-      sim.spectatorTimer = 2.6;
-      const watchable = sim.events.find(
-        (e) => e.kind === 'pickup_sport' || e.kind === 'tv_console' || e.kind === 'boombox_jam'
-      );
-      if (watchable) {
-        const currentSpecs = actors.filter((a) => a.state === 'spectate' && a.spectateTargetId === watchable.id);
-        if (currentSpecs.length < 3) {
-          const idleViewer = actors.find((a) => isActorIdle(a) && !isOnCooldown(a, 'spectate'));
-          if (idleViewer) {
-            const wx = watchable.kind === 'pickup_sport' ? watchable.cx : watchable.x;
-            const wy = watchable.kind === 'pickup_sport' ? watchable.cy : watchable.y;
-            const sideOffset = (currentSpecs.length - 1) * 44;
-            idleViewer.state = 'spectate';
-            idleViewer.spectateTargetId = watchable.id;
-            idleViewer.targetX = Math.max(54, Math.min(layout.w - 54, wx + sideOffset));
-            idleViewer.targetY = Math.max(layout.minY + 4, wy - (watchable.kind === 'pickup_sport' ? watchable.halfH + 22 : 42));
-            idleViewer.stateTimer = 5.5 + Math.random() * 3.5;
-            idleViewer.maxStateTimer = idleViewer.stateTimer;
-            idleViewer.spectateCheerTimer = 1.4;
-            idleViewer.activityText =
-              watchable.kind === 'pickup_sport'
-                ? `Watching pickup ${watchable.sport}`
-                : watchable.kind === 'tv_console'
-                  ? 'Watching a console match'
-                  : 'Watching the street jam';
-            setThought(idleViewer, '😮', 2.0);
-            setCooldown(idleViewer, 'spectate', 16);
-          }
-        }
+        if (INTERACTION_REGISTRY[(offset + i) % INTERACTION_REGISTRY.length].tryStart(actors, layout, sim, cb)) break;
       }
     }
   }
 
-  // =========================================================================
-  // UPDATE EACH ACTOR'S INDIVIDUAL STATE MACHINE & TIMERS
-  // =========================================================================
+  // ---------- UPDATE EVERY SPRITE (VITALS + GEAR PERKS + STATE MACHINE) ----------
   for (let i = 0; i < actors.length; i++) {
     const a = actors[i];
-    // Decrement all per-behavior cooldowns
+    const stats = computeSpriteGearStats(cb.getLoadout?.(a.sprite.id));
+    const speedBoost = 1 + stats.speedPct / 100;
+
     for (const key of Object.keys(a.cooldowns)) {
       if (a.cooldowns[key] > 0) a.cooldowns[key] = Math.max(0, a.cooldowns[key] - dt);
+    }
+
+    // Gentle real-time Vitals drain & Campfire warmth aura!
+    const nearFire = sim.campfires.some((f) => Math.hypot(f.x - a.x, f.y - a.y) < 135);
+    const warmthResist = Math.max(0.22, 1 - stats.warmth / 115);
+    const hungerDrain = 0.28 * dt;
+    const thirstDrain = (sim.weather === 'heatwave' ? 0.85 : 0.34) * dt;
+    const warmthDelta = nearFire
+      ? 14 * dt
+      : sim.weather === 'blizzard'
+        ? -2.1 * warmthResist * dt
+        : sim.weather === 'rain'
+          ? -0.55 * warmthResist * dt
+          : 0.45 * dt;
+
+    a.vitals.hunger = Math.max(0, Math.min(100, a.vitals.hunger - hungerDrain));
+    a.vitals.thirst = Math.max(0, Math.min(100, a.vitals.thirst - thirstDrain));
+    a.vitals.warmth = Math.max(0, Math.min(100, a.vitals.warmth + warmthDelta));
+    if (a.vitals.hunger > 40 && a.vitals.thirst > 40 && a.vitals.warmth > 35 && a.state !== 'dazed') {
+      a.vitals.health = Math.min(100, a.vitals.health + 0.9 * dt);
     }
 
     const spdNow = Math.hypot(a.vx, a.vy);
@@ -1621,363 +1864,285 @@ export function stepWorldSimulation(
     if (a.welcomeTimer > 0) a.welcomeTimer -= dt;
     if (a.emoteTimer <= 0 && a.state !== 'rest' && a.state !== 'tree_nap') a.faceMood = 'normal';
 
-    // Natural eye blinking
     a.blinkTimer -= dt;
-    if (a.blinkTimer <= 0) {
-      a.blinkDuration = 0.14;
-      a.blinkTimer = 2.4 + Math.random() * 3.4;
-    }
+    if (a.blinkTimer <= 0) { a.blinkDuration = 0.14; a.blinkTimer = 2.4 + Math.random() * 3.4; }
     if (a.blinkDuration > 0) a.blinkDuration -= dt;
 
-    // Delayed conversational reply
     if (a.pendingReply) {
       a.pendingReplyDelay -= dt;
       if (a.pendingReplyDelay <= 0) {
         const line = a.pendingReply;
         a.pendingReply = null;
-        speak(a, line, 2.5, a.faceMood);
+        speak(a, line, 2.4, a.faceMood);
         a.hopVel = Math.max(a.hopVel, 105);
-        cb.onChirp(undefined, 'sine', 0.08);
       }
     }
 
     if (dragActorId === a.sprite.id) continue;
 
-    // Hop gravity (unless perched in a tree)
     if (a.state !== 'climb_up' && a.state !== 'tree_perch' && (a.hopHeight > 0 || a.hopVel > 0)) {
       a.hopHeight += a.hopVel * dt;
       a.hopVel -= (layout.biome === 'space' ? 280 : 580) * dt;
-      if (a.hopHeight <= 0) {
-        a.hopHeight = 0;
-        a.hopVel = 0;
-      }
+      if (a.hopHeight <= 0) { a.hopHeight = 0; a.hopVel = 0; }
     }
 
     if (externalToyActive) continue;
 
-    // Event actors are driven by event block above; safety watchdog if event vanished!
+    // Non-punishing Dazed recovery!
+    if (a.state === 'dazed') {
+      a.vx = 0; a.vy = 0;
+      a.dazedTimer -= dt;
+      a.faceMood = 'sleepy';
+      if (a.dazedTimer <= 0) {
+        a.vitals.health = 65;
+        speak(a, 'Back on my feet!', 1.8, 'happy');
+        resetActorToWander(a, layout);
+      }
+      continue;
+    }
+
     if (a.state === 'event') {
       if (!a.eventId || !sim.events.some((e) => e.id === a.eventId) || a.stateTimer <= 0) {
         resetActorToWander(a, layout);
       } else {
-        a.x += a.vx * dt;
-        a.y += a.vy * dt;
-        a.x = Math.max(38, Math.min(layout.w - 38, a.x));
-        a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y));
+        a.x = Math.max(38, Math.min(layout.w - 38, a.x + a.vx * dt));
+        a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y + a.vy * dt));
       }
       continue;
     }
 
-    // --- SOLO STATE HANDLERS ---
-    if (a.state === 'climb_walk') {
-      const tree = layout.trees.find((t) => t.id === a.treeId);
-      if (!tree || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
+    // --- SURVIVAL, WORK, SHOPPING & SOLO PLAY STATE HANDLERS ---
+    if (a.state === 'mine_ore') {
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 92 * speedBoost, 12)) {
+        a.mineTickTimer -= dt;
+        if (a.mineTickTimer <= 0) {
+          a.mineTickTimer = 1.65;
+          const coinGain = Math.max(5, Math.round(5 * (1 + stats.miningPct / 100)));
+          a.coins += coinGain;
+          a.hopVel = 95;
+          setThought(a, `⛏️ +${coinGain}🪙`, 1.4);
+          cb.onBurst(a.x + a.facing * 18, a.y - 22, '#38bdf8', `+${coinGain}🪙`);
+          cb.onChirp(4, 'triangle', 0.08);
+          cb.onMilestone?.('mine');
+          if (a.coins >= 22) {
+            speak(a, `Mined ${a.coins}🪙!`, 1.8, 'happy');
+            resetActorToWander(a, layout);
+          }
+        }
       }
-      const arrived = moveToward(a, tree.x, tree.baseY + 2, 74, 10);
+    } else if (a.state === 'shop_store') {
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 94 * speedBoost, 14)) {
+        let bought: string[] = [];
+        if (a.coins >= 6 && a.bag.food < 3) { a.coins -= 6; a.bag.food += 2; bought.push('Snacks'); }
+        if (a.coins >= 5 && a.bag.water < 3) { a.coins -= 5; a.bag.water += 2; bought.push('Water'); }
+        if (a.coins >= 8 && a.bag.medkit < 2) { a.coins -= 8; a.bag.medkit += 1; bought.push('Medkit'); }
+        if (a.coins >= 6 && a.bag.firewood < 2) { a.coins -= 6; a.bag.firewood += 1; bought.push('Firewood'); }
+        if (bought.length > 0) {
+          speak(a, `Bought ${bought[0]}! 🏪`, 2.0, 'happy');
+          cb.onBurst(a.x, a.y - 24, '#f472b6', '🏪 BOUGHT!');
+          cb.onTicker(`🏪 ${a.sprite.name} bought ${bought.join(' & ')} at the Corner Store!`, '🏪');
+          cb.onChirp(5);
+        }
+        resetActorToWander(a, layout);
+      }
+    } else if (a.state === 'drink_pond') {
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 96 * speedBoost, 16)) {
+        a.vitals.thirst = 100;
+        speak(a, 'Ahh, cool water! 💧', 1.9, 'happy');
+        cb.onBurst(a.x, a.y - 18, '#38bdf8', '+THIRST');
+        cb.onChirp(4);
+        resetActorToWander(a, layout);
+      }
+    } else if (a.state === 'forage_bush') {
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 92 * speedBoost, 16)) {
+        a.vitals.hunger = Math.min(100, a.vitals.hunger + 48);
+        a.bag.food += 1;
+        speak(a, 'Wild berries! 🫐', 1.9, 'happy');
+        cb.onBurst(a.x, a.y - 18, '#a855f7', '+BERRIES');
+        cb.onChirp(3);
+        resetActorToWander(a, layout);
+      }
+    } else if (a.state === 'warm_campfire') {
+      if (a.stateTimer <= 0 || a.vitals.warmth > 92) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 96 * speedBoost, 18)) {
+        a.vx = 0; a.vy = 0;
+        if (a.emoteTimer <= 0 && Math.random() < dt * 0.4) speak(a, 'So toasty! 🔥', 2.0, 'happy');
+      }
+    } else if (a.state === 'defend_threat') {
+      const targetPos =
+        sim.wildAnimal && !sim.wildAnimal.fleeing
+          ? { x: sim.wildAnimal.x, y: sim.wildAnimal.y }
+          : sim.ufo && !sim.ufo.fleeing
+            ? sim.ufo.scouts[0]
+              ? { x: sim.ufo.scouts[0].x, y: sim.ufo.scouts[0].y }
+              : { x: sim.ufo.x, y: layout.turf.cy }
+            : null;
+      if (!targetPos || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      const arrived = moveToward(a, targetPos.x, targetPos.y, 128 * speedBoost, 34);
       if (arrived) {
-        a.state = 'climb_up';
-        a.stateTimer = 4.0;
-        a.maxStateTimer = 4.0;
+        a.attackTimer -= dt;
+        if (a.attackTimer <= 0) {
+          a.attackTimer = 1.25;
+          a.hopVel = 140;
+          const dmg = stats.defense >= 30 ? 2 : 1;
+          speak(a, stats.defense >= 25 ? 'Take THAT! ⚡' : 'Shoo!!', 1.4, 'happy');
+          hitWorldThreat(sim, targetPos.x, targetPos.y, dmg, cb);
+        }
+      }
+    } else if (a.state === 'help_friend') {
+      const friend = a.targetActorId ? actorMap.get(a.targetActorId) : null;
+      if (!friend || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, friend.x - 28, friend.y, 108 * speedBoost, 18)) {
+        if (a.helpKind === 'medkit' && a.bag.medkit > 0) {
+          a.bag.medkit -= 1;
+          friend.vitals.health = Math.min(100, friend.vitals.health + 65);
+          if (friend.state === 'dazed') { friend.dazedTimer = 0; resetActorToWander(friend, layout); }
+          speak(a, 'Got a medkit! 🩹', 2.2, 'happy');
+          speak(friend, 'Lifesaver!! ❤️', 2.2, 'happy');
+        } else if (a.helpKind === 'water' && a.bag.water > 0) {
+          a.bag.water -= 1;
+          friend.vitals.thirst = Math.min(100, friend.vitals.thirst + 50);
+          speak(a, 'Have some water! 💧', 2.2, 'happy');
+          speak(friend, 'Thanks bestie! ❤️', 2.2, 'happy');
+        } else if (a.bag.food > 0) {
+          a.bag.food -= 1;
+          friend.vitals.hunger = Math.min(100, friend.vitals.hunger + 50);
+          speak(a, 'Split my snack! 🤝', 2.2, 'happy');
+          speak(friend, 'So kind!! ❤️', 2.2, 'happy');
+        }
+        cb.onBurst(friend.x, friend.y - 26, '#f472b6', '🤝 SHARED!');
+        cb.onTicker(`🤝 ${a.sprite.name} shared supplies with ${friend.sprite.name}! ❤️`, '🤝');
+        cb.onMilestone?.('share');
+        resetActorToWander(a, layout);
+      }
+    } else if (a.state === 'climb_walk') {
+      const tree = layout.trees.find((t) => t.id === a.treeId);
+      if (!tree || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, tree.x, tree.baseY + 2, 92 * speedBoost, 10)) {
+        a.state = 'climb_up'; a.stateTimer = 4.0; a.maxStateTimer = 4.0;
         a.activityText = 'Climbing up a tree';
-        setThought(a, '🌳', 1.8);
       }
     } else if (a.state === 'climb_up') {
       const tree = layout.trees.find((t) => t.id === a.treeId);
       const perch = tree?.perches.find((p) => p.id === a.perchId);
-      if (!tree || !perch || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
-      const arrived = moveToward(a, perch.x, perch.y, 72, 6);
-      a.x += a.vx * dt;
-      a.y += a.vy * dt;
-      if (arrived) {
-        a.x = perch.x;
-        a.y = perch.y;
-        a.vx = 0;
-        a.vy = 0;
-        a.state = 'tree_perch';
-        a.stateTimer = 6.0 + Math.random() * 3.5;
-        a.maxStateTimer = a.stateTimer;
+      if (!tree || !perch || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      const ok = moveToward(a, perch.x, perch.y, 76, 6);
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      if (ok) {
+        a.x = perch.x; a.y = perch.y; a.vx = 0; a.vy = 0;
+        a.state = 'tree_perch'; a.stateTimer = 6.5 + Math.random() * 3.0; a.maxStateTimer = a.stateTimer;
         a.activityText = 'Perched on a tree branch';
-        speak(a, 'Awesome view!', 2.0, 'happy');
-        cb.onChirp(4);
+        speak(a, 'Awesome view!', 1.8, 'happy');
       }
       continue;
     } else if (a.state === 'tree_perch') {
-      a.vx = 0;
-      a.vy = 0;
+      a.vx = 0; a.vy = 0;
       if (Math.random() < dt * 0.55) a.facing = a.facing === 1 ? -1 : 1;
       if (a.stateTimer <= 0) {
         const tree = layout.trees.find((t) => t.id === a.treeId);
         a.state = 'climb_down';
-        a.targetX = (tree?.x ?? a.x) + (Math.random() > 0.5 ? 24 : -24);
+        a.targetX = (tree?.x ?? a.x) + 24;
         a.targetY = (tree?.baseY ?? layout.minY + 30) + 12;
-        a.stateTimer = 2.6;
-        a.maxStateTimer = 2.6;
-        a.activityText = 'Hopping down from tree';
+        a.stateTimer = 2.6; a.maxStateTimer = 2.6;
         a.hopVel = 90;
       }
       continue;
     } else if (a.state === 'climb_down') {
-      const arrived = moveToward(a, a.targetX, a.targetY, 130, 10);
-      a.x += a.vx * dt;
-      a.y += a.vy * dt;
-      if (arrived || a.stateTimer <= 0) {
-        a.hopVel = 95;
-        cb.onBurst(a.x, a.y, a.sprite.color);
-        resetActorToWander(a, layout);
-      }
+      const ok = moveToward(a, a.targetX, a.targetY, 130, 10);
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      if (ok || a.stateTimer <= 0) { a.hopVel = 95; resetActorToWander(a, layout); }
       continue;
     } else if (a.state === 'hopscotch_draw') {
-      if (!sim.hopscotch || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
-      const arrived = moveToward(a, a.targetX, a.targetY, 82, 10);
-      if (arrived) {
-        a.state = 'hopscotch_hop';
-        a.hopSquareIdx = 0;
-        a.hopStepTimer = 0.25;
-        a.stateTimer = 8.0;
-        a.maxStateTimer = 8.0;
+      if (!sim.hopscotch || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 96 * speedBoost, 10)) {
+        a.state = 'hopscotch_hop'; a.hopSquareIdx = 0; a.hopStepTimer = 0.25; a.stateTimer = 8; a.maxStateTimer = 8;
         a.activityText = 'Playing hopscotch (1–8)';
-        speak(a, 'Hopscotch time!', 1.8, 'happy');
       }
     } else if (a.state === 'hopscotch_hop') {
       const grid = sim.hopscotch;
-      if (!grid || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
+      if (!grid || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
       const sq = grid.squares[a.hopSquareIdx];
       if (!sq) {
-        speak(a, 'Cleared 1–8!!', 2.0, 'happy');
-        a.hopVel = 185;
-        cb.onBurst(a.x, a.y - 18, '#fde047', '★');
-        cb.onChirp(5);
-        grid.activeHopperId = null;
-        resetActorToWander(a, layout);
-        continue;
+        speak(a, 'Cleared 1–8!!', 1.8, 'happy'); a.hopVel = 185; grid.activeHopperId = null;
+        resetActorToWander(a, layout); continue;
       }
-      const arrived = moveToward(a, sq.x, sq.y, 105, 8);
-      if (arrived) {
+      if (moveToward(a, sq.x, sq.y, 110, 8)) {
         a.hopStepTimer -= dt;
-        if (a.hopStepTimer <= 0) {
-          a.hopVel = 125;
-          a.hopSquareIdx += 1;
-          a.hopStepTimer = 0.42;
-          setThought(a, String(sq.num), 0.55);
-          cb.onChirp(a.hopSquareIdx % 6, 'sine', 0.06);
-        }
+        if (a.hopStepTimer <= 0) { a.hopVel = 125; a.hopSquareIdx += 1; a.hopStepTimer = 0.42; setThought(a, String(sq.num), 0.55); }
       }
     } else if (a.state === 'hopscotch_queue') {
       const grid = sim.hopscotch;
-      if (!grid || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
+      if (!grid || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
       const qIdx = Math.max(0, grid.queueIds.indexOf(a.sprite.id));
-      moveToward(a, grid.squares[0].x - 30 - qIdx * 24, grid.squares[0].y + (qIdx % 2 === 0 ? -4 : 6), 72, 8);
+      moveToward(a, grid.squares[0].x - 30 - qIdx * 24, grid.squares[0].y, 78, 8);
       a.facing = 1;
     } else if (a.state === 'smoke_walk') {
-      if (a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
-      const arrived = moveToward(a, a.targetX, a.targetY, 62, 8);
-      if (arrived) {
-        a.state = 'smoke_break';
-        a.vx = 0;
-        a.vy = 0;
-        a.stateTimer = 5.5 + Math.random() * 2.5;
-        a.maxStateTimer = a.stateTimer;
-        a.smokePuffTimer = 0.35;
-        a.facing = a.x < layout.w * 0.5 ? 1 : -1;
-        a.activityText = 'Leaning on a smoke break';
-        setThought(a, '💨', 2.4);
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
+      if (moveToward(a, a.targetX, a.targetY, 76 * speedBoost, 10)) {
+        a.state = 'smoke_break'; a.vx = 0; a.vy = 0; a.stateTimer = 6; a.maxStateTimer = 6;
+        a.smokePuffTimer = 0.35; a.activityText = 'Leaning on a smoke break'; setThought(a, '💨', 2.4);
       }
     } else if (a.state === 'smoke_break') {
-      a.vx = 0;
-      a.vy = 0;
-      a.smokePuffTimer -= dt;
+      a.vx = 0; a.vy = 0; a.smokePuffTimer -= dt;
       if (a.smokePuffTimer <= 0) {
-        a.smokePuffTimer = 0.65 + Math.random() * 0.35;
-        sim.smokePuffs.push({
-          x: a.x + a.facing * 15,
-          y: a.y - a.size * 0.42,
-          vx: a.facing * (8 + Math.random() * 8),
-          vy: -18 - Math.random() * 12,
-          r: 2.6,
-          life: 0,
-          maxLife: 1.9 + Math.random() * 0.6,
-        });
+        a.smokePuffTimer = 0.65;
+        sim.smokePuffs.push({ x: a.x + a.facing * 15, y: a.y - a.size * 0.42, vx: a.facing * 10, vy: -22, r: 2.6, life: 0, maxLife: 2.0 });
       }
-      if (a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
     } else if (a.state === 'skate_ollie') {
-      const dy = a.targetY - a.y;
-      a.vy = Math.max(-45, Math.min(45, dy * 3));
-      a.vx = a.skateDir * 124;
+      a.vy = Math.max(-55, Math.min(55, (a.targetY - a.y) * 3));
+      a.vx = a.skateDir * 135 * speedBoost;
       a.facing = a.skateDir;
-      if (!a.skateOllieDone && a.stateTimer < a.maxStateTimer * 0.52) {
-        a.skateOllieDone = true;
-        a.hopVel = 215;
-        speak(a, 'Kickflip!!', 1.6, 'happy');
+      if (!a.skateOllieDone && a.stateTimer < a.maxStateTimer * 0.55) {
+        a.skateOllieDone = true; a.hopVel = 215; speak(a, 'Kickflip!!', 1.6, 'happy');
         cb.onBurst(a.x, a.y - 6, '#fb7185', 'OLLIE!');
-        cb.onChirp(5, 'triangle', 0.1);
       }
       if (a.x < layout.pavement.xMin + 12 || a.x > layout.pavement.xMax - 12 || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
+        resetActorToWander(a, layout); continue;
       }
     } else if (a.state === 'keepy_uppies') {
-      a.vx = 0;
-      a.vy = 0;
-      a.juggleBallY += a.juggleBallVy * dt;
-      a.juggleBallVy -= 340 * dt;
+      a.vx = 0; a.vy = 0; a.juggleBallY += a.juggleBallVy * dt; a.juggleBallVy -= 340 * dt;
       if (a.juggleBallY <= 8) {
-        a.juggleBallY = 8;
-        a.juggleBallVy = 155 + Math.random() * 25;
-        a.juggleCount += 1;
-        a.hopVel = 65;
+        a.juggleBallY = 8; a.juggleBallVy = 160; a.juggleCount += 1; a.hopVel = 65;
         setThought(a, `⚽ ${a.juggleCount}`, 0.85);
-        cb.onChirp(a.juggleCount % 6, 'sine', 0.06);
       }
-      if (a.stateTimer <= 0) {
-        if (a.juggleCount >= 4) speak(a, `${a.juggleCount} in a row!`, 1.8, 'happy');
-        resetActorToWander(a, layout);
-        continue;
-      }
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
     } else if (a.state === 'tree_nap') {
-      const arrived = moveToward(a, a.targetX, a.targetY, 52, 10);
-      if (arrived) {
-        a.vx = 0;
-        a.vy = 0;
-        a.faceMood = 'sleepy';
+      if (moveToward(a, a.targetX, a.targetY, 64, 10)) {
+        a.vx = 0; a.vy = 0; a.faceMood = 'sleepy';
         if (a.thoughtTimer <= 0) setThought(a, '💤', 1.8);
       }
-      if (a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
     } else if (a.state === 'snack_munch') {
-      const arrived = moveToward(a, a.targetX, a.targetY, 64, 10);
-      if (arrived) {
-        a.vx = 0;
-        a.vy = 0;
-        a.talkTimer = 0.2;
-        a.faceMood = 'happy';
-      }
-      if (a.stateTimer <= 0) {
-        speak(a, 'So good!', 1.6, 'happy');
-        resetActorToWander(a, layout);
-        continue;
-      }
-    } else if (a.state === 'spectate') {
-      const ev = sim.events.find((e) => e.id === a.spectateTargetId);
-      if (!ev || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
-      const arrived = moveToward(a, a.targetX, a.targetY, 74, 10);
-      if (arrived) {
-        const focusX = ev.kind === 'pickup_sport' ? ev.cx : ev.x;
-        a.facing = focusX >= a.x ? 1 : -1;
-        a.spectateCheerTimer -= dt;
-        if (a.spectateCheerTimer <= 0) {
-          a.spectateCheerTimer = 2.0 + Math.random() * 1.4;
-          const cheers = ['👏', '😮', '🔥'];
-          setThought(a, cheers[Math.floor(Math.random() * cheers.length)], 1.4);
-          if (a.hopHeight === 0) a.hopVel = 90;
-        }
-      }
-    } else if (a.state === 'tag_chase') {
-      const target = a.targetActorId ? actorMap.get(a.targetActorId) : null;
-      if (!target || a.stateTimer <= 0) {
-        resetActorToWander(a, layout);
-        continue;
-      }
-      const caught = moveToward(a, target.x, target.y, 88, 28);
-      if (caught) {
-        cb.onBurst(target.x, target.y - 24, '#f472b6', 'TAG!');
-        a.state = 'happy';
-        a.stateTimer = 1.6;
-        a.hopVel = 175;
-        a.activityText = `Tagged ${target.sprite.name}!`;
-        speak(a, 'Gotcha!!', 1.7, 'happy');
-        target.hopVel = 185;
-        speak(target, 'Hey no fair!', 1.9, 'surprised');
-        cb.onChirp(3);
-      }
+      if (moveToward(a, a.targetX, a.targetY, 76, 10)) { a.vx = 0; a.vy = 0; a.talkTimer = 0.2; a.faceMood = 'happy'; }
+      if (a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
     } else if (a.stateTimer <= 0) {
-      // Transition from wander / rest / happy -> Try solo contextual vignette, else wander/rest!
-      if (!tryStartSoloBehavior(a, actors, layout, sim, cb)) {
-        const pers = a.sprite.personality;
-        const r = Math.random();
-        if (r < 0.14 && actors.length >= 2 && (pers === 'mischievous' || pers === 'hyper')) {
-          const other = actors.find((o) => o.sprite.id !== a.sprite.id && isActorIdle(o));
-          if (other) {
-            a.state = 'tag_chase';
-            a.targetActorId = other.sprite.id;
-            a.stateTimer = 3.8;
-            a.maxStateTimer = 3.8;
-            a.activityText = `Chasing ${other.sprite.name} in tag`;
-            speak(a, 'TAG!!', 1.6, 'happy');
-          } else {
-            resetActorToWander(a, layout);
-          }
-        } else if (r < 0.28) {
-          a.state = 'rest';
-          a.vx = 0;
-          a.vy = 0;
-          a.stateTimer = 2.2 + Math.random() * 2.0;
-          a.maxStateTimer = a.stateTimer;
-          a.faceMood = 'sleepy';
-          a.activityText = 'Chilling & taking in the vibes';
-        } else {
-          resetActorToWander(a, layout);
-          if ((a.sprite.motion === 'hop' || pers === 'hyper') && a.hopHeight === 0 && Math.random() < 0.55) {
-            a.hopVel = 115 + Math.random() * 45;
-          }
-        }
+      if (!pickNextUtilityBehavior(a, actors, layout, sim, cb)) {
+        resetActorToWander(a, layout);
       }
     }
 
-    // Integrate position + clamp to world bounds
     a.x += a.vx * dt;
     a.y += a.vy * dt;
-    if (a.x < 40) {
-      a.x = 40;
-      a.vx = Math.abs(a.vx);
-    } else if (a.x > layout.w - 40) {
-      a.x = layout.w - 40;
-      a.vx = -Math.abs(a.vx);
-    }
-    if (a.y < layout.minY) {
-      a.y = layout.minY;
-      a.vy = Math.abs(a.vy);
-    } else if (a.y > layout.maxY) {
-      a.y = layout.maxY;
-      a.vy = -Math.abs(a.vy);
-    }
+    if (a.x < 40) { a.x = 40; a.vx = Math.abs(a.vx); }
+    else if (a.x > layout.w - 40) { a.x = layout.w - 40; a.vx = -Math.abs(a.vx); }
+    if (a.y < layout.minY) { a.y = layout.minY; a.vy = Math.abs(a.vy); }
+    else if (a.y > layout.maxY) { a.y = layout.maxY; a.vy = -Math.abs(a.vy); }
     if (Math.abs(a.vx) > 2) a.facing = a.vx >= 0 ? 1 : -1;
   }
 
-  // Casual wholesome 2-line banter between passing idle buddies
+  // Casual 2-line banter between nearby idle sprites
   sim.banterTimer -= dt;
   if (!externalToyActive && sim.banterTimer <= 0) {
-    sim.banterTimer = 5.0 + Math.random() * 3.5;
+    sim.banterTimer = 5.5 + Math.random() * 3.5;
     const idleList = actors.filter((a) => isActorIdle(a) && a.emoteTimer <= 0 && !a.pendingReply);
     for (let i = 0; i < idleList.length; i++) {
       const a = idleList[i];
-      const b = idleList.find(
-        (x, idx) => idx > i && Math.hypot(x.x - a.x, x.y - a.y) < 88
-      );
+      const b = idleList.find((x, idx) => idx > i && Math.hypot(x.x - a.x, x.y - a.y) < 95);
       if (b) {
         const pair = pickBanter(a.sprite.personality, b.sprite.personality);
         speak(a, pair[0], 2.4, 'happy');
@@ -1991,17 +2156,16 @@ export function stepWorldSimulation(
 }
 
 const QUICK_BANTER: ReadonlyArray<[string, string]> = [
-  ['Got any snacks?', 'Hands off my boba!'],
-  ['Nice pixels!', 'Fresh out the Holo-Glass!'],
-  ['Race to the tree?', 'Already halfway there!'],
+  ['Loving the new drip!', 'Fresh from a Gear Crate!'],
+  ['Got any snacks?', 'Just hit the Corner Store!'],
+  ['Race to the Quarry?', 'My headlamp is ready!'],
   ['Vibe check?', '100% immaculate.'],
-  ['1v1 later?', 'Bring your best combo!'],
-  ['Are clouds wifi?', 'Whoa... maybe.'],
-  ['Looking legendary!', 'Right back at ya!'],
+  ['Saw a UFO earlier!', 'Ray-Blaster on standby!'],
+  ['1v1 on Turf later?', 'Bring your Track Pants!'],
 ];
 
 function pickBanter(pa: SpritePersonalityId, pb: SpritePersonalityId): [string, string] {
   if (pa === 'mischievous' && (pb === 'chill' || pb === 'shy')) return ['BOO!!', 'AAH! Not cool lol'];
-  if (pa === 'foodie' || pb === 'foodie') return ['Smells like s’mores!', 'Save me two!'];
+  if (pa === 'foodie' || pb === 'foodie') return ['Smells like campfire!', 'Save me a ration!'];
   return QUICK_BANTER[Math.floor(Math.random() * QUICK_BANTER.length)];
 }

@@ -8,6 +8,8 @@ import SaveGameButton from '../../components/SaveGameButton';
 import EmbedBadge from '../../components/EmbedBadge.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import GameLeaderboard from '../../components/GameLeaderboard';
+import CrtOverloadGame from '../../components/games/CrtOverloadGame';
+import TurfBlitzGame from '../../components/games/TurfBlitzGame';
 import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
@@ -112,7 +114,11 @@ const gameJsonLd = {
       <span class="text-slate-200">{game.data.title}</span>
     </nav>
 
-    {isSelfHosted && safeEmbedSrc !== '#' && (
+    {game.id === 'crt-overload' ? (
+      <div class="mb-6"><CrtOverloadGame client:load /></div>
+    ) : game.id === 'turf-blitz' ? (
+      <div class="mb-6"><TurfBlitzGame client:load /></div>
+    ) : isSelfHosted && safeEmbedSrc !== '#' && (
       <section class="mb-6 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0e1422] shadow-2xl shadow-black/50">
         <div
           id="embeddedGameContainer"

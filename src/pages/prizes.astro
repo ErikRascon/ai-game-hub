@@ -2,6 +2,8 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import VibePrizeMachine from '../components/VibePrizeMachine';
+import GearShopPanel from '../components/GearShopPanel';
+import HuntBountyPanel from '../components/HuntBountyPanel';
 import CloudSyncPanel from '../components/CloudSyncPanel';
 import Icon from '../components/Icon.astro';
 
@@ -55,6 +57,12 @@ const earnGames = games
   </section>
 
   <VibePrizeMachine client:load earnGames={earnGames} />
+
+  <GearShopPanel client:load />
+
+  <div class="mt-6">
+    <HuntBountyPanel client:load compact />
+  </div>
 
   <CloudSyncPanel client:load />
 </BaseLayout>

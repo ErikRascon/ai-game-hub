@@ -4,13 +4,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
 import Icon from '../components/Icon.astro';
 import SpriteWorldHabitat from '../components/SpriteWorldHabitat';
+import HuntBountyPanel from '../components/HuntBountyPanel';
 import NewsletterSignup from '../components/NewsletterSignup';
 
 const rawGames = await getCollection('games');
 const totalGames = rawGames.length;
 const totalOriginals = rawGames.filter((g) => g.data.hostingType === 'self-hosted').length;
 
-const FEATURED_SLUGS = ['vibe-jokers', 'stacker-tower', 'neon-claw', 'coin-dozer'];
+const FEATURED_SLUGS = ['crt-overload', 'turf-blitz', 'vibe-jokers', 'stacker-tower'];
 const featuredGames = FEATURED_SLUGS
   .map((slug) => rawGames.find((g) => g.id === slug))
   .filter((g): g is NonNullable<typeof g> => Boolean(g));
@@ -102,7 +103,12 @@ const featuredGames = FEATURED_SLUGS
     </a>
   </section>
 
-  <!-- 3. COMPACT EARN-TOKENS PLAY SHELF (BELOW THE FOLD) -->
+  <!-- 3. HUNT BOUNTIES & AWARDS (PLAY-TO-DECK-OUT LOOP) -->
+  <div class="mb-10">
+    <HuntBountyPanel client:visible compact />
+  </div>
+
+  <!-- 4. COMPACT EARN-TOKENS PLAY SHELF (BELOW THE FOLD) -->
   <section aria-label="Play to Earn Vibe Tokens" class="mb-10">
     <div class="mb-3.5 flex items-center justify-between gap-2">
       <h2 class="font-display text-lg font-extrabold tracking-tight text-white">
