@@ -136,8 +136,8 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
           )}
         </div>
 
-        <p className="mt-1.5 text-xs text-slate-400">
-          Sync your Vibe Tokens, unlocked sprites, and streaks across phone and desktop with a private 8-character Arcade Code.
+        <p className="mt-1 text-xs text-indigo-200/75">
+          Sync tokens &amp; sprites across devices.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">

@@ -3,15 +3,19 @@ import {
   Check,
   CircleDot,
   Coins,
-  Cookie,
   Compass,
+  Cookie,
+  Crosshair,
   Gift,
   Heart,
   Maximize2,
+  Megaphone,
+  Music,
   PartyPopper,
   Sparkles,
   Volume2,
   VolumeX,
+  Wind,
 } from 'lucide-react';
 import {
   ARCADE_SPRITES,
@@ -22,6 +26,7 @@ import {
   getSpriteById,
   getSpriteSvgDataUri,
   type ArcadeSprite,
+  type SpritePersonalityId,
   type SpriteSeriesId,
 } from '../lib/sprites';
 import {
@@ -41,15 +46,14 @@ type BiomeId = 'arcade' | 'reef' | 'space' | 'meadow';
 interface BiomeMeta {
   id: BiomeId;
   name: string;
-  tagline: string;
   accent: string;
 }
 
 const BIOMES: readonly BiomeMeta[] = [
-  { id: 'arcade', name: 'Arcade Lounge', tagline: 'Mini cabinets, DJ booth & plush beanbags', accent: '#34d399' },
-  { id: 'reef', name: 'Coral Lagoon', tagline: 'Clam trampoline, bubble geyser & sunken chest', accent: '#22d3ee' },
-  { id: 'space', name: 'Starlight Station', tagline: 'Zero-G pads, observatory & shooting stars', accent: '#a855f7' },
-  { id: 'meadow', name: 'Cozy Meadow', tagline: 'Campfire marshmallows, giant shrooms & koi pond', accent: '#fbbf24' },
+  { id: 'arcade', name: 'Arcade', accent: '#34d399' },
+  { id: 'reef', name: 'Lagoon', accent: '#22d3ee' },
+  { id: 'space', name: 'Starlight', accent: '#a855f7' },
+  { id: 'meadow', name: 'Meadow', accent: '#fbbf24' },
 ];
 
 type StationKind =
@@ -76,31 +80,116 @@ interface BiomeStation {
 
 const BIOME_STATIONS: Record<BiomeId, readonly BiomeStation[]> = {
   arcade: [
-    { id: 'cab-1', kind: 'arcade-cab', label: 'Arcade Cab', nx: 0.2, ny: 0.42, radius: 40 },
-    { id: 'cab-2', kind: 'arcade-cab', label: 'Arcade Cab', nx: 0.5, ny: 0.42, radius: 40 },
-    { id: 'cab-3', kind: 'arcade-cab', label: 'Arcade Cab', nx: 0.8, ny: 0.42, radius: 40 },
-    { id: 'dj-1', kind: 'dj-booth', label: 'DJ Decks', nx: 0.5, ny: 0.64, radius: 52 },
-    { id: 'bag-1', kind: 'beanbag', label: 'Beanbag', nx: 0.16, ny: 0.8, radius: 38 },
-    { id: 'bag-2', kind: 'beanbag', label: 'Beanbag', nx: 0.84, ny: 0.8, radius: 38 },
+    { id: 'cab-1', kind: 'arcade-cab', label: 'Arcade', nx: 0.2, ny: 0.42, radius: 40 },
+    { id: 'cab-2', kind: 'arcade-cab', label: 'Arcade', nx: 0.5, ny: 0.42, radius: 40 },
+    { id: 'cab-3', kind: 'arcade-cab', label: 'Arcade', nx: 0.8, ny: 0.42, radius: 40 },
+    { id: 'dj-1', kind: 'dj-booth', label: 'DJ', nx: 0.5, ny: 0.64, radius: 52 },
+    { id: 'bag-1', kind: 'beanbag', label: 'Nap', nx: 0.16, ny: 0.8, radius: 38 },
+    { id: 'bag-2', kind: 'beanbag', label: 'Nap', nx: 0.84, ny: 0.8, radius: 38 },
   ],
   reef: [
-    { id: 'clam-1', kind: 'clam-tramp', label: 'Clam Trampoline', nx: 0.24, ny: 0.8, radius: 46 },
-    { id: 'geyser-1', kind: 'bubble-geyser', label: 'Bubble Geyser', nx: 0.53, ny: 0.84, radius: 44 },
-    { id: 'chest-1', kind: 'sunken-chest', label: 'Treasure Chest', nx: 0.81, ny: 0.78, radius: 42 },
+    { id: 'clam-1', kind: 'clam-tramp', label: 'Bounce', nx: 0.24, ny: 0.8, radius: 46 },
+    { id: 'geyser-1', kind: 'bubble-geyser', label: 'Geyser', nx: 0.53, ny: 0.84, radius: 44 },
+    { id: 'chest-1', kind: 'sunken-chest', label: 'Loot', nx: 0.81, ny: 0.78, radius: 42 },
   ],
   space: [
-    { id: 'pad-1', kind: 'jump-pad', label: 'Zero-G Pad', nx: 0.22, ny: 0.8, radius: 44 },
-    { id: 'scope-1', kind: 'telescope', label: 'Telescope', nx: 0.5, ny: 0.72, radius: 44 },
-    { id: 'pad-2', kind: 'jump-pad', label: 'Zero-G Pad', nx: 0.78, ny: 0.8, radius: 44 },
+    { id: 'pad-1', kind: 'jump-pad', label: 'Zero-G', nx: 0.22, ny: 0.8, radius: 44 },
+    { id: 'scope-1', kind: 'telescope', label: 'Scope', nx: 0.5, ny: 0.72, radius: 44 },
+    { id: 'pad-2', kind: 'jump-pad', label: 'Zero-G', nx: 0.78, ny: 0.8, radius: 44 },
   ],
   meadow: [
-    { id: 'shroom-1', kind: 'shroom', label: 'Bouncy Shroom', nx: 0.2, ny: 0.76, radius: 42 },
-    { id: 'fire-1', kind: 'campfire', label: 'Campfire', nx: 0.5, ny: 0.66, radius: 56 },
-    { id: 'shroom-2', kind: 'shroom', label: 'Bouncy Shroom', nx: 0.78, ny: 0.79, radius: 42 },
-    { id: 'pond-1', kind: 'pond', label: 'Koi Pond', nx: 0.84, ny: 0.56, radius: 46 },
+    { id: 'shroom-1', kind: 'shroom', label: 'Boing', nx: 0.2, ny: 0.76, radius: 42 },
+    { id: 'fire-1', kind: 'campfire', label: 'S’mores', nx: 0.5, ny: 0.66, radius: 56 },
+    { id: 'shroom-2', kind: 'shroom', label: 'Boing', nx: 0.78, ny: 0.79, radius: 42 },
+    { id: 'pond-1', kind: 'pond', label: 'Pond', nx: 0.84, ny: 0.56, radius: 46 },
   ],
 };
 
+// Creative, funny, wholesome two-line sprite-to-sprite banter!
+const BANTER_PAIRS: ReadonlyArray<{
+  match: (pa: SpritePersonalityId, pb: SpritePersonalityId) => boolean;
+  lines: ReadonlyArray<[string, string]>;
+  moodA: FaceMood;
+  moodB: FaceMood;
+  ticker: (a: ArcadeSprite, b: ArcadeSprite) => string;
+}> = [
+  {
+    match: (pa, pb) => pa === 'mischievous' && (pb === 'shy' || pb === 'chill'),
+    lines: [
+      ['BOO!!', 'AAH! Not cool lol'],
+      ['Your shoe’s untied!', 'I don’t wear shoes!'],
+      ['Tag! No takebacks!', 'Hey! Slow down!'],
+    ],
+    moodA: 'happy',
+    moodB: 'surprised',
+    ticker: (a, b) => `${a.name} pranked ${b.name}!`,
+  },
+  {
+    match: (pa, pb) => pa === 'foodie' || pb === 'foodie',
+    lines: [
+      ['Got any snacks?', 'Hands off my boba!'],
+      ['Smells like s’mores!', 'Save me two!'],
+      ['Is that edible?', 'No, that’s a pixel.'],
+    ],
+    moodA: 'happy',
+    moodB: 'happy',
+    ticker: (a, b) => `${a.name} & ${b.name} snack chat`,
+  },
+  {
+    match: (pa, pb) => (pa === 'hyper' || pa === 'showoff') && (pb === 'chill' || pb === 'dreamer'),
+    lines: [
+      ['RACE YA!', 'Nah I’m horizontal.'],
+      ['Watch this flip!', '10/10, very dizzy.'],
+      ['LET’S GOOO!!', 'Going... slowly.'],
+    ],
+    moodA: 'happy',
+    moodB: 'sleepy',
+    ticker: (a, b) => `${a.name} tried racing ${b.name}`,
+  },
+  {
+    match: (pa, pb) => (pa === 'hyper' || pa === 'showoff') && (pb === 'hyper' || pb === 'showoff'),
+    lines: [
+      ['1v1 Stacker?', 'Bring your tokens!'],
+      ['I’m the main character!', 'Nice try, runner-up!'],
+      ['Beat my high score!', 'Already did, check D1!'],
+    ],
+    moodA: 'happy',
+    moodB: 'happy',
+    ticker: (a, b) => `${a.name} vs ${b.name} duel!`,
+  },
+  {
+    match: (pa, pb) => pa === 'dreamer' || pb === 'dreamer',
+    lines: [
+      ['Are clouds just wifi?', 'Whoa... maybe.'],
+      ['Do fish get thirsty?', 'Stop. My brain hurts.'],
+      ['I saw a UFO!', 'That’s just Saucer Pilot.'],
+    ],
+    moodA: 'normal',
+    moodB: 'surprised',
+    ticker: (a, b) => `${a.name} & ${b.name} deep thought`,
+  },
+  {
+    match: (pa, pb) => pa === 'loyal' || pb === 'loyal',
+    lines: [
+      ['You’re crushing it!', 'Aw thanks bestie!'],
+      ['Need a high-five?', 'Always!!'],
+      ['Looking legendary!', 'Right back at ya!'],
+    ],
+    moodA: 'happy',
+    moodB: 'happy',
+    ticker: (a, b) => `${a.name} hyped up ${b.name}`,
+  },
+];
+
+const GENERAL_BANTER: ReadonlyArray<[string, string]> = [
+  ['Nice pixels!', 'Fresh out the Holo-Glass!'],
+  ['Vibe check?', '100% immaculate.'],
+  ['Where’s the DJ?', 'On break, I’m up!'],
+  ['Wanna kick the ball?', 'Pass it over!'],
+  ['Who dropped tokens?', 'Finders keepers!'],
+];
+
+type FaceMood = 'normal' | 'happy' | 'sleepy' | 'surprised';
 type ActorState = 'wander' | 'rest' | 'happy' | 'station' | 'tag-chase' | 'stacked';
 
 interface WorldActor {
@@ -111,6 +200,11 @@ interface WorldActor {
   vy: number;
   facing: 1 | -1;
   phase: number;
+  walkPhase: number;
+  blinkTimer: number;
+  blinkDuration: number;
+  talkTimer: number;
+  faceMood: FaceMood;
   hopHeight: number;
   hopVel: number;
   state: ActorState;
@@ -121,6 +215,8 @@ interface WorldActor {
   welcomeTimer: number;
   emote: string;
   emoteTimer: number;
+  pendingReply: string | null;
+  pendingReplyDelay: number;
   size: number;
 }
 
@@ -141,6 +237,23 @@ interface BeachBall {
   vz: number;
   rot: number;
   active: boolean;
+}
+
+interface SoapBubble {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  age: number;
+}
+
+interface Boombox {
+  x: number;
+  y: number;
+  active: boolean;
+  pulse: number;
 }
 
 interface GiftCoin {
@@ -183,39 +296,14 @@ const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 const STARTER_EGGS: ReadonlyArray<{
   seriesId: SpriteSeriesId;
   title: string;
-  subtitle: string;
   biome: BiomeId;
   colorA: string;
   colorB: string;
   ring: string;
 }> = [
-  {
-    seriesId: 'ocean',
-    title: 'Ocean Reef Egg',
-    subtitle: 'Sea critters & reef explorers',
-    biome: 'reef',
-    colorA: '#22d3ee',
-    colorB: '#0ea5e9',
-    ring: 'border-cyan-400/45 hover:border-cyan-300',
-  },
-  {
-    seriesId: 'pets',
-    title: 'Cozy Pets Egg',
-    subtitle: 'Playful pups, cats & pals',
-    biome: 'meadow',
-    colorA: '#f59e0b',
-    colorB: '#fb7185',
-    ring: 'border-amber-400/45 hover:border-amber-300',
-  },
-  {
-    seriesId: 'snacks',
-    title: 'Snack Squad Egg',
-    subtitle: 'Arcade treats & sweet mascots',
-    biome: 'arcade',
-    colorA: '#ec4899',
-    colorB: '#a855f7',
-    ring: 'border-pink-400/45 hover:border-pink-300',
-  },
+  { seriesId: 'ocean', title: 'Ocean Egg', biome: 'reef', colorA: '#22d3ee', colorB: '#0ea5e9', ring: 'border-cyan-400/50 hover:border-cyan-300' },
+  { seriesId: 'pets', title: 'Pets Egg', biome: 'meadow', colorA: '#f59e0b', colorB: '#fb7185', ring: 'border-amber-400/50 hover:border-amber-300' },
+  { seriesId: 'snacks', title: 'Snacks Egg', biome: 'arcade', colorA: '#ec4899', colorB: '#a855f7', ring: 'border-pink-400/50 hover:border-pink-300' },
 ];
 
 function readDailyWorldCoins(): number {
@@ -252,31 +340,25 @@ export default function SpriteWorldHabitat() {
   const [partyTimer, setPartyTimer] = useState(0);
   const [feedClaimed, setFeedClaimed] = useState(false);
   const [ballActive, setBallActive] = useState(false);
+  const [laserMode, setLaserMode] = useState(false);
+  const [boomboxOn, setBoomboxOn] = useState(false);
   const [petCount, setPetCount] = useState(0);
   const [coinsFound, setCoinsFound] = useState(0);
-  const [statusMsg, setStatusMsg] = useState(
-    'Drag sprites onto play stations, toss a beach ball, or click empty space to drop treats!'
-  );
+  const [liveTicker, setLiveTicker] = useState('Click sprites, drag, or drop toys!');
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const actorsRef = useRef<WorldActor[]>([]);
   const treatsRef = useRef<Treat[]>([]);
+  const bubblesRef = useRef<SoapBubble[]>([]);
   const particlesRef = useRef<Particle[]>([]);
   const coinsRef = useRef<GiftCoin[]>([]);
   const starsRef = useRef<ShootingStar[]>([]);
-  const ballRef = useRef<BeachBall>({
-    x: 200,
-    y: 260,
-    vx: 0,
-    vy: 0,
-    z: 0,
-    vz: 0,
-    rot: 0,
-    active: false,
-  });
+  const ballRef = useRef<BeachBall>({ x: 200, y: 260, vx: 0, vy: 0, z: 0, vz: 0, rot: 0, active: false });
+  const boomboxRef = useRef<Boombox>({ x: 460, y: 310, active: false, pulse: 0 });
+  const laserPosRef = useRef<{ x: number; y: number; visible: boolean }>({ x: 460, y: 300, visible: false });
+  const laserModeRef = useRef<boolean>(false);
 
-  // Pointer drag state
   const dragRef = useRef<{
     actorId: string | null;
     startX: number;
@@ -284,14 +366,7 @@ export default function SpriteWorldHabitat() {
     curX: number;
     curY: number;
     moved: boolean;
-  }>({
-    actorId: null,
-    startX: 0,
-    startY: 0,
-    curX: 0,
-    curY: 0,
-    moved: false,
-  });
+  }>({ actorId: null, startX: 0, startY: 0, curX: 0, curY: 0, moved: false });
 
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -306,6 +381,7 @@ export default function SpriteWorldHabitat() {
   biomeRef.current = biome;
   mutedRef.current = muted;
   feedClaimedRef.current = feedClaimed;
+  laserModeRef.current = laserMode;
 
   useEffect(() => {
     setHydrated(true);
@@ -342,7 +418,6 @@ export default function SpriteWorldHabitat() {
     };
   }, []);
 
-  // Strictly EARNED-ONLY population: ONLY unlocked sprites appear in Sprite World!
   const activeSprites = useMemo<ArcadeSprite[]>(() => {
     if (!hydrated || !wallet) return [];
     const ownedIds = Object.keys(wallet.unlocked);
@@ -359,7 +434,7 @@ export default function SpriteWorldHabitat() {
   const totalUnlocked = hydrated && wallet ? Object.keys(wallet.unlocked).length : 0;
   const isFreeStarterEligible = hydrated && canClaimFreeStarter(wallet);
 
-  function playChirp(pitchIndex?: number, type: OscillatorType = 'sine', duration = 0.14) {
+  function playChirp(pitchIndex?: number, type: OscillatorType = 'sine', duration = 0.13) {
     if (mutedRef.current || typeof window === 'undefined') return;
     try {
       let ctx = audioCtxRef.current;
@@ -426,13 +501,20 @@ export default function SpriteWorldHabitat() {
         color,
         life: 0,
         maxLife: 1.15,
-        size: 15,
+        size: 14,
         text: symbol,
       });
     }
   }
 
-  // Synchronize canvas actors with strictly unlocked activeSprites
+  function makeActorSpeak(a: WorldActor, line: string, duration = 2.6, mood: FaceMood = 'happy') {
+    a.emote = line;
+    a.emoteTimer = duration;
+    a.talkTimer = Math.min(duration, 1.35);
+    a.faceMood = mood;
+  }
+
+  // Sync actors with strictly unlocked sprites
   useEffect(() => {
     const canvas = canvasRef.current;
     const width = canvas ? canvas.clientWidth || 960 : 960;
@@ -466,6 +548,11 @@ export default function SpriteWorldHabitat() {
         vy: Math.sin(angle) * speed * 0.48,
         facing: Math.cos(angle) >= 0 ? 1 : -1,
         phase: Math.random() * Math.PI * 2,
+        walkPhase: Math.random() * Math.PI * 2,
+        blinkTimer: 1.5 + Math.random() * 3.5,
+        blinkDuration: 0,
+        talkTimer: 0,
+        faceMood: 'normal',
         hopHeight: 0,
         hopVel: 0,
         state: 'wander',
@@ -476,13 +563,14 @@ export default function SpriteWorldHabitat() {
         welcomeTimer: 0,
         emote: '',
         emoteTimer: 0,
-        size: sp.rarity === 'mythic' ? 72 : sp.rarity === 'legendary' ? 67 : 62,
+        pendingReply: null,
+        pendingReplyDelay: 0,
+        size: sp.rarity === 'mythic' ? 70 : sp.rarity === 'legendary' ? 66 : 62,
       };
     });
 
     actorsRef.current = nextActors;
 
-    // Trigger Welcome Party if a brand-new sprite just arrived from Vending or Hatch!
     const arrivalId = pendingWelcomeIdRef.current;
     if (arrivalId) {
       const newcomer = nextActors.find((a) => a.sprite.id === arrivalId);
@@ -492,22 +580,17 @@ export default function SpriteWorldHabitat() {
         newcomer.y = height * 0.6;
         newcomer.hopVel = 240;
         newcomer.welcomeTimer = 8.0;
-        newcomer.emote = 'NEW!';
-        newcomer.emoteTimer = 4.5;
+        makeActorSpeak(newcomer, 'Hey everyone!!', 3.4, 'happy');
         setSelectedSprite(newcomer.sprite);
-        setStatusMsg(
-          `Welcome Party! ${newcomer.sprite.name} (#${String(newcomer.sprite.number).padStart(4, '0')}) just moved into your Sprite World!`
-        );
+        setLiveTicker(`Welcome ${newcomer.sprite.name}!`);
         spawnBurst(newcomer.x, newcomer.y - 36, newcomer.sprite.color, 'WELCOME!', true);
         playChirp(0);
         window.setTimeout(() => playChirp(2), 95);
         window.setTimeout(() => playChirp(4), 190);
-        window.setTimeout(() => playChirp(5), 290);
         for (const other of nextActors) {
           if (other.sprite.id !== newcomer.sprite.id) {
             other.hopVel = 150 + Math.random() * 70;
-            other.emote = '★';
-            other.emoteTimer = 2.6;
+            makeActorSpeak(other, 'Welcome!!', 2.4, 'happy');
           }
         }
       }
@@ -554,7 +637,7 @@ export default function SpriteWorldHabitat() {
       try {
         localStorage.setItem(FEED_BONUS_KEY, new Date().toISOString().slice(0, 10));
       } catch {}
-      setStatusMsg('+15 Vibe Tokens earned for feeding your sprites today!');
+      setLiveTicker('+15 Tokens · Treats dropped!');
     }
   }
 
@@ -583,20 +666,97 @@ export default function SpriteWorldHabitat() {
     };
     setBallActive(true);
     playChirp(4, 'triangle');
-    setStatusMsg('Beach ball tossed! Watch your sprites chase and kick it around!');
+    setLiveTicker('Beach ball in play!');
+  }
+
+  function handleToggleLaser() {
+    setLaserMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setLiveTicker('Laser on — move cursor!');
+        playChirp(5, 'sine', 0.08);
+      } else {
+        laserPosRef.current.visible = false;
+        setLiveTicker('Laser off');
+      }
+      return next;
+    });
+  }
+
+  function handleToggleBoombox() {
+    const canvas = canvasRef.current;
+    const w = canvas ? canvas.clientWidth || 900 : 900;
+    const h = canvas ? canvas.clientHeight || 500 : 500;
+    setBoomboxOn((prev) => {
+      const next = !prev;
+      boomboxRef.current = { x: w * 0.5, y: h * 0.72, active: next, pulse: 0 };
+      if (next) {
+        playChirp(0, 'triangle');
+        window.setTimeout(() => playChirp(2, 'triangle'), 90);
+        window.setTimeout(() => playChirp(4, 'triangle'), 180);
+        setLiveTicker('Boombox dropped — jam time!');
+        for (const a of actorsRef.current) {
+          makeActorSpeak(a, Math.random() > 0.5 ? 'Turn it up!' : 'My jam!!', 2.2, 'happy');
+          a.hopVel = 150;
+        }
+      } else {
+        setLiveTicker('Boombox packed away');
+      }
+      return next;
+    });
+  }
+
+  function handleBlowBubbles() {
+    const canvas = canvasRef.current;
+    const w = canvas ? canvas.clientWidth || 900 : 900;
+    const h = canvas ? canvas.clientHeight || 500 : 500;
+    for (let i = 0; i < 9; i++) {
+      bubblesRef.current.push({
+        id: Date.now() + Math.random() + i,
+        x: 90 + Math.random() * (w - 180),
+        y: h * 0.45 + Math.random() * (h * 0.38),
+        vx: (Math.random() - 0.5) * 48,
+        vy: -24 - Math.random() * 28,
+        r: 13 + Math.random() * 9,
+        age: 0,
+      });
+    }
+    if (bubblesRef.current.length > 20) bubblesRef.current.splice(0, bubblesRef.current.length - 20);
+    playChirp(5, 'sine');
+    setLiveTicker('Bubbles floating — pop em!');
+  }
+
+  function handleWhistleGather() {
+    const canvas = canvasRef.current;
+    const w = canvas ? canvas.clientWidth || 900 : 900;
+    const h = canvas ? canvas.clientHeight || 500 : 500;
+    playChirp(3, 'sine', 0.12);
+    window.setTimeout(() => playChirp(5, 'sine', 0.16), 110);
+    for (const a of actorsRef.current) {
+      a.stationId = null;
+      a.state = 'happy';
+      a.stateTimer = 2.2;
+      const dx = w * 0.5 + (Math.random() - 0.5) * 140 - a.x;
+      const dy = h * 0.62 + (Math.random() - 0.5) * 80 - a.y;
+      const d = Math.hypot(dx, dy) || 1;
+      a.vx = (dx / d) * 135;
+      a.vy = (dy / d) * 135;
+      a.hopVel = 165 + Math.random() * 50;
+      makeActorSpeak(a, Math.random() > 0.5 ? 'Coming!!' : 'Roll call!', 2.0, 'happy');
+    }
+    setLiveTicker('Squad gathered!');
   }
 
   function handleDanceParty() {
     partyRef.current = 6.5;
     setPartyTimer(6.5);
-    setStatusMsg('Dance Party! Every unlocked sprite is grooving to the beat!');
+    setLiveTicker('Dance Party!');
     playChirp(0);
     window.setTimeout(() => playChirp(2), 110);
     window.setTimeout(() => playChirp(4), 220);
     for (const actor of actorsRef.current) {
       actor.hopVel = 175 + Math.random() * 85;
-      actor.emote = Math.random() > 0.5 ? '♪' : '★';
-      actor.emoteTimer = 3.0;
+      makeActorSpeak(actor, Math.random() > 0.5 ? 'Groove time!' : 'Let’s dance!', 2.6, 'happy');
     }
   }
 
@@ -613,46 +773,37 @@ export default function SpriteWorldHabitat() {
 
     if (station.kind === 'clam-tramp' || station.kind === 'shroom' || station.kind === 'jump-pad') {
       actor.hopVel = station.kind === 'jump-pad' ? 290 : 255;
-      actor.emote = station.kind === 'jump-pad' ? '0G!' : 'WHEE!';
-      actor.emoteTimer = 2.0;
+      makeActorSpeak(actor, station.kind === 'jump-pad' ? 'Zero-G whee!' : 'BOING!!', 2.0, 'happy');
       actor.state = 'happy';
       actor.stateTimer = 1.8;
       actor.stationId = null;
       spawnBurst(actor.x, actor.y - 16, '#38bdf8', '★');
       playChirp(5, 'triangle');
     } else if (station.kind === 'dj-booth') {
-      actor.emote = 'DJ ♪';
-      actor.emoteTimer = 4.0;
+      makeActorSpeak(actor, 'Dropping beats!', 3.2, 'happy');
       playChirp(4);
-      setStatusMsg(`${actor.sprite.name} hopped on the DJ decks!`);
+      setLiveTicker(`${actor.sprite.name} on DJ decks`);
     } else if (station.kind === 'arcade-cab') {
-      actor.emote = 'GG!';
-      actor.emoteTimer = 3.2;
+      makeActorSpeak(actor, 'One more try!', 2.8, 'happy');
       playChirp(3);
-      setStatusMsg(`${actor.sprite.name} is chasing a high score on the mini cabinet!`);
+      setLiveTicker(`${actor.sprite.name} gaming!`);
     } else if (station.kind === 'campfire') {
-      actor.emote = 'YUM';
-      actor.emoteTimer = 3.6;
+      makeActorSpeak(actor, 'Extra crispy!', 3.0, 'happy');
       playChirp(2);
-      setStatusMsg(`${actor.sprite.name} is toasting marshmallows by the campfire!`);
+      setLiveTicker(`${actor.sprite.name} toasting s’mores`);
     } else if (station.kind === 'sunken-chest') {
-      actor.emote = 'LOOT!';
-      actor.emoteTimer = 2.8;
+      makeActorSpeak(actor, 'Shiny loot!!', 2.6, 'surprised');
       spawnBurst(actor.x, actor.y - 24, '#fbbf24', '★');
       playCoinChime();
     } else if (station.kind === 'beanbag') {
-      actor.emote = 'Zzz';
-      actor.emoteTimer = 4.0;
+      makeActorSpeak(actor, 'Zzz...', 3.8, 'sleepy');
     } else if (station.kind === 'telescope') {
-      actor.emote = '★';
-      actor.emoteTimer = 3.4;
+      makeActorSpeak(actor, 'Found a nebula!', 3.0, 'surprised');
     } else if (station.kind === 'pond') {
-      actor.emote = 'FISH!';
-      actor.emoteTimer = 3.5;
+      makeActorSpeak(actor, 'Got a nibble!', 3.0, 'happy');
     } else if (station.kind === 'bubble-geyser') {
       actor.hopVel = 210;
-      actor.emote = 'oOo';
-      actor.emoteTimer = 2.2;
+      makeActorSpeak(actor, 'Floatin’ up!', 2.2, 'happy');
       playChirp(4);
     }
   }
@@ -664,7 +815,23 @@ export default function SpriteWorldHabitat() {
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
 
-    // 1. Check clickable Thank-You Gift Coins first!
+    if (laserModeRef.current) {
+      laserPosRef.current = { x: px, y: py, visible: true };
+      return;
+    }
+
+    // 1. Pop clickable Soap Bubbles!
+    for (let i = bubblesRef.current.length - 1; i >= 0; i--) {
+      const b = bubblesRef.current[i];
+      if (Math.hypot(px - b.x, py - b.y) <= b.r + 12) {
+        bubblesRef.current.splice(i, 1);
+        spawnBurst(b.x, b.y, '#67e8f9', 'POP!');
+        playChirp(5, 'sine', 0.08);
+        return;
+      }
+    }
+
+    // 2. Clickable Thank-You Gift Coins!
     for (let i = coinsRef.current.length - 1; i >= 0; i--) {
       const c = coinsRef.current[i];
       if (Math.hypot(px - c.x, py - c.y) <= 24) {
@@ -674,18 +841,18 @@ export default function SpriteWorldHabitat() {
           const updated = awardVibeTokens(5);
           setWallet(updated);
           setCoinsFound(readDailyWorldCoins());
-          spawnBurst(c.x, c.y, '#fbbf24', '+5 TOKENS!', true);
-          setStatusMsg('+5 Vibe Tokens collected from a happy sprite gift coin!');
+          spawnBurst(c.x, c.y, '#fbbf24', '+5T!', true);
+          setLiveTicker('+5 Tokens collected!');
         } else {
-          spawnBurst(c.x, c.y, '#fbbf24', 'SPARKLE!');
-          setStatusMsg('Sparkly gift collected! (Daily +50 world coin bonus maxed for today!)');
+          spawnBurst(c.x, c.y, '#fbbf24', '★');
+          setLiveTicker('Sparkle gift claimed!');
         }
         playCoinChime();
         return;
       }
     }
 
-    // 2. Check clickable Shooting Stars in Starlight Station!
+    // 3. Clickable Shooting Stars in Starlight!
     if (biomeRef.current === 'space') {
       for (let i = starsRef.current.length - 1; i >= 0; i--) {
         const st = starsRef.current[i];
@@ -696,11 +863,10 @@ export default function SpriteWorldHabitat() {
             const updated = awardVibeTokens(5);
             setWallet(updated);
             setCoinsFound(readDailyWorldCoins());
-            spawnBurst(st.x, st.y, '#fde047', '+5 WISH!', true);
-            setStatusMsg('You caught a Shooting Star! +5 Vibe Tokens!');
+            spawnBurst(st.x, st.y, '#fde047', '+5T WISH!', true);
+            setLiveTicker('Shooting star! +5 Tokens');
           } else {
             spawnBurst(st.x, st.y, '#fde047', 'WISH ★', true);
-            setStatusMsg('Wish made on a shooting star!');
           }
           playCoinChime();
           return;
@@ -708,7 +874,7 @@ export default function SpriteWorldHabitat() {
       }
     }
 
-    // 3. Check clickable Beach Ball boop!
+    // 4. Beach Ball boop!
     if (ballRef.current.active) {
       const b = ballRef.current;
       if (Math.hypot(px - b.x, py - (b.y - b.z)) <= 28) {
@@ -721,49 +887,46 @@ export default function SpriteWorldHabitat() {
       }
     }
 
-    // 4. Hit-test sprites from front to back for grab / pet
+    // 5. Hit-test sprites for grab or pet
     const sorted = [...actorsRef.current].sort((a, b) => b.y - a.y);
     for (const actor of sorted) {
       const dx = px - actor.x;
       const dy = py - (actor.y - actor.hopHeight - actor.size * 0.36);
       if (Math.hypot(dx, dy) <= actor.size * 0.56) {
         canvas.setPointerCapture?.(e.pointerId);
-        dragRef.current = {
-          actorId: actor.sprite.id,
-          startX: px,
-          startY: py,
-          curX: px,
-          curY: py,
-          moved: false,
-        };
+        dragRef.current = { actorId: actor.sprite.id, startX: px, startY: py, curX: px, curY: py, moved: false };
         actor.stackedOnId = null;
         actor.stationId = null;
         return;
       }
     }
 
-    // 5. Empty space click drops a Vibe Treat!
     if (actorsRef.current.length > 0) {
       dropTreatAt(px, Math.max(rect.height * 0.34, Math.min(rect.height - 28, py)));
     }
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    const drag = dragRef.current;
-    if (!drag.actorId) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
+
+    if (laserModeRef.current) {
+      laserPosRef.current = { x: px, y: py, visible: true };
+      return;
+    }
+
+    const drag = dragRef.current;
+    if (!drag.actorId) return;
     drag.curX = px;
     drag.curY = py;
     if (!drag.moved && Math.hypot(px - drag.startX, py - drag.startY) > 7) {
       drag.moved = true;
       const actor = actorsRef.current.find((a) => a.sprite.id === drag.actorId);
       if (actor) {
-        actor.emote = '?!';
-        actor.emoteTimer = 1.2;
+        makeActorSpeak(actor, 'Whoa! Put me down!', 1.5, 'surprised');
         playChirp(3);
       }
     }
@@ -790,21 +953,19 @@ export default function SpriteWorldHabitat() {
     const h = canvas.clientHeight || 520;
 
     if (!wasMoved) {
-      // Short click = Pet sprite!
       actor.hopVel = 220;
       actor.state = 'happy';
       actor.stateTimer = 1.6;
-      actor.emote = '♥';
-      actor.emoteTimer = 2.0;
+      const petLines = ['Hehe thanks!', 'Best pats!', 'Yay ♥', 'More pats!'];
+      makeActorSpeak(actor, petLines[Math.floor(Math.random() * petLines.length)], 2.2, 'happy');
       spawnBurst(actor.x, actor.y - actor.size * 0.45, actor.sprite.color, '♥');
       playChirp();
       setPetCount((c) => c + 1);
       setSelectedSprite(actor.sprite);
-      setStatusMsg(`Petted ${actor.sprite.name} (#${String(actor.sprite.number).padStart(4, '0')})!`);
+      setLiveTicker(`Petted ${actor.sprite.name} ♥`);
       return;
     }
 
-    // Drag-and-drop release: check if dropped onto a Biome Play-Station!
     setSelectedSprite(actor.sprite);
     const stations = BIOME_STATIONS[biomeRef.current];
     for (const st of stations) {
@@ -816,15 +977,13 @@ export default function SpriteWorldHabitat() {
       }
     }
 
-    // Otherwise drop gently in the habitat with a joyful bounce
     actor.x = Math.max(46, Math.min(w - 46, dropX));
     actor.y = Math.max(h * 0.34, Math.min(h - 28, dropY));
     actor.hopHeight = 16;
     actor.hopVel = 120;
     actor.state = 'wander';
     actor.stateTimer = 1.8;
-    actor.emote = '★';
-    actor.emoteTimer = 1.4;
+    makeActorSpeak(actor, 'Stuck the landing!', 1.8, 'happy');
     spawnBurst(actor.x, actor.y - 16, actor.sprite.color);
     playChirp(4);
   }
@@ -832,18 +991,15 @@ export default function SpriteWorldHabitat() {
   function handleFullscreen() {
     const el = stageRef.current;
     if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      el.requestFullscreen?.().catch(() => {});
-    }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen?.().catch(() => {});
   }
 
   function handleEquipSelected() {
     if (!selectedSprite) return;
     const updated = equipSprite(selectedSprite.id);
     setWallet(updated);
-    setStatusMsg(`Equipped ${selectedSprite.name} as your header avatar!`);
+    setLiveTicker(`Equipped ${selectedSprite.name}`);
   }
 
   function handleGiftFavoriteItem() {
@@ -853,39 +1009,34 @@ export default function SpriteWorldHabitat() {
     target.hopVel = 260;
     target.state = 'happy';
     target.stateTimer = 2.6;
-    target.emote = 'MY FAVE ♥';
-    target.emoteTimer = 2.8;
+    makeActorSpeak(target, `MY FAVE ${selectedSprite.favoriteItem.split(' ').slice(-1)[0].toUpperCase()}!!`, 2.8, 'happy');
     spawnBurst(target.x, target.y - target.size * 0.5, '#fbbf24', '♥ FAVE!', true);
     playChirp(0);
     window.setTimeout(() => playChirp(2), 90);
     window.setTimeout(() => playChirp(4), 180);
     window.setTimeout(() => playChirp(5), 270);
     setPetCount((c) => c + 1);
-    setStatusMsg(
-      `Gave ${selectedSprite.name} its favorite ${selectedSprite.favoriteItem}! It's overjoyed!`
-    );
+    setLiveTicker(`Gifted ${selectedSprite.favoriteItem} ♥`);
   }
 
-  // Trigger a joyful biome-home cheer when switching into a sprite's favorite biome!
   useEffect(() => {
     if (!hydrated || actorsRef.current.length === 0) return;
     let homeCount = 0;
     for (const a of actorsRef.current) {
       if (getSeriesMeta(a.sprite.series).biome === biome) {
         a.hopVel = 185 + Math.random() * 55;
-        a.emote = 'HOME ♥';
-        a.emoteTimer = 2.4;
+        makeActorSpeak(a, 'Home sweet home!', 2.4, 'happy');
         homeCount++;
       }
     }
     if (homeCount > 0) {
-      setStatusMsg(
-        `${homeCount} ${homeCount === 1 ? 'sprite feels' : 'sprites feel'} right at home in ${BIOMES.find((b) => b.id === biome)?.name}!`
-      );
+      setLiveTicker(`${homeCount} right at home!`);
     }
   }, [biome, hydrated]);
 
-  // Main 60fps Canvas World Engine
+  // =========================================================================
+  // MAIN 60FPS ARTICULATED SPRITE WORLD ENGINE (LEGS, ARMS, BLINKS, MOUTHS!)
+  // =========================================================================
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -904,14 +1055,7 @@ export default function SpriteWorldHabitat() {
       phase: Math.random() * Math.PI * 2,
     }));
 
-    function drawBiomeAndStations(
-      w: number,
-      h: number,
-      t: number,
-      activeBiome: BiomeId,
-      party: number,
-      isDragging: boolean
-    ) {
+    function drawBiomeAndStations(w: number, h: number, t: number, activeBiome: BiomeId, party: number, isDragging: boolean) {
       const stations = BIOME_STATIONS[activeBiome];
 
       if (activeBiome === 'arcade') {
@@ -923,7 +1067,6 @@ export default function SpriteWorldHabitat() {
         ctx!.fillRect(0, 0, w, h);
 
         const horizon = h * 0.37;
-        // Vibrant neon horizon aurora glow
         const glow = ctx!.createLinearGradient(0, horizon - 55, 0, horizon + 65);
         glow.addColorStop(0, 'rgba(244, 63, 151, 0)');
         glow.addColorStop(0.5, party > 0 ? 'rgba(244, 63, 151, 0.42)' : 'rgba(56, 189, 248, 0.28)');
@@ -931,8 +1074,7 @@ export default function SpriteWorldHabitat() {
         ctx!.fillStyle = glow;
         ctx!.fillRect(0, horizon - 55, w, 120);
 
-        // Glowing overhead Arcade Lounge Neon Marquee
-        const signW = Math.min(280, w * 0.44);
+        const signW = Math.min(260, w * 0.4);
         const signX = (w - signW) / 2;
         const signGrad = ctx!.createLinearGradient(signX, 16, signX + signW, 16);
         signGrad.addColorStop(0, '#ec4899');
@@ -942,43 +1084,37 @@ export default function SpriteWorldHabitat() {
         ctx!.strokeStyle = signGrad;
         ctx!.lineWidth = 2.5;
         ctx!.beginPath();
-        ctx!.roundRect(signX, 18, signW, 34, 10);
+        ctx!.roundRect(signX, 18, signW, 32, 10);
         ctx!.fill();
         ctx!.stroke();
         ctx!.fillStyle = '#fef08a';
-        ctx!.font = '900 13px "Plus Jakarta Sans", sans-serif';
+        ctx!.font = '900 12.5px "Plus Jakarta Sans", sans-serif';
         ctx!.textAlign = 'center';
         ctx!.textBaseline = 'middle';
-        ctx!.fillText('VIBE ARCADE LOUNGE', w / 2, 35);
+        ctx!.fillText('VIBE ARCADE LOUNGE', w / 2, 34);
 
-        // Perspective synth floor grid with warm neon reflection
         ctx!.strokeStyle = party > 0 ? 'rgba(244, 114, 182, 0.34)' : 'rgba(56, 189, 248, 0.22)';
         ctx!.lineWidth = 1.2;
         for (let row = 0; row <= 8; row++) {
-          const frac = row / 8;
-          const y = horizon + Math.pow(frac, 1.45) * (h - horizon);
+          const y = horizon + Math.pow(row / 8, 1.45) * (h - horizon);
           ctx!.beginPath();
           ctx!.moveTo(0, y);
           ctx!.lineTo(w, y);
           ctx!.stroke();
         }
-        const cols = 14;
-        for (let c = -cols; c <= cols; c++) {
+        for (let c = -14; c <= 14; c++) {
           ctx!.beginPath();
           ctx!.moveTo(w / 2 + c * 32, horizon);
           ctx!.lineTo(w / 2 + c * 155, h);
           ctx!.stroke();
         }
 
-        // Interactive Stations: 3 Mini Arcade Cabinets, DJ Turntable Booth, 2 Plush Beanbags
         const screenColors = ['#34d399', '#38bdf8', '#f472b6'];
         stations.forEach((st, idx) => {
           const sx = st.nx * w;
           const sy = st.ny * h;
           if (st.kind === 'arcade-cab') {
-            const cw = 54;
-            const ch = 84;
-            const topY = sy - ch + 18;
+            const cw = 54, ch = 84, topY = sy - ch + 18;
             ctx!.fillStyle = '#111a30';
             ctx!.strokeStyle = 'rgba(255,255,255,0.14)';
             ctx!.lineWidth = 1.5;
@@ -987,33 +1123,23 @@ export default function SpriteWorldHabitat() {
             ctx!.fill();
             ctx!.stroke();
             const sc = screenColors[(idx + (party > 0 ? Math.floor(t * 5) : 0)) % screenColors.length];
-            // Marquee header
             ctx!.fillStyle = sc;
             ctx!.fillRect(sx - 21, topY + 6, 42, 8);
-            // Animated gameplay CRT screen
             ctx!.fillStyle = '#060c18';
             ctx!.fillRect(sx - 20, topY + 18, 40, 28);
             ctx!.fillStyle = sc;
             ctx!.globalAlpha = 0.7;
-            const barY = topY + 24 + Math.sin(t * 5 + idx) * 6;
-            ctx!.fillRect(sx - 14, barY, 10, 4);
+            ctx!.fillRect(sx - 14, topY + 24 + Math.sin(t * 5 + idx) * 6, 10, 4);
             ctx!.fillRect(sx + 4, topY + 34 - Math.cos(t * 4 + idx) * 5, 10, 4);
             ctx!.globalAlpha = 1;
-            // Control deck joystick
             ctx!.fillStyle = '#1e293b';
             ctx!.fillRect(sx - 22, topY + 49, 44, 10);
             ctx!.fillStyle = '#f43f5e';
             ctx!.beginPath();
             ctx!.arc(sx - 11, topY + 52, 3, 0, Math.PI * 2);
             ctx!.fill();
-            ctx!.fillStyle = '#34d399';
-            ctx!.beginPath();
-            ctx!.arc(sx + 8, topY + 54, 2.3, 0, Math.PI * 2);
-            ctx!.arc(sx + 15, topY + 54, 2.3, 0, Math.PI * 2);
-            ctx!.fill();
           } else if (st.kind === 'dj-booth') {
             const hasDj = actorsRef.current.some((a) => a.stationId === st.id);
-            // Neon pulse ring when DJing
             if (hasDj || party > 0) {
               const pulseR = 44 + ((t * 48) % 34);
               ctx!.strokeStyle = `rgba(236, 72, 153, ${Math.max(0, 0.55 - ((t * 48) % 34) / 62)})`;
@@ -1022,7 +1148,6 @@ export default function SpriteWorldHabitat() {
               ctx!.ellipse(sx, sy + 14, pulseR, pulseR * 0.36, 0, 0, Math.PI * 2);
               ctx!.stroke();
             }
-            // Booth table
             ctx!.fillStyle = '#10182b';
             ctx!.strokeStyle = hasDj ? '#ec4899' : 'rgba(56, 189, 248, 0.4)';
             ctx!.lineWidth = 2;
@@ -1030,7 +1155,6 @@ export default function SpriteWorldHabitat() {
             ctx!.roundRect(sx - 44, sy - 10, 88, 28, 7);
             ctx!.fill();
             ctx!.stroke();
-            // Twin spinning vinyl decks
             [-22, 22].forEach((ox, dIdx) => {
               ctx!.fillStyle = '#050810';
               ctx!.beginPath();
@@ -1042,7 +1166,6 @@ export default function SpriteWorldHabitat() {
               ctx!.arc(sx + ox, sy + 1, 6, t * (hasDj ? 8 : 2), t * (hasDj ? 8 : 2) + 2.2);
               ctx!.stroke();
             });
-            // Mini EQ bars
             for (let b = 0; b < 5; b++) {
               const bh = 4 + Math.abs(Math.sin(t * (hasDj ? 10 : 3) + b * 1.1)) * (hasDj ? 12 : 5);
               ctx!.fillStyle = b % 2 === 0 ? '#34d399' : '#fbbf24';
@@ -1056,10 +1179,6 @@ export default function SpriteWorldHabitat() {
             ctx!.ellipse(sx, sy + 4, 28, 15, 0, 0, Math.PI * 2);
             ctx!.fill();
             ctx!.stroke();
-            ctx!.fillStyle = 'rgba(192, 132, 252, 0.25)';
-            ctx!.beginPath();
-            ctx!.ellipse(sx - 6, sy, 12, 6, -0.2, 0, Math.PI * 2);
-            ctx!.fill();
           }
         });
       } else if (activeBiome === 'reef') {
@@ -1085,7 +1204,6 @@ export default function SpriteWorldHabitat() {
           ctx!.fill();
         }
 
-        // Bright golden-turquoise coral lagoon sandy seabed
         const sandG = ctx!.createLinearGradient(0, h * 0.74, 0, h);
         sandG.addColorStop(0, '#1e587a');
         sandG.addColorStop(1, '#123756');
@@ -1099,32 +1217,18 @@ export default function SpriteWorldHabitat() {
         ctx!.closePath();
         ctx!.fill();
 
-        // Colorful coral reef fans along the edges
-        const corals = [
+        for (const cr of [
           { x: w * 0.08, y: h * 0.84, c: '#fb7185' },
           { x: w * 0.14, y: h * 0.87, c: '#fb923c' },
           { x: w * 0.89, y: h * 0.85, c: '#f472b6' },
           { x: w * 0.94, y: h * 0.88, c: '#34d399' },
-        ];
-        for (const cr of corals) {
+        ]) {
           ctx!.fillStyle = cr.c;
           ctx!.beginPath();
           ctx!.arc(cr.x, cr.y, 16, Math.PI, 0);
           ctx!.arc(cr.x - 12, cr.y + 4, 12, Math.PI, 0);
           ctx!.arc(cr.x + 12, cr.y + 4, 12, Math.PI, 0);
           ctx!.fill();
-        }
-
-        for (let i = 0; i < 9; i++) {
-          const kx = w * (0.05 + i * 0.115);
-          const sway = Math.sin(t * 1.6 + i * 0.9) * 12;
-          ctx!.strokeStyle = i % 2 === 0 ? 'rgba(52, 211, 153, 0.32)' : 'rgba(34, 211, 238, 0.25)';
-          ctx!.lineWidth = 6;
-          ctx!.lineCap = 'round';
-          ctx!.beginPath();
-          ctx!.moveTo(kx, h);
-          ctx!.quadraticCurveTo(kx + sway, h - 55, kx - sway * 0.6, h - 105 - (i % 3) * 22);
-          ctx!.stroke();
         }
 
         for (const b of ambients) {
@@ -1137,12 +1241,9 @@ export default function SpriteWorldHabitat() {
           ctx!.stroke();
         }
 
-        // Interactive Coral Lagoon Stations
         stations.forEach((st) => {
-          const sx = st.nx * w;
-          const sy = st.ny * h;
+          const sx = st.nx * w, sy = st.ny * h;
           if (st.kind === 'clam-tramp') {
-            // Giant Clam Trampoline
             ctx!.fillStyle = '#db2777';
             ctx!.strokeStyle = '#f9a8d4';
             ctx!.lineWidth = 2;
@@ -1150,11 +1251,6 @@ export default function SpriteWorldHabitat() {
             ctx!.ellipse(sx, sy + 6, 36, 14, 0, 0, Math.PI * 2);
             ctx!.fill();
             ctx!.stroke();
-            ctx!.fillStyle = '#fbcfe8';
-            ctx!.beginPath();
-            ctx!.ellipse(sx, sy + 2, 24, 8, 0, 0, Math.PI * 2);
-            ctx!.fill();
-            // Glowing pearl
             ctx!.fillStyle = '#fff';
             ctx!.beginPath();
             ctx!.arc(sx, sy - 2 + Math.sin(t * 3) * 1.5, 7, 0, Math.PI * 2);
@@ -1168,19 +1264,15 @@ export default function SpriteWorldHabitat() {
             ctx!.lineTo(sx + 24, sy + 16);
             ctx!.closePath();
             ctx!.fill();
-            // Rising geyser bubble stream
             for (let b = 0; b < 7; b++) {
               const frac = (t * 0.9 + b / 7) % 1;
-              const by = sy - 8 - frac * 170;
-              const bx = sx + Math.sin(t * 4 + b * 2) * (6 + frac * 12);
               ctx!.strokeStyle = `rgba(125, 211, 252, ${(1 - frac) * 0.7})`;
               ctx!.lineWidth = 1.6;
               ctx!.beginPath();
-              ctx!.arc(bx, by, 4 + frac * 6, 0, Math.PI * 2);
+              ctx!.arc(sx + Math.sin(t * 4 + b * 2) * (6 + frac * 12), sy - 8 - frac * 170, 4 + frac * 6, 0, Math.PI * 2);
               ctx!.stroke();
             }
           } else if (st.kind === 'sunken-chest') {
-            const inspected = actorsRef.current.some((a) => a.stationId === st.id);
             ctx!.fillStyle = '#92400e';
             ctx!.strokeStyle = '#fbbf24';
             ctx!.lineWidth = 2;
@@ -1188,21 +1280,11 @@ export default function SpriteWorldHabitat() {
             ctx!.roundRect(sx - 24, sy - 8, 48, 26, 4);
             ctx!.fill();
             ctx!.stroke();
-            // Lid
             ctx!.fillStyle = '#b45309';
             ctx!.beginPath();
-            ctx!.roundRect(sx - 25, sy - (inspected ? 22 : 16), 50, 11, 4);
+            ctx!.roundRect(sx - 25, sy - 16, 50, 11, 4);
             ctx!.fill();
             ctx!.stroke();
-            if (inspected) {
-              const g = ctx!.createRadialGradient(sx, sy - 10, 2, sx, sy - 10, 34);
-              g.addColorStop(0, 'rgba(253, 224, 71, 0.7)');
-              g.addColorStop(1, 'rgba(253, 224, 71, 0)');
-              ctx!.fillStyle = g;
-              ctx!.beginPath();
-              ctx!.arc(sx, sy - 10, 34, 0, Math.PI * 2);
-              ctx!.fill();
-            }
           }
         });
       } else if (activeBiome === 'space') {
@@ -1220,12 +1302,6 @@ export default function SpriteWorldHabitat() {
         ctx!.fillStyle = neb;
         ctx!.fillRect(0, 0, w, h);
 
-        const neb2 = ctx!.createRadialGradient(w * 0.24, h * 0.32, 10, w * 0.24, h * 0.32, 220);
-        neb2.addColorStop(0, 'rgba(34, 211, 238, 0.26)');
-        neb2.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx!.fillStyle = neb2;
-        ctx!.fillRect(0, 0, w, h);
-
         for (const st of ambients) {
           const alpha = 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.4 + st.phase));
           ctx!.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
@@ -1234,9 +1310,7 @@ export default function SpriteWorldHabitat() {
           ctx!.fill();
         }
 
-        // Ringed planet
-        const px = w * 0.78;
-        const py = h * 0.23;
+        const px = w * 0.78, py = h * 0.23;
         ctx!.fillStyle = '#4f46e5';
         ctx!.beginPath();
         ctx!.arc(px, py, 28, 0, Math.PI * 2);
@@ -1247,7 +1321,6 @@ export default function SpriteWorldHabitat() {
         ctx!.ellipse(px, py, 50, 12, -0.25, 0, Math.PI * 2);
         ctx!.stroke();
 
-        // Lunar station glass deck
         ctx!.fillStyle = 'rgba(30, 41, 59, 0.45)';
         ctx!.fillRect(0, h * 0.72, w, h * 0.28);
         ctx!.strokeStyle = 'rgba(168, 85, 247, 0.35)';
@@ -1257,10 +1330,8 @@ export default function SpriteWorldHabitat() {
         ctx!.lineTo(w, h * 0.72);
         ctx!.stroke();
 
-        // Interactive Space Stations
         stations.forEach((st) => {
-          const sx = st.nx * w;
-          const sy = st.ny * h;
+          const sx = st.nx * w, sy = st.ny * h;
           if (st.kind === 'jump-pad') {
             ctx!.fillStyle = '#1e1b4b';
             ctx!.strokeStyle = '#38bdf8';
@@ -1268,11 +1339,6 @@ export default function SpriteWorldHabitat() {
             ctx!.beginPath();
             ctx!.ellipse(sx, sy + 6, 30, 10, 0, 0, Math.PI * 2);
             ctx!.fill();
-            ctx!.stroke();
-            const lift = (t * 28) % 24;
-            ctx!.strokeStyle = `rgba(56, 189, 248, ${1 - lift / 24})`;
-            ctx!.beginPath();
-            ctx!.ellipse(sx, sy + 4 - lift, 22 - lift * 0.3, 7, 0, 0, Math.PI * 2);
             ctx!.stroke();
           } else if (st.kind === 'telescope') {
             ctx!.strokeStyle = '#94a3b8';
@@ -1294,7 +1360,6 @@ export default function SpriteWorldHabitat() {
           }
         });
       } else {
-        // Cozy Twilight Meadow with Fairy Lantern String & Lush Painted Hills
         const bg = ctx!.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#181446');
         bg.addColorStop(0.45, '#1b355c');
@@ -1302,7 +1367,6 @@ export default function SpriteWorldHabitat() {
         ctx!.fillStyle = bg;
         ctx!.fillRect(0, 0, w, h);
 
-        // Soft glowing harvest moon halo
         const moonHalo = ctx!.createRadialGradient(w * 0.82, h * 0.17, 10, w * 0.82, h * 0.17, 78);
         moonHalo.addColorStop(0, 'rgba(254, 240, 138, 0.35)');
         moonHalo.addColorStop(1, 'rgba(254, 240, 138, 0)');
@@ -1310,8 +1374,6 @@ export default function SpriteWorldHabitat() {
         ctx!.beginPath();
         ctx!.arc(w * 0.82, h * 0.17, 78, 0, Math.PI * 2);
         ctx!.fill();
-
-        // Crescent moon
         ctx!.fillStyle = '#fef08a';
         ctx!.beginPath();
         ctx!.arc(w * 0.82, h * 0.17, 22, 0, Math.PI * 2);
@@ -1321,33 +1383,23 @@ export default function SpriteWorldHabitat() {
         ctx!.arc(w * 0.82 + 8, h * 0.17 - 4, 20, 0, Math.PI * 2);
         ctx!.fill();
 
-        // Overhead Festive Warm Paper Fairy Lantern String!
         ctx!.strokeStyle = 'rgba(255,255,255,0.22)';
         ctx!.lineWidth = 1.5;
         ctx!.beginPath();
         ctx!.moveTo(0, 26);
         ctx!.quadraticCurveTo(w * 0.5, 62, w, 26);
         ctx!.stroke();
-        const lanternColors = ['#fbbf24', '#fb7185', '#34d399', '#38bdf8', '#f472b6'];
+        const lCols = ['#fbbf24', '#fb7185', '#34d399', '#38bdf8', '#f472b6'];
         for (let l = 1; l <= 9; l++) {
           const u = l / 10;
           const lx = u * w;
           const ly = (1 - u) * (1 - u) * 26 + 2 * (1 - u) * u * 62 + u * u * 26 + 6;
-          const lc = lanternColors[l % lanternColors.length];
-          const lg = ctx!.createRadialGradient(lx, ly, 1, lx, ly, 18);
-          lg.addColorStop(0, lc + '88');
-          lg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx!.fillStyle = lg;
-          ctx!.beginPath();
-          ctx!.arc(lx, ly, 18, 0, Math.PI * 2);
-          ctx!.fill();
-          ctx!.fillStyle = lc;
+          ctx!.fillStyle = lCols[l % lCols.length];
           ctx!.beginPath();
           ctx!.arc(lx, ly, 5, 0, Math.PI * 2);
           ctx!.fill();
         }
 
-        // Lush Multi-Layer Emerald Rolling Hills
         const hill1 = ctx!.createLinearGradient(0, h * 0.38, 0, h);
         hill1.addColorStop(0, '#185443');
         hill1.addColorStop(1, '#0e362c');
@@ -1374,21 +1426,17 @@ export default function SpriteWorldHabitat() {
         ctx!.closePath();
         ctx!.fill();
 
-        // Floating golden fireflies
-        for (const ff of ambients.slice(0, 22)) {
+        for (const ff of ambients.slice(0, 20)) {
           const fx2 = ((ff.x + Math.sin(t * 0.4 + ff.phase) * 0.06 + 1) % 1) * w;
           const fy2 = ((ff.y * 0.75 + Math.cos(t * 0.5 + ff.phase) * 0.04 + 1) % 0.85) * h;
-          const alpha = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3 + ff.phase));
-          ctx!.fillStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
+          ctx!.fillStyle = `rgba(253, 224, 71, ${(0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3 + ff.phase))).toFixed(2)})`;
           ctx!.beginPath();
           ctx!.arc(fx2, fy2, ff.r, 0, Math.PI * 2);
           ctx!.fill();
         }
 
-        // Interactive Meadow Stations: Campfire, Giant Mushrooms, Pixel Pond
         stations.forEach((st) => {
-          const sx = st.nx * w;
-          const sy = st.ny * h;
+          const sx = st.nx * w, sy = st.ny * h;
           if (st.kind === 'campfire') {
             const fireGlow = ctx!.createRadialGradient(sx, sy, 4, sx, sy, 74 + Math.sin(t * 7) * 7);
             fireGlow.addColorStop(0, 'rgba(251, 146, 60, 0.44)');
@@ -1419,15 +1467,12 @@ export default function SpriteWorldHabitat() {
             ctx!.beginPath();
             ctx!.arc(sx - 10, sy - 9, 3.2, 0, Math.PI * 2);
             ctx!.arc(sx + 6, sy - 11, 3.6, 0, Math.PI * 2);
-            ctx!.arc(sx + 15, sy - 6, 2.4, 0, Math.PI * 2);
             ctx!.fill();
           } else if (st.kind === 'pond') {
-            ctx!.fillStyle = '#0ea5e9';
-            ctx!.globalAlpha = 0.35;
+            ctx!.fillStyle = 'rgba(14,165,233,0.35)';
             ctx!.beginPath();
             ctx!.ellipse(sx, sy + 4, 42, 18, 0, 0, Math.PI * 2);
             ctx!.fill();
-            ctx!.globalAlpha = 1;
             ctx!.strokeStyle = 'rgba(186, 230, 253, 0.5)';
             ctx!.lineWidth = 1.2;
             const rip = (t * 18) % 20;
@@ -1438,34 +1483,32 @@ export default function SpriteWorldHabitat() {
         });
       }
 
-      // Highlight interactive Play-Station drop targets when dragging a sprite!
       if (isDragging) {
         for (const st of stations) {
-          const sx = st.nx * w;
-          const sy = st.ny * h;
+          const sx = st.nx * w, sy = st.ny * h;
           ctx!.save();
           ctx!.setLineDash([5, 4]);
-          ctx!.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+          ctx!.strokeStyle = 'rgba(52, 211, 153, 0.78)';
           ctx!.lineWidth = 2;
           ctx!.beginPath();
           ctx!.arc(sx, sy, st.radius, 0, Math.PI * 2);
           ctx!.stroke();
           ctx!.setLineDash([]);
-          ctx!.fillStyle = 'rgba(8, 12, 20, 0.85)';
+          ctx!.fillStyle = 'rgba(8, 12, 20, 0.88)';
           ctx!.beginPath();
-          ctx!.roundRect(sx - 44, sy - st.radius - 20, 88, 18, 6);
+          ctx!.roundRect(sx - 34, sy - st.radius - 19, 68, 17, 6);
           ctx!.fill();
           ctx!.fillStyle = '#34d399';
           ctx!.font = 'bold 10px Inter, sans-serif';
           ctx!.textAlign = 'center';
           ctx!.textBaseline = 'middle';
-          ctx!.fillText(st.label, sx, sy - st.radius - 11);
+          ctx!.fillText(st.label, sx, sy - st.radius - 10.5);
           ctx!.restore();
         }
       }
 
       if (party > 0) {
-        const spotColors = ['rgba(52,211,153,0.14)', 'rgba(236,72,153,0.14)', 'rgba(56,189,248,0.14)'];
+        const spotColors = ['rgba(52,211,153,0.16)', 'rgba(236,72,153,0.16)', 'rgba(56,189,248,0.16)'];
         for (let i = 0; i < 3; i++) {
           const sx = w * (0.2 + i * 0.3) + Math.sin(t * 4 + i * 2) * 80;
           ctx!.fillStyle = spotColors[i];
@@ -1509,7 +1552,75 @@ export default function SpriteWorldHabitat() {
       const treats = treatsRef.current;
       const stations = BIOME_STATIONS[activeBiome];
 
-      // Shooting stars in Starlight Station
+      // Draw interactive Boombox toy if active!
+      const bb = boomboxRef.current;
+      if (bb.active) {
+        bb.pulse = Math.abs(Math.sin(elapsed * 8));
+        const sc = 1 + bb.pulse * 0.08;
+        ctx!.save();
+        ctx!.translate(bb.x, bb.y);
+        // Music shockwave ring
+        const rr = 28 + ((elapsed * 55) % 45);
+        ctx!.strokeStyle = `rgba(244, 63, 151, ${Math.max(0, 0.55 - ((elapsed * 55) % 45) / 80)})`;
+        ctx!.lineWidth = 2;
+        ctx!.beginPath();
+        ctx!.ellipse(0, 12, rr, rr * 0.36, 0, 0, Math.PI * 2);
+        ctx!.stroke();
+
+        ctx!.scale(sc, 2 - sc);
+        ctx!.fillStyle = '#1e1b4b';
+        ctx!.strokeStyle = '#f472b6';
+        ctx!.lineWidth = 2.2;
+        ctx!.beginPath();
+        ctx!.roundRect(-28, -18, 56, 30, 7);
+        ctx!.fill();
+        ctx!.stroke();
+        // Handle
+        ctx!.strokeStyle = '#67e8f9';
+        ctx!.lineWidth = 3;
+        ctx!.beginPath();
+        ctx!.moveTo(-16, -18);
+        ctx!.lineTo(-16, -26);
+        ctx!.lineTo(16, -26);
+        ctx!.lineTo(16, -18);
+        ctx!.stroke();
+        // Thumping twin speakers
+        [-15, 15].forEach((ox) => {
+          ctx!.fillStyle = '#0f0c29';
+          ctx!.beginPath();
+          ctx!.arc(ox, -2, 9 + bb.pulse * 1.4, 0, Math.PI * 2);
+          ctx!.fill();
+          ctx!.strokeStyle = '#22d3ee';
+          ctx!.lineWidth = 1.6;
+          ctx!.stroke();
+        });
+        ctx!.restore();
+      }
+
+      // Update & Draw Iridescent Soap Bubbles
+      for (let i = bubblesRef.current.length - 1; i >= 0; i--) {
+        const b = bubblesRef.current[i];
+        b.age += dt;
+        b.x += (b.vx + Math.sin(elapsed * 3 + b.id) * 14) * dt;
+        b.y += b.vy * dt;
+        if (b.age > 9 || b.y < 16) {
+          bubblesRef.current.splice(i, 1);
+          continue;
+        }
+        const bgB = ctx!.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, 2, b.x, b.y, b.r);
+        bgB.addColorStop(0, 'rgba(255,255,255,0.65)');
+        bgB.addColorStop(0.55, 'rgba(103, 232, 249, 0.25)');
+        bgB.addColorStop(1, 'rgba(244, 114, 182, 0.45)');
+        ctx!.fillStyle = bgB;
+        ctx!.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx!.lineWidth = 1.4;
+        ctx!.beginPath();
+        ctx!.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.stroke();
+      }
+
+      // Shooting stars in Starlight
       if (activeBiome === 'space') {
         starSpawnTimerRef.current -= dt;
         if (starSpawnTimerRef.current <= 0 && starsRef.current.length < 2) {
@@ -1549,7 +1660,7 @@ export default function SpriteWorldHabitat() {
         }
       }
 
-      // Periodic Thank-You Gift Coin dropped by a happy unlocked sprite!
+      // Periodic Thank-You Gift Coin
       if (actors.length > 0 && coinsRef.current.length < 2) {
         coinSpawnTimerRef.current -= dt;
         if (coinSpawnTimerRef.current <= 0) {
@@ -1563,12 +1674,10 @@ export default function SpriteWorldHabitat() {
             bobPhase: Math.random() * Math.PI * 2,
           });
           donor.hopVel = 150;
-          donor.emote = '+5';
-          donor.emoteTimer = 2.0;
+          makeActorSpeak(donor, 'Found +5T!', 2.0, 'happy');
         }
       }
 
-      // Draw & expire Thank-You Gift Coins
       for (let i = coinsRef.current.length - 1; i >= 0; i--) {
         const c = coinsRef.current[i];
         c.age += dt;
@@ -1584,7 +1693,6 @@ export default function SpriteWorldHabitat() {
         ctx!.beginPath();
         ctx!.arc(c.x, c.y + bob, 22, 0, Math.PI * 2);
         ctx!.fill();
-
         ctx!.fillStyle = '#fbbf24';
         ctx!.strokeStyle = '#fef3c7';
         ctx!.lineWidth = 2;
@@ -1599,7 +1707,7 @@ export default function SpriteWorldHabitat() {
         ctx!.fillText('+5', c.x, c.y + bob + 0.5);
       }
 
-      // Update & Draw Physics Beach Ball
+      // Beach Ball Physics
       const ball = ballRef.current;
       if (ball.active) {
         ball.x += ball.vx * dt;
@@ -1613,26 +1721,15 @@ export default function SpriteWorldHabitat() {
           ball.z = 0;
           ball.vz = Math.abs(ball.vz) > 40 ? -ball.vz * 0.62 : 0;
         }
-        if (ball.x < 28) {
-          ball.x = 28;
-          ball.vx = Math.abs(ball.vx) * 0.85;
-        } else if (ball.x > w - 28) {
-          ball.x = w - 28;
-          ball.vx = -Math.abs(ball.vx) * 0.85;
-        }
-        if (ball.y < minY) {
-          ball.y = minY;
-          ball.vy = Math.abs(ball.vy) * 0.85;
-        } else if (ball.y > maxY) {
-          ball.y = maxY;
-          ball.vy = -Math.abs(ball.vy) * 0.85;
-        }
-        // Shadow
+        if (ball.x < 28) { ball.x = 28; ball.vx = Math.abs(ball.vx) * 0.85; }
+        else if (ball.x > w - 28) { ball.x = w - 28; ball.vx = -Math.abs(ball.vx) * 0.85; }
+        if (ball.y < minY) { ball.y = minY; ball.vy = Math.abs(ball.vy) * 0.85; }
+        else if (ball.y > maxY) { ball.y = maxY; ball.vy = -Math.abs(ball.vy) * 0.85; }
+
         ctx!.fillStyle = 'rgba(0,0,0,0.38)';
         ctx!.beginPath();
         ctx!.ellipse(ball.x, ball.y + 8, 13, 4.5, 0, 0, Math.PI * 2);
         ctx!.fill();
-        // Multi-panel beach ball
         const by = ball.y - ball.z - 8;
         ctx!.save();
         ctx!.translate(ball.x, by);
@@ -1650,15 +1747,10 @@ export default function SpriteWorldHabitat() {
         ctx!.beginPath();
         ctx!.arc(0, 0, 3.5, 0, Math.PI * 2);
         ctx!.fill();
-        ctx!.strokeStyle = 'rgba(255,255,255,0.45)';
-        ctx!.lineWidth = 1.5;
-        ctx!.beginPath();
-        ctx!.arc(0, 0, 14, 0, Math.PI * 2);
-        ctx!.stroke();
         ctx!.restore();
       }
 
-      // Draw & animate treats
+      // Draw Treats
       for (const tr of treats) {
         tr.age += dt;
         const bob = Math.sin(elapsed * 5 + tr.id) * 2.5;
@@ -1666,7 +1758,6 @@ export default function SpriteWorldHabitat() {
         ctx!.beginPath();
         ctx!.ellipse(tr.x, tr.y + 8, 9, 3.2, 0, 0, Math.PI * 2);
         ctx!.fill();
-
         ctx!.fillStyle = tr.color;
         ctx!.beginPath();
         ctx!.arc(tr.x, tr.y + bob, 7, 0, Math.PI * 2);
@@ -1674,21 +1765,40 @@ export default function SpriteWorldHabitat() {
         ctx!.strokeStyle = '#fff';
         ctx!.lineWidth = 1.5;
         ctx!.stroke();
-        ctx!.fillStyle = '#fff';
-        ctx!.beginPath();
-        ctx!.arc(tr.x - 2, tr.y + bob - 2, 2, 0, Math.PI * 2);
-        ctx!.fill();
       }
 
-      // Update actors
+      // Update Actors (Articulated motion, blinks, mouths, laser chase, bubbles, boombox & funny banter!)
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i];
-        a.phase += dt * (partyRef.current > 0 ? 7.8 : 3.6);
+        const spdNow = Math.hypot(a.vx, a.vy);
+        a.phase += dt * (partyRef.current > 0 || bb.active ? 8.0 : 3.6);
+        a.walkPhase += dt * (spdNow > 6 ? 12 + spdNow * 0.08 : 2.5);
         a.stateTimer -= dt;
         if (a.emoteTimer > 0) a.emoteTimer -= dt;
+        if (a.talkTimer > 0) a.talkTimer -= dt;
         if (a.welcomeTimer > 0) a.welcomeTimer -= dt;
+        if (a.emoteTimer <= 0 && a.state !== 'rest') a.faceMood = 'normal';
 
-        // If currently dragged by player, stick smoothly to pointer!
+        // Natural periodic eye blinking!
+        a.blinkTimer -= dt;
+        if (a.blinkTimer <= 0) {
+          a.blinkDuration = 0.14;
+          a.blinkTimer = 2.4 + Math.random() * 3.4;
+        }
+        if (a.blinkDuration > 0) a.blinkDuration -= dt;
+
+        // Trigger delayed conversational reply cleanly!
+        if (a.pendingReply) {
+          a.pendingReplyDelay -= dt;
+          if (a.pendingReplyDelay <= 0) {
+            const replyText = a.pendingReply;
+            a.pendingReply = null;
+            makeActorSpeak(a, replyText, 2.7, a.faceMood);
+            a.hopVel = Math.max(a.hopVel, 110);
+            playChirp(undefined, 'sine', 0.09);
+          }
+        }
+
         if (dragRef.current.actorId === a.sprite.id && dragRef.current.moved) {
           a.x = dragRef.current.curX;
           a.y = dragRef.current.curY + a.size * 0.25;
@@ -1698,7 +1808,6 @@ export default function SpriteWorldHabitat() {
           continue;
         }
 
-        // Stacked totem buddy rides on friend's head!
         if (a.state === 'stacked' && a.stackedOnId) {
           const base = actors.find((other) => other.sprite.id === a.stackedOnId);
           if (!base || a.stateTimer <= 0) {
@@ -1715,221 +1824,215 @@ export default function SpriteWorldHabitat() {
           }
         }
 
-        // Gravity for celebratory/hop jumps
         if (a.hopHeight > 0 || a.hopVel > 0) {
           a.hopHeight += a.hopVel * dt;
           a.hopVel -= (activeBiome === 'space' ? 280 : 580) * dt;
-          if (a.hopHeight <= 0) {
-            a.hopHeight = 0;
-            a.hopVel = 0;
-          }
+          if (a.hopHeight <= 0) { a.hopHeight = 0; a.hopVel = 0; }
         }
 
-        // Priority 1: Chase nearest Treat! (Foodies smell treats from nearly across the entire world!)
         const pMeta = PERSONALITY_META[a.sprite.personality];
         const isFoodie = a.sprite.personality === 'foodie';
-        let targetTreatIdx = -1;
-        let bestDist = isFoodie ? 480 : 270;
-        for (let tIdx = 0; tIdx < treats.length; tIdx++) {
-          const d = Math.hypot(treats[tIdx].x - a.x, treats[tIdx].y - a.y);
-          if (d < bestDist) {
-            bestDist = d;
-            targetTreatIdx = tIdx;
-          }
-        }
 
-        if (targetTreatIdx !== -1) {
+        // Priority 0: Chase Red Neon Laser Dot!
+        if (laserModeRef.current && laserPosRef.current.visible) {
           a.stationId = null;
-          const tr = treats[targetTreatIdx];
-          const dx = tr.x - a.x;
-          const dy = tr.y - a.y;
+          const lx = laserPosRef.current.x;
+          const ly = Math.max(minY, Math.min(maxY, laserPosRef.current.y));
+          const dx = lx - a.x;
+          const dy = ly - a.y;
           const dist = Math.hypot(dx, dy) || 1;
-          const chaseSpd = isFoodie ? 142 : 95 * pMeta.speedMult;
-          a.vx = (dx / dist) * chaseSpd;
-          a.vy = (dy / dist) * chaseSpd;
-          a.facing = a.vx >= 0 ? 1 : -1;
-          if (a.emoteTimer <= 0) {
-            a.emote = isFoodie ? 'YUM!!' : '!';
-            a.emoteTimer = 0.9;
-          }
-          if (dist < 22) {
-            treats.splice(targetTreatIdx, 1);
-            a.hopVel = isFoodie ? 240 : 205;
-            a.emote = isFoodie ? 'DELISH!' : '♥';
-            a.emoteTimer = 1.9;
-            spawnBurst(tr.x, tr.y, tr.color, '♥');
-            playChirp(4);
-          }
-        } else if (ball.active && Math.hypot(ball.x - a.x, ball.y - a.y) < 190) {
-          // Priority 2: Chase & Kick the Beach Ball!
-          a.stationId = null;
-          const dx = ball.x - a.x;
-          const dy = ball.y - a.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          a.vx = (dx / dist) * 86;
-          a.vy = (dy / dist) * 86;
-          a.facing = a.vx >= 0 ? 1 : -1;
-          if (dist < 26 && ball.z < 28) {
-            ball.vx = (dx / dist) * (190 + Math.random() * 130) + (Math.random() - 0.5) * 90;
-            ball.vy = (dy / dist) * (110 + Math.random() * 70) + (Math.random() - 0.5) * 60;
-            ball.vz = 155 + Math.random() * 75;
-            a.hopVel = 155;
-            a.emote = 'KICK!';
-            a.emoteTimer = 1.2;
-            spawnBurst(ball.x, ball.y - 10, '#38bdf8');
-            playChirp(5, 'triangle');
-          }
-        } else if (partyRef.current > 0) {
-          if (a.hopHeight === 0 && Math.random() < dt * 2.5) {
-            a.hopVel = 155 + Math.random() * 85;
-          }
-          a.vx += Math.sin(elapsed * 4.5 + a.phase) * 18 * dt;
-        } else if (a.state === 'tag-chase' && a.targetActorId) {
-          const target = actors.find((other) => other.sprite.id === a.targetActorId);
-          if (!target || a.stateTimer <= 0) {
-            a.state = 'wander';
-            a.targetActorId = null;
-            a.stateTimer = 2.0;
-          } else {
-            const dx = target.x - a.x;
-            const dy = target.y - a.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            a.vx = (dx / dist) * 76;
-            a.vy = (dy / dist) * 76;
+          a.faceMood = 'surprised';
+          if (dist > 20) {
+            const s = 128 * pMeta.speedMult;
+            a.vx = (dx / dist) * s;
+            a.vy = (dy / dist) * s;
             a.facing = a.vx >= 0 ? 1 : -1;
-            if (dist < 30) {
-              // Tagged! Swap roles joyfully
-              spawnBurst(target.x, target.y - 24, '#f472b6', 'TAG!');
-              a.state = 'happy';
-              a.targetActorId = null;
-              a.stateTimer = 1.8;
-              a.hopVel = 175;
-              a.emote = 'HAHA';
-              a.emoteTimer = 1.6;
-              target.hopVel = 195;
-              target.emote = 'TAG!';
-              target.emoteTimer = 1.8;
-              playChirp(3);
+            if (dist < 42 && a.hopHeight === 0 && Math.random() < dt * 4) {
+              a.hopVel = 165;
+              if (a.emoteTimer <= 0) makeActorSpeak(a, 'GOT IT!', 1.1, 'surprised');
             }
-          }
-        } else if (a.state === 'station' && a.stationId) {
-          const st = stations.find((s) => s.id === a.stationId);
-          if (!st || a.stateTimer <= 0) {
-            a.stationId = null;
-            a.state = 'wander';
-            a.stateTimer = 1.6;
           } else {
-            const tx = st.nx * w;
-            const ty = st.ny * h + (st.kind === 'arcade-cab' ? 28 : 8);
-            const dx = tx - a.x;
-            const dy = ty - a.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist > 16) {
-              a.vx = (dx / dist) * 58;
-              a.vy = (dy / dist) * 58;
-            } else {
-              a.vx = 0;
-              a.vy = 0;
-              if (
-                (st.kind === 'clam-tramp' || st.kind === 'shroom' || st.kind === 'jump-pad') &&
-                a.hopHeight === 0
-              ) {
-                a.hopVel = st.kind === 'jump-pad' ? 285 : 245;
-                a.emote = st.kind === 'jump-pad' ? '0G!' : 'BOING!';
-                a.emoteTimer = 1.5;
-                spawnBurst(a.x, a.y - 10, '#38bdf8');
-              } else if (st.kind === 'arcade-cab' && a.hopHeight === 0 && Math.random() < dt * 2.2) {
-                a.hopVel = 75;
-                if (a.emoteTimer <= 0) {
-                  a.emote = Math.random() > 0.5 ? 'GG!' : '+100';
-                  a.emoteTimer = 1.4;
-                }
-              } else if (st.kind === 'dj-booth' && a.hopHeight === 0 && Math.random() < dt * 2.4) {
-                a.hopVel = 95;
-                if (a.emoteTimer <= 0) {
-                  a.emote = '♪';
-                  a.emoteTimer = 1.5;
-                }
-              } else if (st.kind === 'campfire' && a.emoteTimer <= 0 && Math.random() < dt * 0.6) {
-                a.emote = 'YUM';
-                a.emoteTimer = 1.8;
-              }
-            }
+            a.vx *= 0.6;
+            a.vy *= 0.6;
           }
-        } else if (a.stateTimer <= 0) {
-          a.stationId = null;
-          const pers = a.sprite.personality;
-          const roll = Math.random();
-          const stationChance = pers === 'showoff' || pers === 'dreamer' || pers === 'foodie' ? 0.44 : 0.34;
-          const tagChance = pers === 'mischievous' || pers === 'hyper' ? 0.2 : 0.09;
-          const stackChance = pers === 'showoff' || pers === 'loyal' ? 0.14 : 0.07;
-          const restChance = pers === 'chill' || pers === 'shy' ? 0.22 : 0.09;
+        } else {
+          // Priority 1: Chase Treats!
+          let targetTreatIdx = -1;
+          let bestDist = isFoodie ? 480 : 270;
+          for (let tIdx = 0; tIdx < treats.length; tIdx++) {
+            const d = Math.hypot(treats[tIdx].x - a.x, treats[tIdx].y - a.y);
+            if (d < bestDist) { bestDist = d; targetTreatIdx = tIdx; }
+          }
 
-          if (roll < stationChance && stations.length > 0) {
-            // Personality-weighted Play-Station preference!
-            const preferredKinds: Record<string, StationKind[]> = {
-              showoff: ['dj-booth', 'clam-tramp', 'jump-pad', 'shroom'],
-              foodie: ['campfire', 'sunken-chest'],
-              chill: ['beanbag', 'pond', 'bubble-geyser'],
-              dreamer: ['telescope', 'bubble-geyser', 'pond'],
-              hyper: ['arcade-cab', 'clam-tramp', 'jump-pad', 'shroom'],
-              shy: ['beanbag', 'telescope', 'shroom'],
-              mischievous: ['dj-booth', 'sunken-chest', 'arcade-cab'],
-              loyal: ['campfire', 'arcade-cab', 'dj-booth'],
-            };
-            const prefs = preferredKinds[pers] || [];
-            const matching = stations.filter((s) => prefs.includes(s.kind));
-            const pickPool = matching.length > 0 && Math.random() < 0.72 ? matching : stations;
-            const pick = pickPool[Math.floor(Math.random() * pickPool.length)];
-            a.state = 'station';
-            a.stationId = pick.id;
-            a.stateTimer = 5.5 + Math.random() * 4.0;
-          } else if (roll < stationChance + tagChance && actors.length >= 2) {
-            // Playful Tag Chase!
-            const others = actors.filter((o) => o.sprite.id !== a.sprite.id && o.state !== 'stacked');
-            if (others.length > 0) {
-              const target = others[Math.floor(Math.random() * others.length)];
-              a.state = 'tag-chase';
-              a.targetActorId = target.sprite.id;
-              a.stateTimer = 4.2;
-              a.emote = pers === 'mischievous' ? 'HEHE!' : 'TAG!';
-              a.emoteTimer = 2.0;
-            }
-          } else if (roll < stationChance + tagChance + stackChance && actors.length >= 2) {
-            // 2-Sprite Totem Stack!
-            const near = actors.find(
-              (o) =>
-                o.sprite.id !== a.sprite.id &&
-                o.state !== 'stacked' &&
-                !actors.some((x) => x.stackedOnId === o.sprite.id) &&
-                Math.hypot(o.x - a.x, o.y - a.y) < 130
-            );
-            if (near) {
-              a.state = 'stacked';
-              a.stackedOnId = near.sprite.id;
-              a.stateTimer = 3.8;
-              a.emote = pers === 'showoff' ? 'TA-DA!' : 'STACK!';
-              a.emoteTimer = 1.9;
-              near.emote = '♥';
-              near.emoteTimer = 1.6;
+          if (targetTreatIdx !== -1) {
+            a.stationId = null;
+            const tr = treats[targetTreatIdx];
+            const dx = tr.x - a.x, dy = tr.y - a.y, dist = Math.hypot(dx, dy) || 1;
+            const chaseSpd = isFoodie ? 142 : 95 * pMeta.speedMult;
+            a.vx = (dx / dist) * chaseSpd;
+            a.vy = (dy / dist) * chaseSpd;
+            a.facing = a.vx >= 0 ? 1 : -1;
+            if (dist < 22) {
+              treats.splice(targetTreatIdx, 1);
+              a.hopVel = isFoodie ? 240 : 205;
+              makeActorSpeak(a, isFoodie ? 'NOM NOM!' : 'Yummy!', 1.8, 'happy');
+              spawnBurst(tr.x, tr.y, tr.color, '♥');
               playChirp(4);
             }
-          } else if (roll < stationChance + tagChance + stackChance + restChance) {
-            a.state = 'rest';
-            a.vx = 0;
-            a.vy = 0;
-            a.stateTimer = 2.2 + Math.random() * 2.4;
-            a.emote = pers === 'dreamer' ? '✦' : 'Zzz';
-            a.emoteTimer = 2.2;
-          } else {
-            a.state = 'wander';
-            const speed = ((a.sprite.motion === 'glide' ? 30 : 24) + Math.random() * 24) * pMeta.speedMult;
-            const ang = Math.random() * Math.PI * 2;
-            a.vx = Math.cos(ang) * speed;
-            a.vy = Math.sin(ang) * speed * (isFloatBiome ? 0.65 : 0.44);
-            a.stateTimer = 2.0 + Math.random() * 2.8;
-            if ((a.sprite.motion === 'hop' || pers === 'hyper') && a.hopHeight === 0 && Math.random() < 0.62) {
-              a.hopVel = (118 + Math.random() * 48) * (pers === 'hyper' ? 1.18 : 1);
+          } else if (bubblesRef.current.length > 0 && Math.hypot(bubblesRef.current[0].x - a.x, bubblesRef.current[0].y - a.y) < 165) {
+            // Chase & Pop Soap Bubbles!
+            const b = bubblesRef.current[0];
+            const dx = b.x - a.x, dy = Math.max(minY, b.y) - a.y, dist = Math.hypot(dx, dy) || 1;
+            a.vx = (dx / dist) * 92;
+            a.vy = (dy / dist) * 92;
+            a.facing = a.vx >= 0 ? 1 : -1;
+            if (Math.hypot(b.x - a.x, b.y - (a.y - a.hopHeight - 24)) < b.r + 28) {
+              bubblesRef.current.shift();
+              a.hopVel = 185;
+              makeActorSpeak(a, 'POP!!', 1.3, 'happy');
+              spawnBurst(b.x, b.y, '#67e8f9', 'POP!');
+              playChirp(5, 'sine', 0.08);
+            }
+          } else if (ball.active && Math.hypot(ball.x - a.x, ball.y - a.y) < 190) {
+            a.stationId = null;
+            const dx = ball.x - a.x, dy = ball.y - a.y, dist = Math.hypot(dx, dy) || 1;
+            a.vx = (dx / dist) * 86;
+            a.vy = (dy / dist) * 86;
+            a.facing = a.vx >= 0 ? 1 : -1;
+            if (dist < 26 && ball.z < 28) {
+              ball.vx = (dx / dist) * (190 + Math.random() * 130) + (Math.random() - 0.5) * 90;
+              ball.vy = (dy / dist) * (110 + Math.random() * 70) + (Math.random() - 0.5) * 60;
+              ball.vz = 155 + Math.random() * 75;
+              a.hopVel = 155;
+              makeActorSpeak(a, Math.random() > 0.5 ? 'GOAL!!' : 'Pass it!', 1.4, 'happy');
+              spawnBurst(ball.x, ball.y - 10, '#38bdf8');
+              playChirp(5, 'triangle');
+            }
+          } else if (bb.active && Math.hypot(bb.x - a.x, bb.y - a.y) < 220) {
+            // Dance in a circle around the Boombox!
+            const dx = bb.x - a.x, dy = bb.y - a.y, dist = Math.hypot(dx, dy) || 1;
+            if (dist > 82) {
+              a.vx = (dx / dist) * 68;
+              a.vy = (dy / dist) * 68;
+            } else {
+              a.vx = Math.sin(elapsed * 4 + a.phase) * 24;
+              a.vy = 0;
+              a.facing = bb.x >= a.x ? 1 : -1;
+              if (a.hopHeight === 0 && Math.random() < dt * 2.8) a.hopVel = 135;
+            }
+          } else if (partyRef.current > 0) {
+            if (a.hopHeight === 0 && Math.random() < dt * 2.5) a.hopVel = 155 + Math.random() * 85;
+            a.vx += Math.sin(elapsed * 4.5 + a.phase) * 18 * dt;
+          } else if (a.state === 'tag-chase' && a.targetActorId) {
+            const target = actors.find((other) => other.sprite.id === a.targetActorId);
+            if (!target || a.stateTimer <= 0) {
+              a.state = 'wander';
+              a.targetActorId = null;
+              a.stateTimer = 2.0;
+            } else {
+              const dx = target.x - a.x, dy = target.y - a.y, dist = Math.hypot(dx, dy) || 1;
+              a.vx = (dx / dist) * 80;
+              a.vy = (dy / dist) * 80;
+              a.facing = a.vx >= 0 ? 1 : -1;
+              if (dist < 30) {
+                spawnBurst(target.x, target.y - 24, '#f472b6', 'TAG!');
+                a.state = 'happy';
+                a.targetActorId = null;
+                a.stateTimer = 1.8;
+                a.hopVel = 175;
+                makeActorSpeak(a, 'Gotcha!!', 1.8, 'happy');
+                target.hopVel = 195;
+                makeActorSpeak(target, 'No fair lol!', 2.0, 'surprised');
+                playChirp(3);
+              }
+            }
+          } else if (a.state === 'station' && a.stationId) {
+            const st = stations.find((s) => s.id === a.stationId);
+            if (!st || a.stateTimer <= 0) {
+              a.stationId = null;
+              a.state = 'wander';
+              a.stateTimer = 1.6;
+            } else {
+              const tx = st.nx * w, ty = st.ny * h + (st.kind === 'arcade-cab' ? 28 : 8);
+              const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy);
+              if (dist > 16) {
+                a.vx = (dx / dist) * 58;
+                a.vy = (dy / dist) * 58;
+              } else {
+                a.vx = 0;
+                a.vy = 0;
+                if ((st.kind === 'clam-tramp' || st.kind === 'shroom' || st.kind === 'jump-pad') && a.hopHeight === 0) {
+                  a.hopVel = st.kind === 'jump-pad' ? 285 : 245;
+                  makeActorSpeak(a, 'BOING!!', 1.4, 'happy');
+                  spawnBurst(a.x, a.y - 10, '#38bdf8');
+                } else if (st.kind === 'arcade-cab' && a.hopHeight === 0 && Math.random() < dt * 2.2) {
+                  a.hopVel = 75;
+                  if (a.emoteTimer <= 0) makeActorSpeak(a, Math.random() > 0.5 ? 'GG!!' : 'Combo x10!', 1.6, 'happy');
+                } else if (st.kind === 'dj-booth' && a.hopHeight === 0 && Math.random() < dt * 2.4) {
+                  a.hopVel = 95;
+                  if (a.emoteTimer <= 0) makeActorSpeak(a, '♪ Remix! ♪', 1.6, 'happy');
+                } else if (st.kind === 'campfire' && a.emoteTimer <= 0 && Math.random() < dt * 0.5) {
+                  makeActorSpeak(a, 'Toasty!', 1.8, 'happy');
+                }
+              }
+            }
+          } else if (a.stateTimer <= 0) {
+            a.stationId = null;
+            const pers = a.sprite.personality;
+            const roll = Math.random();
+            const stationChance = pers === 'showoff' || pers === 'dreamer' || pers === 'foodie' ? 0.44 : 0.34;
+            const tagChance = pers === 'mischievous' || pers === 'hyper' ? 0.2 : 0.09;
+            const stackChance = pers === 'showoff' || pers === 'loyal' ? 0.14 : 0.07;
+            const restChance = pers === 'chill' || pers === 'shy' ? 0.22 : 0.09;
+
+            if (roll < stationChance && stations.length > 0) {
+              const pick = stations[Math.floor(Math.random() * stations.length)];
+              a.state = 'station';
+              a.stationId = pick.id;
+              a.stateTimer = 5.5 + Math.random() * 4.0;
+            } else if (roll < stationChance + tagChance && actors.length >= 2) {
+              const others = actors.filter((o) => o.sprite.id !== a.sprite.id && o.state !== 'stacked');
+              if (others.length > 0) {
+                const target = others[Math.floor(Math.random() * others.length)];
+                a.state = 'tag-chase';
+                a.targetActorId = target.sprite.id;
+                a.stateTimer = 4.2;
+                makeActorSpeak(a, 'TAG!!', 1.8, 'happy');
+              }
+            } else if (roll < stationChance + tagChance + stackChance && actors.length >= 2) {
+              const near = actors.find(
+                (o) =>
+                  o.sprite.id !== a.sprite.id &&
+                  o.state !== 'stacked' &&
+                  !actors.some((x) => x.stackedOnId === o.sprite.id) &&
+                  Math.hypot(o.x - a.x, o.y - a.y) < 130
+              );
+              if (near) {
+                a.state = 'stacked';
+                a.stackedOnId = near.sprite.id;
+                a.stateTimer = 3.8;
+                makeActorSpeak(a, 'Tallest sprite!', 2.0, 'happy');
+                makeActorSpeak(near, 'Hey watch my hat!', 2.0, 'surprised');
+                playChirp(4);
+              }
+            } else if (roll < stationChance + tagChance + stackChance + restChance) {
+              a.state = 'rest';
+              a.vx = 0;
+              a.vy = 0;
+              a.stateTimer = 2.4 + Math.random() * 2.4;
+              a.faceMood = 'sleepy';
+              a.emote = 'Zzz';
+              a.emoteTimer = 2.4;
+            } else {
+              a.state = 'wander';
+              const speed = ((a.sprite.motion === 'glide' ? 30 : 24) + Math.random() * 24) * pMeta.speedMult;
+              const ang = Math.random() * Math.PI * 2;
+              a.vx = Math.cos(ang) * speed;
+              a.vy = Math.sin(ang) * speed * (isFloatBiome ? 0.65 : 0.44);
+              a.stateTimer = 2.0 + Math.random() * 2.8;
+              if ((a.sprite.motion === 'hop' || pers === 'hyper') && a.hopHeight === 0 && Math.random() < 0.62) {
+                a.hopVel = (118 + Math.random() * 48) * (pers === 'hyper' ? 1.18 : 1);
+              }
             }
           }
         }
@@ -1937,114 +2040,49 @@ export default function SpriteWorldHabitat() {
         a.x += a.vx * dt;
         a.y += a.vy * dt;
 
-        // Soft arena boundaries
-        if (a.x < 42) {
-          a.x = 42;
-          a.vx = Math.abs(a.vx);
-        } else if (a.x > w - 42) {
-          a.x = w - 42;
-          a.vx = -Math.abs(a.vx);
-        }
-        if (a.y < minY) {
-          a.y = minY;
-          a.vy = Math.abs(a.vy);
-        } else if (a.y > maxY) {
-          a.y = maxY;
-          a.vy = -Math.abs(a.vy);
-        }
+        if (a.x < 42) { a.x = 42; a.vx = Math.abs(a.vx); }
+        else if (a.x > w - 42) { a.x = w - 42; a.vx = -Math.abs(a.vx); }
+        if (a.y < minY) { a.y = minY; a.vy = Math.abs(a.vy); }
+        else if (a.y > maxY) { a.y = maxY; a.vy = -Math.abs(a.vy); }
         if (Math.abs(a.vx) > 2) a.facing = a.vx >= 0 ? 1 : -1;
 
-        // Dynamic Personality-Driven Pairwise Sprite-to-Sprite Scenarios!
-        if (a.emoteTimer <= 0 && Math.random() < dt * 0.28) {
+        // FUNNY TWO-LINE SPRITE CONVERSATIONS!
+        if (a.emoteTimer <= 0 && !a.pendingReply && Math.random() < dt * 0.25) {
           for (let j = i + 1; j < actors.length; j++) {
             const b = actors[j];
-            if (Math.hypot(a.x - b.x, a.y - b.y) < 68 && b.emoteTimer <= 0) {
-              const pa = a.sprite.personality;
-              const pb = b.sprite.personality;
-              const midX = (a.x + b.x) / 2;
-              const midY = (a.y + b.y) / 2 - 22;
-
-              if (pa === 'mischievous' && (pb === 'shy' || pb === 'chill')) {
-                // Cheeky confetti prank!
-                a.emote = 'BOO!';
-                b.emote = 'EEK!';
-                b.hopVel = 220;
-                a.hopVel = 140;
-                spawnBurst(midX, midY, '#e879f9', 'HAHA!', true);
-                setStatusMsg(
-                  `${a.sprite.name} (Mischievous) startled ${b.sprite.name} with a cheeky prank — both started laughing!`
-                );
-              } else if (pa === 'foodie' || pb === 'foodie') {
-                // Snack Share Picnic over Favorite Item!
-                const host = pa === 'foodie' ? a : b;
-                const guest = pa === 'foodie' ? b : a;
-                host.emote = 'SNACK!';
-                guest.emote = 'YUM ♥';
-                host.hopVel = 135;
-                guest.hopVel = 145;
-                spawnBurst(midX, midY, '#fb923c', '♥');
-                setStatusMsg(
-                  `${host.sprite.name} shared its favorite ${host.sprite.favoriteItem} with ${guest.sprite.name}!`
-                );
-              } else if ((pa === 'hyper' || pa === 'showoff') && (pb === 'hyper' || pb === 'showoff')) {
-                // Rival Arcade Showdown!
-                a.emote = 'VS!';
-                b.emote = '1UP!';
-                a.hopVel = 195;
-                b.hopVel = 195;
-                spawnBurst(midX, midY, '#22d3ee', 'GG!');
-                setStatusMsg(
-                  `${a.sprite.name} & ${b.sprite.name} sparked a playful rival showdown in ${BIOMES.find((x) => x.id === activeBiome)?.name}!`
-                );
-              } else if ((pa === 'loyal' || pb === 'loyal') && (pa === 'shy' || pb === 'shy')) {
-                // Gentle comfort for Shy friend
-                const pal = pa === 'loyal' ? a : b;
-                const shyOne = pa === 'loyal' ? b : a;
-                pal.emote = '♥';
-                shyOne.emote = '>///<';
-                shyOne.hopVel = 120;
-                spawnBurst(midX, midY, '#f9a8d4', '♥♥');
-                setStatusMsg(`${pal.sprite.name} cheered up shy ${shyOne.sprite.name} with warm sparkles!`);
-              } else if (pa === 'dreamer' || pb === 'dreamer') {
-                // Cosmic Daydream together
-                a.emote = '✦';
-                b.emote = '~';
-                a.state = 'rest';
-                a.vx = 0;
-                a.vy = 0;
-                a.stateTimer = 2.0;
-                setStatusMsg(
-                  `${a.sprite.name} & ${b.sprite.name} paused to daydream about ${a.sprite.favoriteItem} together.`
-                );
-              } else if (a.sprite.series === b.sprite.series) {
-                // Same-series Besties High-Five!
-                a.emote = 'HIGH-5!';
-                b.emote = '★';
-                a.hopVel = 185;
-                b.hopVel = 185;
-                spawnBurst(midX, midY, '#fde047', '★');
-                setStatusMsg(
-                  `${getSeriesMeta(a.sprite.series).shortName} besties ${a.sprite.name} & ${b.sprite.name} traded a synchronized high-five!`
-                );
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 76 && b.emoteTimer <= 0 && !b.pendingReply) {
+              const match = BANTER_PAIRS.find((p) => p.match(a.sprite.personality, b.sprite.personality));
+              if (match) {
+                const [lineA, lineB] = match.lines[Math.floor(Math.random() * match.lines.length)];
+                makeActorSpeak(a, lineA, 2.7, match.moodA);
+                b.pendingReply = lineB;
+                b.pendingReplyDelay = 1.25;
+                b.faceMood = match.moodB;
+                if (match.moodB === 'surprised') b.hopVel = 180;
+                setLiveTicker(match.ticker(a.sprite, b.sprite));
               } else {
-                const icons = ['♥', '★', '♪', 'HI!'];
-                const pick = icons[Math.floor(Math.random() * icons.length)];
-                a.emote = pick;
-                b.emote = pick;
+                const [lineA, lineB] = GENERAL_BANTER[Math.floor(Math.random() * GENERAL_BANTER.length)];
+                makeActorSpeak(a, lineA, 2.5, 'happy');
+                b.pendingReply = lineB;
+                b.pendingReplyDelay = 1.2;
+                b.faceMood = 'happy';
+                setLiveTicker(`${a.sprite.name} & ${b.sprite.name} chatting`);
               }
-              a.emoteTimer = 2.1;
-              b.emoteTimer = 2.1;
               break;
             }
           }
         }
       }
 
-      // Draw depth-sorted unlocked sprites
+      // =====================================================================
+      // DRAW DEPTH-SORTED ARTICULATED LIVING SPRITES (LEGS, ARMS, EYES, MOUTH!)
+      // =====================================================================
       const drawOrder = [...actors].sort((a, b) => a.y - b.y);
       for (const a of drawOrder) {
         const img = imgCacheRef.current.get(a.sprite.id);
         const grabbed = dragRef.current.actorId === a.sprite.id && dragRef.current.moved;
+        const moving = Math.hypot(a.vx, a.vy) > 6;
+        const dancing = partyRef.current > 0 || bb.active || a.stationId === 'dj-1';
         const bobOffset = grabbed
           ? 0
           : isFloatBiome
@@ -2062,37 +2100,20 @@ export default function SpriteWorldHabitat() {
               ? 1.04 + Math.sin(a.phase * 0.6) * 0.02
               : 1 + Math.sin(a.phase * 2) * 0.03;
 
-        // Soft realistic contact shadow grounding every sprite in the world
+        // Ground shadow
         if (a.state !== 'stacked') {
-          ctx!.fillStyle = 'rgba(6, 4, 24, 0.42)';
+          ctx!.fillStyle = 'rgba(6, 4, 24, 0.44)';
           ctx!.beginPath();
-          ctx!.ellipse(
-            a.x,
-            a.y - 1,
-            Math.max(10, a.size * 0.32 - a.hopHeight * 0.08),
-            Math.max(4, a.size * 0.1 - a.hopHeight * 0.025),
-            0,
-            0,
-            Math.PI * 2
-          );
+          ctx!.ellipse(a.x, a.y - 1, Math.max(10, a.size * 0.32 - a.hopHeight * 0.08), Math.max(4, a.size * 0.1 - a.hopHeight * 0.025), 0, 0, Math.PI * 2);
           ctx!.fill();
         }
 
-        // Welcome gold aura or rarity halo on floor
         if (a.welcomeTimer > 0) {
           ctx!.save();
           ctx!.strokeStyle = '#fbbf24';
           ctx!.lineWidth = 2.8;
           ctx!.beginPath();
-          ctx!.ellipse(
-            a.x,
-            a.y - 2,
-            a.size * 0.44 + Math.sin(elapsed * 8) * 3,
-            a.size * 0.14,
-            0,
-            0,
-            Math.PI * 2
-          );
+          ctx!.ellipse(a.x, a.y - 2, a.size * 0.44 + Math.sin(elapsed * 8) * 3, a.size * 0.14, 0, 0, Math.PI * 2);
           ctx!.stroke();
           ctx!.restore();
         } else if (a.sprite.rarity !== 'common' && a.state !== 'stacked') {
@@ -2105,22 +2126,119 @@ export default function SpriteWorldHabitat() {
           ctx!.restore();
         }
 
-        // Draw crisp vector sprite (with cute pendulum wiggle when grabbed!)
+        // ARTICULATED SPRITE BODY + ANIMATED LEGS, ARMS, BLINKING EYES & TALKING MOUTH!
         if (img && img.complete && img.naturalWidth > 0) {
           ctx!.save();
           ctx!.translate(a.x, drawY);
-          if (grabbed) {
-            ctx!.rotate(Math.sin(elapsed * 18) * 0.16);
-          }
+          if (grabbed) ctx!.rotate(Math.sin(elapsed * 18) * 0.16);
           ctx!.scale(a.facing * squash, 2 - squash);
-          ctx!.drawImage(img, -a.size / 2, -a.size + 6, a.size, a.size);
+
+          // 1. Animated Walking / Kicking Legs underneath sprite body!
+          const legSwing = grabbed
+            ? Math.sin(elapsed * 26) * 7
+            : moving || dancing
+              ? Math.sin(a.walkPhase) * 6.5
+              : 0;
+          const legLiftL = grabbed ? Math.abs(Math.sin(elapsed * 26)) * 4 : moving ? Math.max(0, Math.sin(a.walkPhase)) * 5 : 0;
+          const legLiftR = grabbed ? Math.abs(Math.cos(elapsed * 26)) * 4 : moving ? Math.max(0, -Math.sin(a.walkPhase)) * 5 : 0;
+
+          if (a.state !== 'rest') {
+            ctx!.strokeStyle = '#09071a';
+            ctx!.lineWidth = 5.5;
+            ctx!.lineCap = 'round';
+            // Left & right little articulated legs
+            ctx!.beginPath();
+            ctx!.moveTo(-8, -10);
+            ctx!.lineTo(-8 + legSwing * 0.7, -1 - legLiftL);
+            ctx!.moveTo(8, -10);
+            ctx!.lineTo(8 - legSwing * 0.7, -1 - legLiftR);
+            ctx!.stroke();
+            ctx!.strokeStyle = a.sprite.color;
+            ctx!.lineWidth = 3;
+            ctx!.beginPath();
+            ctx!.moveTo(-8, -10);
+            ctx!.lineTo(-8 + legSwing * 0.7, -1 - legLiftL);
+            ctx!.moveTo(8, -10);
+            ctx!.lineTo(8 - legSwing * 0.7, -1 - legLiftR);
+            ctx!.stroke();
+          }
+
+          // 2. Expressive Animated Arms (pumping when walking, raised waving when dancing/grabbed/talking!)
+          const waveUp = dancing || grabbed || a.talkTimer > 0 || a.hopHeight > 10;
+          const armSwing = waveUp ? -14 - Math.sin(elapsed * 14 + a.phase) * 7 : Math.sin(a.walkPhase) * 6;
+          ctx!.strokeStyle = '#09071a';
+          ctx!.lineWidth = 5.2;
+          ctx!.lineCap = 'round';
+          ctx!.beginPath();
+          ctx!.moveTo(-17, -24);
+          ctx!.lineTo(-24, -22 + armSwing * 0.65);
+          ctx!.moveTo(17, -24);
+          ctx!.lineTo(24, -22 + (waveUp ? -14 + Math.sin(elapsed * 14 + a.phase) * 7 : -armSwing * 0.65));
+          ctx!.stroke();
+          ctx!.strokeStyle = a.sprite.accent || a.sprite.color;
+          ctx!.lineWidth = 2.8;
+          ctx!.beginPath();
+          ctx!.moveTo(-17, -24);
+          ctx!.lineTo(-24, -22 + armSwing * 0.65);
+          ctx!.moveTo(17, -24);
+          ctx!.lineTo(24, -22 + (waveUp ? -14 + Math.sin(elapsed * 14 + a.phase) * 7 : -armSwing * 0.65));
+          ctx!.stroke();
+
+          // 3. Draw Base High-Res Vector Sprite Body
+          ctx!.drawImage(img, -a.size / 2, -a.size + 4, a.size, a.size);
+
+          // 4. Live Blinking / Expressive Eyelids Overlay (opens & closes eyes naturally!)
+          const eyeY = -a.size * 0.48;
+          const isClosed = a.blinkDuration > 0 || a.faceMood === 'sleepy' || a.state === 'rest';
+          if (isClosed) {
+            ctx!.fillStyle = a.sprite.color;
+            ctx!.fillRect(-13, eyeY - 4.5, 26, 8);
+            ctx!.strokeStyle = '#09071a';
+            ctx!.lineWidth = 2;
+            ctx!.beginPath();
+            ctx!.moveTo(-10, eyeY);
+            ctx!.lineTo(-4, eyeY);
+            ctx!.moveTo(4, eyeY);
+            ctx!.lineTo(10, eyeY);
+            ctx!.stroke();
+          } else if (a.faceMood === 'happy' && a.hopHeight > 12) {
+            ctx!.fillStyle = a.sprite.color;
+            ctx!.fillRect(-13, eyeY - 4.5, 26, 8);
+            ctx!.strokeStyle = '#09071a';
+            ctx!.lineWidth = 2;
+            ctx!.beginPath();
+            ctx!.arc(-7, eyeY + 1, 3.5, Math.PI, 0);
+            ctx!.stroke();
+            ctx!.beginPath();
+            ctx!.arc(7, eyeY + 1, 3.5, Math.PI, 0);
+            ctx!.stroke();
+          }
+
+          // 5. Animated Talking / Cheering / Eating Mouth!
+          if (a.talkTimer > 0 || a.faceMood === 'surprised') {
+            const mouthY = -a.size * 0.34;
+            const openAmt = a.faceMood === 'surprised' ? 4.2 : 1.8 + Math.abs(Math.sin(elapsed * 22)) * 3.4;
+            ctx!.fillStyle = '#2b0918';
+            ctx!.strokeStyle = '#09071a';
+            ctx!.lineWidth = 1.4;
+            ctx!.beginPath();
+            ctx!.ellipse(0, mouthY, 4.2, openAmt, 0, 0, Math.PI * 2);
+            ctx!.fill();
+            ctx!.stroke();
+            if (openAmt > 2.8) {
+              ctx!.fillStyle = '#fb7185';
+              ctx!.beginPath();
+              ctx!.ellipse(0, mouthY + openAmt * 0.38, 2.4, openAmt * 0.4, 0, 0, Math.PI * 2);
+              ctx!.fill();
+            }
+          }
+
           ctx!.restore();
         }
 
-        // Campfire marshmallow stick visual when sprite is at the campfire!
+        // Campfire marshmallow stick
         if (activeBiome === 'meadow' && a.state === 'station' && a.stationId === 'fire-1') {
-          const fireX = w * 0.5;
-          const dir = fireX >= a.x ? 1 : -1;
+          const dir = w * 0.5 >= a.x ? 1 : -1;
           ctx!.strokeStyle = '#a16207';
           ctx!.lineWidth = 2;
           ctx!.beginPath();
@@ -2133,43 +2251,64 @@ export default function SpriteWorldHabitat() {
           ctx!.fill();
         }
 
-        // Floating emote bubble
+        // Crisp Comic Speech Bubble!
         if (a.emoteTimer > 0 && a.emote) {
           ctx!.save();
-          ctx!.globalAlpha = Math.min(1, a.emoteTimer);
-          const bx = a.x;
-          const by = drawY - a.size + 2;
-          const pillW = Math.max(28, a.emote.length * 7 + 14);
-          ctx!.fillStyle = 'rgba(8, 12, 20, 0.9)';
-          ctx!.strokeStyle =
-            a.emote === 'NEW!' ? 'rgba(251, 191, 36, 0.7)' : 'rgba(255,255,255,0.2)';
-          ctx!.lineWidth = 1.2;
+          ctx!.globalAlpha = Math.min(1, a.emoteTimer * 1.4);
+          ctx!.font = '800 11px "Inter", sans-serif';
+          const textW = ctx!.measureText(a.emote).width;
+          const pillW = Math.max(34, textW + 18);
+          const bx = Math.max(pillW / 2 + 8, Math.min(w - pillW / 2 - 8, a.x));
+          const by = drawY - a.size - 4;
+
+          ctx!.fillStyle = 'rgba(20, 17, 52, 0.94)';
+          ctx!.strokeStyle = a.talkTimer > 0 ? '#67e8f9' : 'rgba(253, 224, 71, 0.55)';
+          ctx!.lineWidth = 1.6;
           ctx!.beginPath();
-          ctx!.roundRect(bx - pillW / 2, by - 15, pillW, 19, 9);
+          ctx!.roundRect(bx - pillW / 2, by - 16, pillW, 22, 11);
           ctx!.fill();
           ctx!.stroke();
-          ctx!.fillStyle =
-            a.emote === '♥'
-              ? '#fb7185'
-              : a.emote === 'NEW!' || a.emote === '★' || a.emote === '+5'
-                ? '#fde047'
-                : '#34d399';
-          ctx!.font = 'bold 10.5px Inter, sans-serif';
+
+          // Tiny comic pointer tail
+          ctx!.fillStyle = 'rgba(20, 17, 52, 0.94)';
+          ctx!.beginPath();
+          ctx!.moveTo(bx - 4, by + 6);
+          ctx!.lineTo(bx + 4, by + 6);
+          ctx!.lineTo(bx, by + 11);
+          ctx!.closePath();
+          ctx!.fill();
+
+          ctx!.fillStyle = a.emote.includes('♥') ? '#f9a8d4' : '#fef9c3';
           ctx!.textAlign = 'center';
           ctx!.textBaseline = 'middle';
-          ctx!.fillText(a.emote, bx, by - 5.5);
+          ctx!.fillText(a.emote, bx, by - 5);
           ctx!.restore();
         }
       }
 
-      // Draw & update particles & celebration confetti
+      // Draw Glowing Neon Laser Pointer Dot on Top!
+      if (laserModeRef.current && laserPosRef.current.visible) {
+        const lx = laserPosRef.current.x;
+        const ly = laserPosRef.current.y;
+        const lg = ctx!.createRadialGradient(lx, ly, 2, lx, ly, 24);
+        lg.addColorStop(0, 'rgba(255, 45, 115, 0.95)');
+        lg.addColorStop(0.45, 'rgba(255, 45, 115, 0.35)');
+        lg.addColorStop(1, 'rgba(255, 45, 115, 0)');
+        ctx!.fillStyle = lg;
+        ctx!.beginPath();
+        ctx!.arc(lx, ly, 24, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.fillStyle = '#ffffff';
+        ctx!.beginPath();
+        ctx!.arc(lx, ly, 4, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+
+      // Draw Particles
       for (let i = particlesRef.current.length - 1; i >= 0; i--) {
         const p = particlesRef.current[i];
         p.life += dt;
-        if (p.life >= p.maxLife) {
-          particlesRef.current.splice(i, 1);
-          continue;
-        }
+        if (p.life >= p.maxLife) { particlesRef.current.splice(i, 1); continue; }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (!p.text) p.vy += (p.confetti ? 180 : 120) * dt;
@@ -2178,7 +2317,7 @@ export default function SpriteWorldHabitat() {
         ctx!.globalAlpha = alpha;
         if (p.text) {
           ctx!.fillStyle = p.color;
-          ctx!.font = `bold ${p.size}px Inter, sans-serif`;
+          ctx!.font = `900 ${p.size}px Inter, sans-serif`;
           ctx!.textAlign = 'center';
           ctx!.fillText(p.text, p.x, p.y);
         } else if (p.confetti) {
@@ -2204,65 +2343,88 @@ export default function SpriteWorldHabitat() {
 
   return (
     <div className="space-y-4">
-      {/* Main Interactive Sanctuary Stage */}
-      <section
-        ref={stageRef}
-        className="cabinet-frame overflow-hidden rounded-3xl"
-      >
-        {/* Top Biome Switcher & Interactive Toy Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-indigo-300/20 bg-[#191642]/95 px-4 py-3">
-          {/* 4 Interactive Biomes */}
+      <section ref={stageRef} className="cabinet-frame overflow-hidden rounded-3xl">
+        {/* Top Compact Biome & Toy Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-300/20 bg-[#191642]/95 px-3.5 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {BIOMES.map((b) => (
               <button
                 key={b.id}
                 type="button"
                 onClick={() => setBiome(b.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                   biome === b.id
-                    ? 'border-white/45 bg-white/18 text-white shadow-md'
+                    ? 'border-white/50 bg-white/18 text-white shadow-md'
                     : 'border-indigo-300/20 bg-[#110e2c] text-indigo-200/80 hover:border-cyan-300/45 hover:text-white'
                 }`}
               >
-                <span
-                  className="h-2.5 w-2.5 rounded-full shadow-sm"
-                  style={{ backgroundColor: b.accent }}
-                  aria-hidden="true"
-                />
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: b.accent }} aria-hidden="true" />
                 <span>{b.name}</span>
               </button>
             ))}
           </div>
 
-          {/* Sanctuary Toys */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* 7 Interactive Toys! */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handleDropTreatsButton}
               disabled={activeSprites.length === 0}
-              className="btn-arcade btn-arcade-mint rounded-xl px-3.5 py-1.5 text-xs disabled:opacity-45"
+              className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45"
             >
               <Cookie className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{feedClaimed ? 'Drop Treats' : 'Feed (+15)'}</span>
+              <span>{feedClaimed ? 'Treats' : 'Feed +15'}</span>
             </button>
             <button
               type="button"
               onClick={handleTossBeachBall}
               disabled={activeSprites.length === 0}
-              className={`btn-arcade rounded-xl px-3.5 py-1.5 text-xs disabled:opacity-45 ${
-                ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'
-              }`}
+              className={`btn-arcade rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45 ${ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'}`}
             >
               <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Beach Ball</span>
+              <span>Ball</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleLaser}
+              disabled={activeSprites.length === 0}
+              className={`btn-arcade rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45 ${laserMode ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}
+            >
+              <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Laser</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleBoombox}
+              disabled={activeSprites.length === 0}
+              className={`btn-arcade rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45 ${boomboxOn ? 'btn-arcade-gold' : 'btn-arcade-indigo'}`}
+            >
+              <Music className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Boombox</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBlowBubbles}
+              disabled={activeSprites.length === 0}
+              className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45"
+            >
+              <Wind className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+              <span>Bubbles</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleWhistleGather}
+              disabled={activeSprites.length === 0}
+              className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45"
+            >
+              <Megaphone className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span>Call</span>
             </button>
             <button
               type="button"
               onClick={handleDanceParty}
               disabled={activeSprites.length === 0}
-              className={`btn-arcade rounded-xl px-3.5 py-1.5 text-xs disabled:opacity-45 ${
-                partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'
-              }`}
+              className={`btn-arcade rounded-xl px-2.5 py-1.5 text-xs disabled:opacity-45 ${partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}
             >
               <PartyPopper className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Party</span>
@@ -2270,19 +2432,15 @@ export default function SpriteWorldHabitat() {
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              aria-label={muted ? 'Unmute habitat audio' : 'Mute habitat audio'}
+              aria-label={muted ? 'Unmute' : 'Mute'}
               className="btn-arcade btn-arcade-indigo rounded-xl p-1.5"
             >
-              {muted ? (
-                <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-              ) : (
-                <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
-              )}
+              {muted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-300" />}
             </button>
             <button
               type="button"
               onClick={handleFullscreen}
-              aria-label="Fullscreen Sprite World"
+              aria-label="Fullscreen"
               className="btn-arcade btn-arcade-indigo rounded-xl p-1.5"
             >
               <Maximize2 className="h-3.5 w-3.5 text-cyan-300" />
@@ -2291,136 +2449,98 @@ export default function SpriteWorldHabitat() {
         </div>
 
         {/* Live 60fps Canvas World */}
-        <div className="relative h-[460px] w-full select-none sm:h-[520px]">
+        <div className="relative h-[470px] w-full select-none sm:h-[530px]">
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
-            aria-label="Interactive Earned-Only Sprite World — drag sprites onto play stations, pet them, collect gift coins, or drop treats"
+            onPointerLeave={() => { laserPosRef.current.visible = false; }}
+            className={`block h-full w-full touch-none ${laserMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
+            aria-label="Interactive Sprite World"
           />
 
-          {/* Top-Left Hunt Radar & Stats Overlay */}
+          {/* Top-Left Compact Discovery Counter */}
           <div className="pointer-events-none absolute left-3.5 top-3.5 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-[#080c14]/88 px-3 py-1 text-[11px] font-bold tabular-nums text-emerald-200 backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-[#110e2d]/90 px-3 py-1 text-[11px] font-extrabold tabular-nums text-emerald-200 backdrop-blur-md">
               <Compass className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              <span>
-                {totalUnlocked.toLocaleString()} / {ARCADE_SPRITES.length.toLocaleString()} Discovered
-              </span>
+              <span>{totalUnlocked.toLocaleString()} / {ARCADE_SPRITES.length.toLocaleString()}</span>
             </span>
             {petCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/18 px-2.5 py-1 text-[11px] font-bold text-rose-200 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/45 bg-rose-500/20 px-2.5 py-1 text-[11px] font-extrabold text-rose-100 backdrop-blur-md">
                 <Heart className="h-3 w-3 fill-rose-400 text-rose-400" aria-hidden="true" />
                 <span>{petCount}</span>
               </span>
             )}
             {coinsFound > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/18 px-2.5 py-1 text-[11px] font-bold tabular-nums text-amber-200 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/20 px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-amber-100 backdrop-blur-md">
                 <Coins className="h-3 w-3 text-amber-300" aria-hidden="true" />
-                <span>
-                  {coinsFound}/{MAX_DAILY_WORLD_COINS} Gifts
-                </span>
+                <span>{coinsFound}/{MAX_DAILY_WORLD_COINS}</span>
               </span>
             )}
           </div>
 
-          {/* DAY-1 FREE STARTER COMPANION HATCH OVERLAY (when 0 unlocked!) */}
-          {isFreeStarterEligible && (
-            <div className="absolute inset-0 flex items-center justify-center bg-[#060912]/72 p-4 backdrop-blur-sm">
-              <div className="w-full max-w-xl rounded-2xl border border-amber-400/35 bg-[#0e1422]/96 p-5 text-center shadow-2xl shadow-black/70 sm:p-6">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Free Welcome Starter &middot; Keep Your 60 Tokens</span>
-                </div>
-                <h2 className="mt-2.5 font-display text-2xl font-extrabold text-white sm:text-3xl">
-                  Hatch Your First Living Sprite!
-                </h2>
-                <p className="mt-1.5 text-xs text-slate-300 sm:text-sm">
-                  Only sprites you discover live in your Sprite World. Pick a free starter egg to hatch right now &mdash; then hunt the other 3,599 at the Carnival &amp; Vibe Vending Machine!
-                </p>
+          {/* PROMINENT, PUNCHY FLOATING LIVE MOMENT PILL (BOTTOM-RIGHT OF STAGE!) */}
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute bottom-3.5 right-3.5 z-10 inline-flex max-w-[85%] items-center gap-2 rounded-2xl border-2 border-cyan-300/65 bg-[#15113a]/95 px-4 py-2 text-xs font-extrabold text-white shadow-xl shadow-black/60 backdrop-blur-md sm:text-sm"
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <span className="truncate">{liveTicker}</span>
+          </div>
 
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {/* FREE STARTER HATCH OVERLAY */}
+          {isFreeStarterEligible && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0a0820]/78 p-4 backdrop-blur-sm">
+              <div className="w-full max-w-lg rounded-3xl border-2 border-amber-300/55 bg-[#181442]/96 p-5 text-center shadow-2xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                  Free Welcome Starter
+                </span>
+                <h2 className="mt-2 font-display text-2xl font-extrabold text-white">
+                  Pick Your First Sprite!
+                </h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   {STARTER_EGGS.map((egg) => (
                     <button
                       key={egg.seriesId}
                       type="button"
                       onClick={() => handleHatchStarter(egg.seriesId, egg.biome)}
-                      className={`group flex flex-col items-center rounded-2xl border bg-[#080c14] p-4 text-center transition hover:-translate-y-1 hover:bg-[#0c1322] ${egg.ring}`}
+                      className={`group flex flex-col items-center rounded-2xl border-2 bg-[#100d2a] p-4 transition hover:-translate-y-1 ${egg.ring}`}
                     >
-                      <svg
-                        viewBox="0 0 64 76"
-                        className="h-16 w-14 drop-shadow-lg transition group-hover:scale-110"
-                        aria-hidden="true"
-                      >
+                      <svg viewBox="0 0 64 76" className="h-14 w-12 transition group-hover:scale-110" aria-hidden="true">
                         <defs>
                           <linearGradient id={`egg-${egg.seriesId}`} x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0%" stopColor={egg.colorA} />
                             <stop offset="100%" stopColor={egg.colorB} />
                           </linearGradient>
                         </defs>
-                        <path
-                          d="M32 4 C16 4 8 28 8 46 C8 63 18 72 32 72 C46 72 56 63 56 46 C56 28 48 4 32 4 Z"
-                          fill={`url(#egg-${egg.seriesId})`}
-                          stroke="rgba(255,255,255,0.45)"
-                          strokeWidth="2.5"
-                        />
-                        <path
-                          d="M14 40 L23 32 L32 41 L41 32 L50 40"
-                          fill="none"
-                          stroke="rgba(255,255,255,0.65)"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <ellipse cx="23" cy="22" rx="4.5" ry="7.5" fill="rgba(255,255,255,0.35)" transform="rotate(-18 23 22)" />
+                        <path d="M32 4 C16 4 8 28 8 46 C8 63 18 72 32 72 C46 72 56 63 56 46 C56 28 48 4 32 4 Z" fill={`url(#egg-${egg.seriesId})`} stroke="rgba(255,255,255,0.5)" strokeWidth="2.5" />
+                        <path d="M14 40 L23 32 L32 41 L41 32 L50 40" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="3" strokeLinecap="round" />
                       </svg>
-                      <span className="mt-2 font-display text-sm font-bold text-white">
-                        {egg.title}
-                      </span>
-                      <span className="mt-0.5 text-[11px] text-slate-400">{egg.subtitle}</span>
-                      <span className="mt-2.5 rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-950 transition group-hover:bg-emerald-400">
-                        Hatch Free
-                      </span>
+                      <span className="mt-2 font-display text-sm font-extrabold text-white">{egg.title}</span>
+                      <span className="btn-arcade-mint mt-2 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase">Hatch</span>
                     </button>
                   ))}
-                </div>
-
-                <div className="mt-4 text-xs text-slate-400">
-                  Prefer picking your own coil?{' '}
-                  <a href="/prizes" className="font-semibold text-amber-300 underline hover:text-amber-200">
-                    Use your Free Starter at the Vibe Vending Machine &rarr;
-                  </a>
                 </div>
               </div>
             </div>
           )}
 
-          {/* EMPTY SERIES FILTER OVERLAY (unlocked >= 1 overall, but 0 in selected series) */}
+          {/* EMPTY SERIES FILTER */}
           {hydrated && totalUnlocked > 0 && activeSprites.length === 0 && seriesFilter !== 'all' && (
-            <div className="absolute inset-0 flex items-center justify-center bg-[#060912]/60 p-4 backdrop-blur-[2px]">
-              <div className="max-w-md rounded-2xl border border-white/[0.12] bg-[#0e1422]/95 p-5 text-center shadow-2xl">
-                <p className="font-display text-lg font-bold text-white">
-                  0 {getSeriesMeta(seriesFilter).name} Discovered Yet
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0a0820]/65 p-4 backdrop-blur-[2px]">
+              <div className="rounded-2xl border border-indigo-300/30 bg-[#171340]/95 p-5 text-center shadow-2xl">
+                <p className="font-display text-base font-extrabold text-white">
+                  0 {getSeriesMeta(seriesFilter).shortName} Unlocked
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Every sprite in your world is earned through play! Hunt this series at the Vending Machine.
-                </p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <a
-                    href={`/prizes?series=${seriesFilter}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
-                  >
-                    <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Vend {getSeriesMeta(seriesFilter).shortName} Slot</span>
+                <div className="mt-3 flex justify-center gap-2">
+                  <a href={`/prizes?series=${seriesFilter}`} className="btn-arcade btn-arcade-gold rounded-xl px-4 py-2 text-xs">
+                    Vend {getSeriesMeta(seriesFilter).shortName}
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => setSeriesFilter('all')}
-                    className="rounded-xl border border-white/[0.12] bg-[#080c14] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:text-white"
-                  >
-                    Show All {totalUnlocked} Unlocked
+                  <button type="button" onClick={() => setSeriesFilter('all')} className="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2 text-xs">
+                    Show All ({totalUnlocked})
                   </button>
                 </div>
               </div>
@@ -2428,81 +2548,56 @@ export default function SpriteWorldHabitat() {
           )}
         </div>
 
-        {/* Bottom Filter, Hunt Bar & Selected Sprite Inspector */}
-        <div className="border-t border-indigo-300/20 bg-[#17143c]/95 px-4 py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Bottom Compact Filter & Selected Sprite Sheet */}
+        <div className="border-t border-indigo-300/20 bg-[#17143c]/95 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={seriesFilter}
                 onChange={(e) => {
                   const val = e.target.value as SpriteSeriesId | 'all';
                   setSeriesFilter(val);
-                  if (val !== 'all') {
-                    setBiome(getSeriesMeta(val).biome);
-                  }
+                  if (val !== 'all') setBiome(getSeriesMeta(val).biome);
                 }}
-                aria-label="Filter your unlocked sprites by series"
+                aria-label="Filter by series"
                 className="rounded-xl border border-indigo-300/25 bg-[#100d2a] px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-cyan-400"
               >
-                <option value="all">All My Unlocked Sprites ({totalUnlocked})</option>
+                <option value="all">My Sprites ({totalUnlocked})</option>
                 {SPRITE_SERIES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
+                  <option key={s.id} value={s.id}>{s.shortName}</option>
                 ))}
               </select>
 
-              <a
-                href="/prizes"
-                className="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-1.5 text-xs"
-              >
+              <a href="/prizes" className="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-1.5 text-xs">
                 <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  Hunt {(ARCADE_SPRITES.length - totalUnlocked).toLocaleString()} More at Vending &rarr;
-                </span>
+                <span>Hunt More &rarr;</span>
               </a>
             </div>
-
-            <p role="status" className="text-xs font-bold text-cyan-200">
-              {statusMsg}
-            </p>
           </div>
 
-          {/* Selected Unlocked Sprite Character Sheet Inspector */}
           {selectedSprite && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300/25 bg-[#110e2d] px-4 py-3.5">
-              <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-indigo-300/25 bg-[#1b1749]">
-                  <SpriteAvatar sprite={selectedSprite} className="h-12 w-12" />
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300/25 bg-[#110e2d] px-3.5 py-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-indigo-300/25 bg-[#1b1749]">
+                  <SpriteAvatar sprite={selectedSprite} className="h-10 w-10" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate font-display text-sm font-extrabold text-white sm:text-base">
+                    <span className="truncate font-display text-sm font-extrabold text-white">
                       {selectedSprite.name}
                     </span>
-                    <span className="text-[11px] font-bold tabular-nums text-indigo-300/80">
+                    <span className="text-[11px] font-bold tabular-nums text-indigo-300/75">
                       #{String(selectedSprite.number).padStart(4, '0')}
                     </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide ${
-                        RARITY_CONFIG[selectedSprite.rarity].badgeClass
-                      }`}
-                    >
-                      {RARITY_CONFIG[selectedSprite.rarity].label}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold ${
-                        PERSONALITY_META[selectedSprite.personality].badgeClass
-                      }`}
-                    >
+                    <span className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold ${PERSONALITY_META[selectedSprite.personality].badgeClass}`}>
                       {PERSONALITY_META[selectedSprite.personality].label}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                       <Heart className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />
-                      <span>Fave: {selectedSprite.favoriteItem}</span>
+                      <span>{selectedSprite.favoriteItem}</span>
                     </span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-indigo-100/85">
+                  <p className="mt-0.5 truncate text-xs text-indigo-200/80">
                     {selectedSprite.backstory}
                   </p>
                 </div>
@@ -2512,7 +2607,7 @@ export default function SpriteWorldHabitat() {
                 <button
                   type="button"
                   onClick={handleGiftFavoriteItem}
-                  className="btn-arcade btn-arcade-gold rounded-xl px-3.5 py-2 text-xs"
+                  className="btn-arcade btn-arcade-gold rounded-xl px-3 py-1.5 text-xs"
                 >
                   <Gift className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Give {selectedSprite.favoriteItem}</span>
@@ -2521,12 +2616,10 @@ export default function SpriteWorldHabitat() {
                   type="button"
                   onClick={handleEquipSelected}
                   disabled={wallet?.equippedSpriteId === selectedSprite.id}
-                  className="btn-arcade btn-arcade-mint rounded-xl px-3.5 py-2 text-xs disabled:opacity-60"
+                  className="btn-arcade btn-arcade-mint rounded-xl px-3 py-1.5 text-xs disabled:opacity-60"
                 >
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {wallet?.equippedSpriteId === selectedSprite.id ? 'Active Avatar' : 'Equip Avatar'}
-                  </span>
+                  <span>{wallet?.equippedSpriteId === selectedSprite.id ? 'Active' : 'Equip'}</span>
                 </button>
               </div>
             </div>

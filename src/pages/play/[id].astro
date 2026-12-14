@@ -4,6 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import GameLeaderboard from '../../components/GameLeaderboard';
 import GameThumbnail from '../../components/GameThumbnail.astro';
+import GameSpriteSidekick from '../../components/GameSpriteSidekick';
 import Icon from '../../components/Icon.astro';
 import { genreToSlug } from '../../lib/genres';
 import {
@@ -58,11 +59,11 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
     </a>
   </div>
 
-  <section class="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0e1422] shadow-2xl shadow-black/50">
-    <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-[#050811]">
+  <section class="cabinet-frame overflow-hidden rounded-3xl">
+    <div id="arcadeFrameContainer" class="relative aspect-video w-full bg-[#09071d]">
       <div
         id="arcadeLoadingState"
-        class="absolute inset-0 z-10 flex items-center justify-center bg-[#050811] text-xs font-medium text-slate-400"
+        class="absolute inset-0 z-10 flex items-center justify-center bg-[#09071d] text-xs font-bold text-indigo-200"
       >
         Loading {game.data.title}...
       </div>
@@ -77,10 +78,10 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
       ></iframe>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[#0e1422] px-5 py-3.5">
-      <div>
-        <h1 class="font-display text-lg font-bold text-white">{game.data.title}</h1>
-        <p class="text-xs text-slate-400">Saves locally in your browser.</p>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-300/20 bg-[#191642]/95 px-4 py-3 sm:px-5">
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="font-display text-lg font-extrabold text-white">{game.data.title}</h1>
+        <GameSpriteSidekick client:load />
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -93,15 +94,15 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
         <button
           type="button"
           id="restartGameBtn"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#080c14] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
+          class="btn-arcade btn-arcade-indigo rounded-xl px-3 py-2 text-xs"
         >
-          <Icon name="rotate-ccw" class="h-3.5 w-3.5 text-slate-400" />
+          <Icon name="rotate-ccw" class="h-3.5 w-3.5 text-cyan-300" />
           <span>Restart</span>
         </button>
         <button
           type="button"
           id="fullscreenBtn"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+          class="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs"
         >
           <Icon name="maximize" class="h-3.5 w-3.5" />
           <span>Fullscreen</span>

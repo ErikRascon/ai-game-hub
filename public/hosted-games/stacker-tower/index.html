@@ -119,7 +119,7 @@
   let row = 0, width = 3, pos = 2, dir = 1, stepAcc = 0, score = 0;
   let state = 'ready'; // ready | playing | minor_choice | ended
   let muted = false, falling = [], sparks = [], audioCtx = null;
-  let walletTokens = null, pendingSpendCb = null, spendReqId = 0;
+  let walletTokens = null, pendingSpendCb = null, spendReqId = 0, mascotImg = null;
 
   function beep(freq, dur = 0.08, type = 'square') {
     if (muted) return;
@@ -191,6 +191,8 @@
     if (e.origin !== window.location.origin || !e.data) return;
     if (e.data.type === 'VIBEARCADE_WALLET') {
       setWalletDisplay(e.data.tokens);
+    } else if (e.data.type === 'VIBEARCADE_SPRITES' && e.data.active && e.data.active.svgDataUri) {
+      const im = new Image(); im.src = e.data.active.svgDataUri; mascotImg = im;
     } else if (e.data.type === 'VIBEARCADE_SPEND_RESULT') {
       setWalletDisplay(e.data.tokens);
       const fn = pendingSpendCb;
@@ -436,6 +438,12 @@
       ctx.fillRect(s.x, s.y, 4, 4);
     }
     ctx.globalAlpha = 1;
+    // Player's Equipped Living Sprite climbing alongside the rising LED tower!
+    if (mascotImg && mascotImg.complete && mascotImg.naturalWidth > 0) {
+      const climbY = gy + (ROWS - 1 - Math.min(ROWS - 1, row)) * ch - 12 - Math.abs(Math.sin(now / 260)) * 4;
+      const sideX = Math.min(W - 42, gx + COLS * cw + 6);
+      ctx.drawImage(mascotImg, sideX, climbY, 36, 36);
+    }
     requestAnimationFrame(draw);
   }
 

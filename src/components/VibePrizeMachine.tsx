@@ -181,9 +181,7 @@ export default function VibePrizeMachine({ earnGames }: Props) {
   const [dailyReady, setDailyReady] = useState(false);
   const [bonusReady, setBonusReady] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [statusMsg, setStatusMsg] = useState(
-    'Tap your Vibe Card on Holo-Glass for a guaranteed living sprite, or try the 25-Token Lotto Tumbler & Prize Wheel!'
-  );
+  const [statusMsg, setStatusMsg] = useState('Tap Vibe Card or spin Lotto Wheel!');
   const [copiedShare, setCopiedShare] = useState(false);
 
   // Vault explorer + selected character lore sheet
@@ -1986,35 +1984,40 @@ export default function VibePrizeMachine({ earnGames }: Props) {
       <section className="studio-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
-              Win Free Tokens in Originals &mdash; Multiply Them in Carnival Booths!
+            <h2 className="font-display text-base font-extrabold text-white">
+              Play for Tokens
             </h2>
-            <p className="text-xs text-indigo-200/80">
-              Play 16 free Arcade Originals to fill your wallet, then hit Stacker Tower (+120), Neon Claw (+65), or Coin Dozer (10 Tokens/play)!
-            </p>
           </div>
-          <a href="/play" className="btn-arcade btn-arcade-cyan rounded-xl px-3.5 py-2 text-xs">
-            <span>All 19 Games</span>
+          <a href="/play" className="btn-arcade btn-arcade-cyan rounded-xl px-3.5 py-1.5 text-xs">
+            <span>All 19</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
 
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {earnGames.map((game) => {
-            const isCarnival = ['stacker-tower', 'neon-claw', 'coin-dozer'].includes(game.id);
+            const costTag =
+              game.id === 'stacker-tower'
+                ? '10T'
+                : game.id === 'neon-claw'
+                  ? '3T'
+                  : game.id === 'coin-dozer'
+                    ? '1T'
+                    : 'FREE';
+            const isCarnival = costTag !== 'FREE';
             return (
               <a
                 key={game.id}
                 href={`/play/${game.id}`}
-                className={`group flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 ${
+                className={`group flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition hover:-translate-y-0.5 ${
                   isCarnival
                     ? 'border-amber-300/35 bg-[#1d174a]/90 text-amber-100 hover:border-amber-300'
                     : 'border-indigo-300/20 bg-[#121032]/90 text-indigo-100 hover:border-emerald-300/60 hover:text-emerald-200'
                 }`}
               >
                 <span className="truncate">{game.title}</span>
-                <span className="shrink-0 text-[10px] font-extrabold opacity-80">
-                  {isCarnival ? '10T' : 'FREE'}
+                <span className="shrink-0 text-[10px] font-extrabold opacity-85">
+                  {costTag}
                 </span>
               </a>
             );

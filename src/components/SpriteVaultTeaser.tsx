@@ -68,16 +68,9 @@ export default function SpriteVaultTeaser() {
       {/* Header */}
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-200">
-            <Gift className="h-3 w-3 text-amber-300" aria-hidden="true" />
-            <span>3,600 Living Sprites &middot; Weekly Friday Drops</span>
-          </div>
-          <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-            Collect <span className="text-amber-300">{ARCADE_SPRITES.length.toLocaleString()}</span> Living Sprites
+          <h2 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <span className="text-amber-300">{ARCADE_SPRITES.length.toLocaleString()}</span> Living Sprites
           </h2>
-          <p className="mt-1 max-w-xl text-xs text-slate-400 sm:text-sm">
-            Every sprite has its own personality, backstory &amp; favorite item &mdash; win them from Holo-Glass Vending or the 25-Token Lotto Wheel and watch them interact in Sprite World!
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

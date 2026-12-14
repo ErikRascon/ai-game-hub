@@ -55,15 +55,9 @@ export default function WeeklyDropBanner({
             </span>
           </div>
 
-          <h2 className="mt-2 font-display text-lg font-extrabold text-white sm:text-xl">
-            {wave.title}{' '}
-            <span className="font-semibold text-amber-300">&middot; New Free Sprites Every Friday</span>
+          <h2 className="mt-1.5 font-display text-base font-extrabold text-white sm:text-lg">
+            {wave.title} <span className="font-bold text-amber-300">&middot; Friday Drop</span>
           </h2>
-          {!compact && (
-            <p className="mt-1 max-w-2xl text-xs text-slate-300">
-              {wave.subtitle} Every sprite is 100% free to unlock by playing games &mdash; zero paywalls, zero ads.
-            </p>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

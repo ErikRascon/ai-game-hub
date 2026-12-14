@@ -4,6 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
 import Icon from '../components/Icon.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
+import GameSpriteSidekick from '../components/GameSpriteSidekick';
 import SpriteVaultTeaser from '../components/SpriteVaultTeaser';
 import NewsletterSignup from '../components/NewsletterSignup';
 import { getGameCoverImage } from '../lib/artwork';
@@ -54,12 +55,8 @@ const runnerUps = RUNNER_UP_SLUGS
   <section aria-label="Featured Playable Game" class="mb-9">
     <div class="mb-3.5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <div class="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/45 bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-pink-500/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-cyan-200">
-          <Icon name="gamepad" class="h-3.5 w-3.5 text-cyan-300" />
-          <span>VibeArcade Originals &middot; Instant Play</span>
-        </div>
-        <h1 class="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
-          Play Right Here.{' '}
+        <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          Play Instantly.{' '}
           <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-300 bg-clip-text text-transparent">
             Zero Downloads.
           </span>
@@ -167,86 +164,71 @@ const runnerUps = RUNNER_UP_SLUGS
           ></iframe>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-300/18 bg-[#151238]/95 px-4 py-2.5 text-xs text-indigo-200/85">
-          <span id="stageGameTagline" class="truncate">{activeStage.tagline}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-300/18 bg-[#151238]/95 px-4 py-2 text-xs">
+          <GameSpriteSidekick client:load />
           <div class="flex shrink-0 items-center gap-3">
-            <a
-              href="/world"
-              class="inline-flex items-center gap-1 font-semibold text-emerald-400 transition hover:text-emerald-300"
-            >
+            <a href="/world" class="inline-flex items-center gap-1 font-bold text-emerald-300 hover:text-white">
               <Icon name="sparkles" class="h-3.5 w-3.5" />
-              <span>Sprite World</span>
+              <span>World</span>
             </a>
-            <a
-              href="/prizes"
-              class="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
-            >
+            <a href="/prizes" class="inline-flex items-center gap-1 font-bold text-amber-300 hover:text-white">
               <Icon name="gift" class="h-3.5 w-3.5" />
-              <span>Vibe Vending Machine &rarr;</span>
+              <span>Vending &amp; Lotto &rarr;</span>
             </a>
           </div>
         </div>
       </div>
     )}
 
-    <!-- CONNECTED ARCADE FLOOR LOOP: CARNIVAL -> MYSTERY VENDING -> EARNED SPRITE WORLD -->
-    <div class="mt-5 grid gap-3.5 sm:grid-cols-3">
+    <!-- 3-CARD ARCADE FLOOR -->
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
       <a
         href="/play#carnival"
-        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/35 bg-gradient-to-br from-[#2d1b4e] via-[#1f1848] to-[#17133a] p-4 shadow-xl"
+        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/35 bg-gradient-to-br from-[#2d1b4e] via-[#1f1848] to-[#17133a] p-3.5 shadow-xl"
       >
         <div class="min-w-0">
           <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300">
-            Step 1 &middot; Carnival Midway (10T / Play)
+            Carnival · 1T–10T
           </div>
           <div class="mt-0.5 truncate font-display text-sm font-extrabold text-white group-hover:text-amber-200">
-            Stacker (+120), Neon Claw &amp; Coin Dozer
+            Stacker, Claw &amp; Live Dozer
           </div>
-          <p class="mt-0.5 truncate text-xs text-indigo-200/80">
-            Earn tokens in 16 free games &amp; risk 10T for big jackpots
-          </p>
         </div>
-        <span class="btn-arcade-gold flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-          <Icon name="play-filled" class="h-4 w-4" />
+        <span class="btn-arcade-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+          <Icon name="play-filled" class="h-3.5 w-3.5" />
         </span>
       </a>
 
       <a
         href="/prizes"
-        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-pink-400/35 bg-gradient-to-br from-[#35184d] via-[#22174c] to-[#17133a] p-4 shadow-xl"
+        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-pink-400/35 bg-gradient-to-br from-[#35184d] via-[#22174c] to-[#17133a] p-3.5 shadow-xl"
       >
         <div class="min-w-0">
           <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-pink-300">
-            Step 2 &middot; Holo-Glass &amp; Lotto Wheel
+            Vending &amp; Lotto
           </div>
           <div class="mt-0.5 truncate font-display text-sm font-extrabold text-white group-hover:text-pink-200">
-            Vending Machine + 25T Lotto Tumbler
+            Holo-Glass &amp; 25T Wheel
           </div>
-          <p class="mt-0.5 truncate text-xs text-indigo-200/80">
-            Tap your card or spin the Lotto Ball Wheel for surprises!
-          </p>
         </div>
-        <span class="btn-arcade-pink flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+        <span class="btn-arcade-pink flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
           <Icon name="gift" class="h-4 w-4" />
         </span>
       </a>
 
       <a
         href="/world"
-        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/35 bg-gradient-to-br from-[#14334b] via-[#19204c] to-[#17133a] p-4 shadow-xl"
+        class="arcade-card group flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/35 bg-gradient-to-br from-[#14334b] via-[#19204c] to-[#17133a] p-3.5 shadow-xl"
       >
         <div class="min-w-0">
           <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300">
-            Step 3 &middot; Living Sprite World
+            Sprite World
           </div>
           <div class="mt-0.5 truncate font-display text-sm font-extrabold text-white group-hover:text-emerald-200">
-            Personalities, Stories &amp; 4 Biomes
+            4 Biomes, Toys &amp; Chat
           </div>
-          <p class="mt-0.5 truncate text-xs text-indigo-200/80">
-            Pranks, snack picnics, rival duels &amp; Favorite Item gifts
-          </p>
         </div>
-        <span class="btn-arcade-mint flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+        <span class="btn-arcade-mint flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
           <Icon name="sparkles" class="h-4 w-4" />
         </span>
       </a>
@@ -318,8 +300,8 @@ const runnerUps = RUNNER_UP_SLUGS
                 </a>
               </h3>
 
-              <p class="mt-2.5 text-sm leading-relaxed text-slate-300">
-                {spotlightGame.data.tagline} Drop straight into a live 40-player fantasy arena right inside your tab &mdash; loot spell combos, claim mounts, and outlast the shrinking storm with zero client downloads.
+              <p class="mt-2 text-sm text-indigo-100/85">
+                {spotlightGame.data.tagline}
               </p>
 
               <div class="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-300">

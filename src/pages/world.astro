@@ -6,37 +6,22 @@ import Icon from '../components/Icon.astro';
 ---
 
 <BaseLayout
-  title="Sprite World — Your Living Interactive Sanctuary"
-  description="Only the sprites you earn live in your Sprite World! Drag companions onto arcade cabinets, DJ decks, clam trampolines, and campfires, toss a beach ball, and hunt all 3,600 living sprites."
+  title="Sprite World — Living Interactive Sanctuary"
+  description="Your living sprites walk, blink, talk, play with toys, and hang out across 4 interactive biomes."
 >
-  <section class="mb-5 flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/45 bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-200">
-        <Icon name="sparkles" class="h-3.5 w-3.5" />
-        <span>Earned-Only Living Sanctuary &middot; 4 Interactive Biomes</span>
-      </div>
-      <h1 class="mt-2 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-        Sprite <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-300 bg-clip-text text-transparent">World</span>
-      </h1>
-      <p class="mt-1.5 text-sm text-indigo-100/80">
-        Every companion you discover moves right in &mdash; drag them onto DJ decks, clam trampolines, or campfires, toss a beach ball, and catch thank-you coins.
-      </p>
-    </div>
+  <section class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+      Sprite <span class="bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-300 bg-clip-text text-transparent">World</span>
+    </h1>
 
-    <div class="flex flex-wrap items-center gap-2.5">
-      <a
-        href="/prizes"
-        class="btn-arcade btn-arcade-gold rounded-xl px-4 py-2.5 text-xs"
-      >
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="/prizes" class="btn-arcade btn-arcade-gold rounded-xl px-4 py-2 text-xs">
         <Icon name="gift" class="h-3.5 w-3.5" />
-        <span>Mystery Vending</span>
+        <span>Vending &amp; Lotto</span>
       </a>
-      <a
-        href="/play"
-        class="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2.5 text-xs"
-      >
+      <a href="/play" class="btn-arcade btn-arcade-indigo rounded-xl px-4 py-2 text-xs">
         <Icon name="play-filled" class="h-3 w-3 text-emerald-300" />
-        <span>Carnival &amp; Arcade</span>
+        <span>Arcade</span>
       </a>
     </div>
   </section>
@@ -44,6 +29,6 @@ import Icon from '../components/Icon.astro';
   <SpriteWorldHabitat client:load />
 
   <div class="mt-6">
-    <WeeklyDropBanner client:load />
+    <WeeklyDropBanner client:load compact />
   </div>
 </BaseLayout>
