@@ -70,10 +70,11 @@ export default function GameLeaderboard({
     function onMessage(event: MessageEvent) {
       if (event.origin !== window.location.origin) return;
       const data = event.data as
-        | { type?: string; gameId?: string; score?: number }
+        | { type?: string; gameId?: string; score?: number; preferDaily?: boolean }
         | null;
       if (!data || data.type !== 'VIBEARCADE_SCORE') return;
       if (data.gameId && data.gameId !== gameId) return;
+      if (data.preferDaily) setScope('daily');
       const numeric = Math.floor(Number(data.score) || 0);
       if (numeric > 0) {
         setPendingScore((prev) => (prev && prev > numeric ? prev : numeric));

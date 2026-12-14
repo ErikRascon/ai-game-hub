@@ -10,12 +10,19 @@ export type SfxId =
   | 'campfire'
   | 'portal'
   | 'shot'
+  | 'turret_fire'
   | 'hit'
+  | 'barricade_hit'
   | 'build'
   | 'rescue'
-  | 'boss_alert';
+  | 'night_siren'
+  | 'boss_alert'
+  | 'boss_roar'
+  | 'dawn_fanfare'
+  | 'select_ring'
+  | 'daily_claim';
 
-export type AmbientSceneId = 'park' | 'starship';
+export type AmbientSceneId = 'park' | 'starship' | 'outpost';
 
 export interface AudioPrefs {
   sfxEnabled: boolean;
@@ -142,7 +149,7 @@ function encodeMonoWavBlobUrl(samples: Float32Array, sampleRate: number): string
   return url;
 }
 
-function buildAmbientHowl(kind: 'park' | 'starship' | 'weather'): Howl | null {
+function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'weather'): Howl | null {
   if (typeof window === 'undefined' || typeof URL === 'undefined') return null;
   const key = `ambient_${kind}`;
   const existing = howlRegistry.get(key);
@@ -177,6 +184,13 @@ function buildAmbientHowl(kind: 'park' | 'starship' | 'weather'): Howl | null {
       const air = (Math.random() * 2 - 1) * 0.032;
       lp = lp * 0.96 + air * 0.04;
       buf[i] = (sub + hum + fifth + shimmer) * (0.82 + 0.18 * Math.cos(phase)) + lp;
+    } else if (kind === 'outpost') {
+      // Tense dark sci-fi outpost perimeter wind + deep radar sub-pulse
+      const sub = Math.sin(2 * Math.PI * 48.0 * t) * 0.25 * (0.65 + 0.35 * Math.sin(phase * 2));
+      const drone = Math.sin(2 * Math.PI * 96.0 * t + 0.5) * 0.1;
+      const wind = (Math.random() * 2 - 1) * 0.08;
+      lp = lp * 0.92 + wind * 0.08;
+      buf[i] = (sub + drone) * swell + lp * (0.75 + 0.25 * Math.cos(phase));
     } else {
       // Soft filtered rain / wind noise bed
       const white = Math.random() * 2 - 1;
@@ -199,33 +213,36 @@ function buildAmbientHowl(kind: 'park' | 'starship' | 'weather'): Howl | null {
 function syncAmbientPlayback(prefs: AudioPrefs) {
   const park = howlRegistry.get('ambient_park');
   const ship = howlRegistry.get('ambient_starship');
+  const outpost = howlRegistry.get('ambient_outpost');
   const weather = howlRegistry.get('ambient_weather');
   const baseVol = Math.min(0.32, 0.22 * prefs.masterVolume);
 
   if (!prefs.musicEnabled || !desiredAmbientScene) {
     park?.fade(park.volume(), 0, 400);
     ship?.fade(ship.volume(), 0, 400);
+    outpost?.fade(outpost.volume(), 0, 400);
     weather?.fade(weather.volume(), 0, 400);
     return;
   }
 
-  if (desiredAmbientScene === 'park') {
-    ship?.fade(ship.volume(), 0, 650);
-    if (park) {
-      if (!park.playing()) park.play();
-      park.fade(park.volume(), baseVol, 700);
-    }
-  } else {
-    park?.fade(park.volume(), 0, 650);
-    if (ship) {
-      if (!ship.playing()) ship.play();
-      ship.fade(ship.volume(), baseVol, 700);
+  const scenes: Array<[AmbientSceneId, Howl | undefined]> = [
+    ['park', park],
+    ['starship', ship],
+    ['outpost', outpost],
+  ];
+  for (const [id, h] of scenes) {
+    if (!h) continue;
+    if (desiredAmbientScene === id) {
+      if (!h.playing()) h.play();
+      h.fade(h.volume(), baseVol, 650);
+    } else {
+      h.fade(h.volume(), 0, 550);
     }
   }
 
   if (weather) {
-    const targetW = weatherBedActive ? baseVol * 0.72 : 0;
-    if (weatherBedActive && !weather.playing()) weather.play();
+    const targetW = weatherBedActive && desiredAmbientScene !== 'outpost' ? baseVol * 0.72 : 0;
+    if (targetW > 0 && !weather.playing()) weather.play();
     weather.fade(weather.volume(), targetW, 750);
   }
 }
@@ -239,8 +256,7 @@ export function startAmbientScene(scene: AmbientSceneId): void {
   const activate = () => {
     const p = readAudioPrefs();
     if (!p.musicEnabled || !desiredAmbientScene) return;
-    buildAmbientHowl('park');
-    buildAmbientHowl('starship');
+    buildAmbientHowl(desiredAmbientScene);
     buildAmbientHowl('weather');
     activeAmbientScene = desiredAmbientScene;
     syncAmbientPlayback(p);
@@ -275,7 +291,7 @@ export function stopAmbientAudio(): void {
   desiredAmbientScene = null;
   activeAmbientScene = null;
   weatherBedActive = false;
-  for (const key of ['ambient_park', 'ambient_starship', 'ambient_weather']) {
+  for (const key of ['ambient_park', 'ambient_starship', 'ambient_outpost', 'ambient_weather']) {
     const h = howlRegistry.get(key);
     if (h) {
       h.fade(h.volume(), 0, 350);
@@ -389,10 +405,16 @@ export function playSfx(id: SfxId, volumeScale = 1): void {
       playSynthTone(ctx, 783.99, 1318.5, 0.34, 'sine', vol * 0.82, 0.13);
       break;
     case 'shot':
-      playSynthTone(ctx, 620 * pitchJitter, 160 * pitchJitter, 0.085, 'sawtooth', vol * 0.7);
+      playSynthTone(ctx, 560 * pitchJitter, 180 * pitchJitter, 0.08, 'sawtooth', vol * 0.6);
+      break;
+    case 'turret_fire':
+      playSynthTone(ctx, 780 * pitchJitter, 310 * pitchJitter, 0.065, 'triangle', vol * 0.48);
       break;
     case 'hit':
-      playSynthTone(ctx, 240 * pitchJitter, 95 * pitchJitter, 0.07, 'square', vol * 0.65);
+      playSynthTone(ctx, 240 * pitchJitter, 95 * pitchJitter, 0.07, 'square', vol * 0.55);
+      break;
+    case 'barricade_hit':
+      playSynthTone(ctx, 165 * pitchJitter, 72 * pitchJitter, 0.11, 'square', vol * 0.62);
       break;
     case 'build':
       playSynthTone(ctx, 320 * pitchJitter, 520 * pitchJitter, 0.1, 'triangle', vol * 0.8);
@@ -402,9 +424,27 @@ export function playSfx(id: SfxId, volumeScale = 1): void {
       playSynthTone(ctx, 523.25, 659.25, 0.11, 'triangle', vol * 0.85);
       playSynthTone(ctx, 659.25, 1046.5, 0.18, 'sine', vol * 0.85, 0.09);
       break;
+    case 'night_siren':
+      playSynthTone(ctx, 260, 420, 0.28, 'sawtooth', vol * 0.65);
+      playSynthTone(ctx, 420, 190, 0.36, 'sawtooth', vol * 0.6, 0.26);
+      break;
     case 'boss_alert':
-      playSynthTone(ctx, 140, 110, 0.28, 'sawtooth', vol);
-      playSynthTone(ctx, 110, 72, 0.36, 'sawtooth', vol, 0.22);
+    case 'boss_roar':
+      playSynthTone(ctx, 140, 88, 0.32, 'sawtooth', vol * 0.95);
+      playSynthTone(ctx, 105, 58, 0.44, 'sawtooth', vol * 0.95, 0.18);
+      break;
+    case 'dawn_fanfare':
+      playSynthTone(ctx, 523.25, 659.25, 0.16, 'triangle', vol * 0.78);
+      playSynthTone(ctx, 659.25, 783.99, 0.18, 'triangle', vol * 0.78, 0.11);
+      playSynthTone(ctx, 783.99, 1046.5, 0.32, 'sine', vol * 0.82, 0.22);
+      break;
+    case 'select_ring':
+      playSynthTone(ctx, 620 * pitchJitter, 940 * pitchJitter, 0.095, 'sine', vol * 0.52);
+      break;
+    case 'daily_claim':
+      playSynthTone(ctx, 523.25, 783.99, 0.14, 'triangle', vol * 0.85);
+      playSynthTone(ctx, 659.25, 1046.5, 0.18, 'triangle', vol * 0.85, 0.09);
+      playSynthTone(ctx, 1046.5, 1318.5, 0.28, 'sine', vol * 0.82, 0.18);
       break;
   }
 }

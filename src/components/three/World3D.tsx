@@ -26,12 +26,19 @@ import {
  * bring the HD-2D diorama to life!
  */
 
+export interface World3DClickRing {
+  x: number;
+  z: number;
+  color: string;
+  born: number;
+}
+
 export interface World3DControl {
   backdrop: HTMLCanvasElement;
   floorCanvas: HTMLCanvasElement;
   isFloorDirty(): boolean;
   clearFloorDirty(): void;
-  getView(): { w: number; h: number; camX: number };
+  getView(): { w: number; h: number; camX: number; zoom: number };
   getLayout(): WorldLayout;
   getSim(): WorldSimState;
   getActors(): SimActor[];
@@ -43,6 +50,7 @@ export interface World3DControl {
     dragId: string | null;
     selectedId: string | null;
     hoveredPortal: string | null;
+    clickRing: World3DClickRing | null;
   };
 }
 
@@ -55,7 +63,7 @@ interface Props {
 const POOL_LIGHTS = 8;
 
 // -----------------------------------------------------------------------------
-// Oblique Orthographic Camera Rig (1:1 pixel match with simulation space)
+// Oblique Orthographic Camera Rig (1:1 pixel match + smooth zoom & subtle tilt)
 // -----------------------------------------------------------------------------
 function ObliqueRig({ ctl }: { ctl: World3DControl }) {
   const { camera, size } = useThree();
@@ -71,12 +79,17 @@ function ObliqueRig({ ctl }: { ctl: World3DControl }) {
     const view = ctl.getView();
     const w = Math.max(1, size.width);
     const h = Math.max(1, size.height);
+    const z = Math.max(0.85, Math.min(1.85, view.zoom || 1));
+    // Anchor zoom right in the heart of the walkable ground plane (72% H) so sprites stay framed!
+    const pivotY = h * 0.72;
+    // Subtle diorama tilt shift when zooming closer for tactile 3D presence
+    const tilt = 1 + (z - 1) * 0.14;
     const zMin = -420;
     const zMax = h + 720;
     const range = zMax - zMin;
     camera.projectionMatrix.set(
-      2 / w, 0, 0, (-2 * view.camX) / w - 1,
-      0, 2 / h, -2 / h, 1,
+      (2 * z) / w, 0, 0, (-2 * z * view.camX) / w - z,
+      0, (2 * z * tilt) / h, (-2 * z) / h, 1 - (2 * pivotY * (1 - z)) / h,
       0, 0, -2 / range, 1 + (2 * zMin) / range,
       0, 0, 0, 1
     );
@@ -103,14 +116,16 @@ function SkyBackdrop({ ctl }: { ctl: World3DControl }) {
   }, [ctl]);
 
   useFrame(() => {
-    const { camX } = ctl.getView();
+    const { camX, zoom } = ctl.getView();
     const layout = ctl.getLayout();
     const mesh = meshRef.current;
     if (mesh) {
       const vw = Math.max(1, size.width);
-      const skyH = layout.horizonY + 14;
-      const skyW = vw + 24;
-      // Place upright right behind horizonZ so Y in [0, skyH] maps to screenY in [horizonY, -14]!
+      const z = Math.max(0.85, zoom || 1);
+      const topPad = 140;
+      const skyH = layout.horizonY + 14 + topPad;
+      const skyW = vw / Math.min(1, z) + 80;
+      // Cover Y in [0, layout.horizonY + 14 + topPad] so zooming out never reveals a top seam!
       mesh.position.set(camX + vw * 0.5, skyH * 0.5, layout.horizonY - 8);
       mesh.scale.set(skyW, skyH, 1);
     }
@@ -168,7 +183,7 @@ function LitGroundPlane({ ctl }: { ctl: World3DControl }) {
     }
   });
 
-  const floorH = Math.max(80, dims.h - dims.horizonY + 28);
+  const floorH = Math.max(80, dims.h - dims.horizonY + 160);
   const centerZ = dims.horizonY + floorH * 0.5;
   const isShip = dims.biome === 'starship';
 
@@ -1355,6 +1370,71 @@ function ActorLayer({ ctl }: { ctl: World3DControl }) {
   );
 }
 
+// -----------------------------------------------------------------------------
+// Interactive 3D Click Selection Ring (Blooming ripple on sprites/fires/portals)
+// -----------------------------------------------------------------------------
+function ClickPulseRing3D({ ctl }: { ctl: World3DControl }) {
+  const outerRef = useRef<THREE.Mesh>(null);
+  const innerRef = useRef<THREE.Mesh>(null);
+  const outerMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const innerMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const tmpCol = useMemo(() => new THREE.Color(), []);
+
+  useFrame(() => {
+    const flags = ctl.getFlags();
+    const ring = flags.clickRing;
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+    if (!ring) {
+      outer.visible = false;
+      inner.visible = false;
+      return;
+    }
+    const age = flags.elapsed - ring.born;
+    const dur = 0.78;
+    if (age < 0 || age > dur) {
+      outer.visible = false;
+      inner.visible = false;
+      return;
+    }
+    const p = age / dur;
+    const ease = 1 - Math.pow(1 - p, 3);
+    const rOuter = 16 + ease * 62;
+    const rInner = 10 + ease * 36;
+
+    outer.visible = true;
+    inner.visible = true;
+    outer.position.set(ring.x, 1.8, ring.z);
+    inner.position.set(ring.x, 2.0, ring.z);
+    outer.scale.set(rOuter, rOuter * 0.34, 1);
+    inner.scale.set(rInner, rInner * 0.34, 1);
+
+    tmpCol.set(ring.color || '#22d3ee').multiplyScalar(2.1);
+    if (outerMatRef.current) {
+      outerMatRef.current.color.copy(tmpCol);
+      outerMatRef.current.opacity = (1 - p) * 0.92;
+    }
+    if (innerMatRef.current) {
+      innerMatRef.current.color.copy(tmpCol);
+      innerMatRef.current.opacity = Math.max(0, (1 - p * 1.25) * 0.85);
+    }
+  });
+
+  return (
+    <>
+      <mesh ref={outerRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2}>
+        <ringGeometry args={[0.78, 1.0, 36]} />
+        <meshBasicMaterial ref={outerMatRef} color={[0.4, 2.0, 2.3]} transparent opacity={0.9} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh ref={innerRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2}>
+        <ringGeometry args={[0.7, 0.96, 32]} />
+        <meshBasicMaterial ref={innerMatRef} color={[1.0, 2.2, 2.4]} transparent opacity={0.8} depthWrite={false} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
 function ReadySignal({ onReady }: { onReady: () => void }) {
   const done = useRef(0);
   const fired = useRef(false);
@@ -1395,6 +1475,7 @@ export default function World3D({ ctl, quality, onReady }: Props) {
       <LitGroundPlane ctl={ctl} />
       <LightRig ctl={ctl} quality={quality} />
       <Props3D ctl={ctl} />
+      <ClickPulseRing3D ctl={ctl} />
       <ActorLayer ctl={ctl} />
       <ReadySignal onReady={onReady} />
       {quality === 'high' && (

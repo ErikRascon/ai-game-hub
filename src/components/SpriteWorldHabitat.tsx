@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Calendar,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,6 +12,7 @@ import {
   Cookie,
   Crosshair,
   Eye,
+  Film,
   Flame,
   Gamepad2,
   Gift,
@@ -19,9 +21,11 @@ import {
   Maximize2,
   Megaphone,
   Menu,
+  Minus,
   Moon,
   Music,
   PartyPopper,
+  Plus,
   Rocket,
   Shirt,
   Snowflake,
@@ -57,6 +61,7 @@ import {
   ECONOMY_EVENT,
   WORLD_TICKER_EVENT,
   consumeSupply,
+  getDailyCheckInStatus,
   getPlayerLevel,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
@@ -117,12 +122,13 @@ import {
   saveGfxQuality,
   type GfxQuality,
 } from '../lib/gfxPrefs';
-import type { World3DControl } from './three/World3D';
+import type { World3DClickRing, World3DControl } from './three/World3D';
 import SpriteAvatar from './SpriteAvatar';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 import LootBoxModal from './LootBoxModal';
 import GameTheaterModal from './GameTheaterModal';
 import HuntBountyPanel from './HuntBountyPanel';
+import DailyDropModal from './DailyDropModal';
 
 // Lazy-loaded HD-2D 3D Diorama so Three.js + R3F + Postprocessing never block initial paint!
 const World3D = lazy(() => import('./three/World3D'));
@@ -205,10 +211,13 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   const [lootBoxOpen, setLootBoxOpen] = useState(false);
   const [theaterGame, setTheaterGame] = useState<WorldPortalId | null>(null);
   const [bountiesOpen, setBountiesOpen] = useState(false);
+  const [dailyDropOpen, setDailyDropOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toysOpen, setToysOpen] = useState(false);
   const [expeditionsOpen, setExpeditionsOpen] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(true);
+  const [cineCam, setCineCam] = useState(false);
+  const [zoomDisplay, setZoomDisplay] = useState(100);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>({ sfxEnabled: true, musicEnabled: true, masterVolume: 0.72 });
   const [gfxQuality, setGfxQuality] = useState<GfxQuality>('high');
   const [webglOk, setWebglOk] = useState(false);
@@ -258,6 +267,13 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
   const cameraXRef = useRef<number>(920);
   const targetCameraXRef = useRef<number>(920);
+  const zoomRef = useRef<number>(1);
+  const targetZoomRef = useRef<number>(1);
+  const cineCamRef = useRef<boolean>(false);
+  const cineTimerRef = useRef<number>(0);
+  const clickRingRef = useRef<World3DClickRing | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchDistRef = useRef<number | null>(null);
   const hoveredPortalRef = useRef<WorldPortalId | null>(null);
   const panRef = useRef<{ active: boolean; startClientX: number; startCamX: number; moved: boolean }>({
     active: false,
@@ -328,7 +344,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       floorCanvas: floorCanvasRef.current,
       isFloorDirty: () => floorDirtyRef.current,
       clearFloorDirty: () => { floorDirtyRef.current = false; },
-      getView: () => ({ w: viewSizeRef.current.w, h: viewSizeRef.current.h, camX: cameraXRef.current }),
+      getView: () => ({ w: viewSizeRef.current.w, h: viewSizeRef.current.h, camX: cameraXRef.current, zoom: zoomRef.current }),
       getLayout: () => layoutRef.current,
       getSim: () => simRef.current,
       getActors: () => actorsRef.current,
@@ -340,6 +356,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         dragId: dragRef.current.moved ? dragRef.current.actorId : null,
         selectedId: selectedIdRef.current,
         hoveredPortal: hoveredPortalRef.current,
+        clickRing: clickRingRef.current,
       }),
     };
   }, []);
@@ -350,6 +367,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   laserModeRef.current = laserMode;
   selectedIdRef.current = selectedSprite?.id ?? null;
   followRef.current = followSelected;
+  cineCamRef.current = cineCam;
   economyRef.current = economy;
   hoveredPortalRef.current = hoveredPortal;
 
@@ -416,9 +434,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   }, [heroMode]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || theaterGame) return;
     startAmbientScene(biome === 'starship' ? 'starship' : 'park');
-  }, [biome, hydrated]);
+  }, [biome, hydrated, theaterGame]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -478,6 +496,62 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   }, [wallet, hydrated]);
 
   const isFreeStarterEligible = hydrated && canClaimFreeStarter(wallet);
+  const dailyStatus = useMemo(
+    () => (hydrated ? getDailyCheckInStatus(economy) : null),
+    [economy, hydrated]
+  );
+
+  const MIN_ZOOM = 0.88;
+  const MAX_ZOOM = 1.8;
+
+  function clampCamX(camX: number, w: number, z: number): number {
+    const halfSpan = (w * 0.5) / Math.max(0.5, z);
+    const minCenter = Math.min(WORLD_WIDTH * 0.5, halfSpan);
+    const maxCenter = Math.max(WORLD_WIDTH * 0.5, WORLD_WIDTH - halfSpan);
+    return Math.max(minCenter - w * 0.5, Math.min(maxCenter - w * 0.5, camX));
+  }
+
+  function screenToWorld(screenX: number, screenY: number, w: number, h: number): { worldX: number; worldY: number } {
+    const z = zoomRef.current || 1;
+    const pivotX = w * 0.5;
+    const pivotY = h * 0.72;
+    return {
+      worldX: (screenX - pivotX) / z + pivotX + cameraXRef.current,
+      worldY: (screenY - pivotY) / z + pivotY,
+    };
+  }
+
+  function setZoomTarget(nextZoom: number) {
+    const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+    targetZoomRef.current = clamped;
+    setZoomDisplay(Math.round(clamped * 100));
+    const viewW = canvasRef.current?.clientWidth || viewSizeRef.current.w || 1040;
+    targetCameraXRef.current = clampCamX(targetCameraXRef.current, viewW, clamped);
+  }
+
+  function triggerClickRing(x: number, z: number, color: string, focusCam = true) {
+    clickRingRef.current = { x, z, color, born: elapsedRef.current };
+    if (focusCam) {
+      const viewW = canvasRef.current?.clientWidth || viewSizeRef.current.w || 1040;
+      targetCameraXRef.current = clampCamX(x - viewW * 0.5, viewW, targetZoomRef.current);
+    }
+  }
+
+  function toggleCineCam() {
+    setCineCam((prev) => {
+      const next = !prev;
+      cineCamRef.current = next;
+      if (next) {
+        setFollowSelected(false);
+        cineTimerRef.current = 0.1;
+        setLiveTicker('🎬 Cine Cam ON — gliding between live Sanctuary events!');
+      } else {
+        setLiveTicker('🎬 Cine Cam OFF — manual camera control active.');
+      }
+      playSfx('ui_tab');
+      return next;
+    });
+  }
   const totalUnopenedBoxes = getTotalUnopenedBoxes(economy);
   const hasClaimableBounty = Boolean(
     economy?.activeBounties.some((b) => {
@@ -612,9 +686,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     const z = getWorldZones(biomeRef.current).find((item) => item.id === zone);
     if (!z) return;
     setFollowSelected(false);
+    setCineCam(false);
     const viewW = canvasRef.current?.clientWidth || 1040;
-    const maxCam = Math.max(0, WORLD_WIDTH - viewW);
-    targetCameraXRef.current = Math.max(0, Math.min(maxCam, z.focusX - viewW * 0.5));
+    targetCameraXRef.current = clampCamX(z.focusX - viewW * 0.5, viewW, targetZoomRef.current);
     setActiveZone(zone);
   }
 
@@ -796,10 +870,21 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger touch pinch-to-zoom!
+    if (activePointersRef.current.size === 2) {
+      panRef.current.active = false;
+      dragRef.current.actorId = null;
+      setCineCam(false);
+      setFollowSelected(false);
+      const pts = Array.from(activePointersRef.current.values());
+      pinchDistRef.current = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      return;
+    }
+
     const rect = canvas.getBoundingClientRect();
-    const screenX = e.clientX - rect.left;
-    const worldX = screenX + cameraXRef.current;
-    const py = e.clientY - rect.top;
+    const { worldX, worldY: py } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
 
     setMenuOpen(false);
     setToysOpen(false);
@@ -810,10 +895,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       return;
     }
 
-    // 1. Click Diegetic World Portal -> Launch Flagship Game in Theater Overlay!
+    // 1. Click Diegetic World Portal -> 3D selection ring + Launch Flagship Game in Theater Overlay!
     const portalHit = hitTestPortal(worldX, py, rect.height);
     if (portalHit) {
-      playChirp(5, 'triangle');
+      const portalObj = getWorldPortals(biomeRef.current).find((p) => p.id === portalHit);
+      if (portalObj) {
+        triggerClickRing(portalObj.x, portalObj.ny * rect.height, portalObj.accent, true);
+      }
+      playSfx('portal');
       setTheaterGame(portalHit);
       return;
     }
@@ -831,6 +920,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         },
       })
     ) {
+      triggerClickRing(worldX, Math.max(layoutRef.current.minY, Math.min(layoutRef.current.maxY, py)), '#f43f5e', false);
       return;
     }
 
@@ -850,7 +940,24 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       }
     }
 
-    // 4. Hit-test Sprites (inspect / drag)
+    // 4. Click Campfire / Plasma Hearth -> Stoke flames + 3D pulse ring + smooth focus!
+    for (const cf of simRef.current.campfires) {
+      if (Math.hypot(worldX - cf.x, py - cf.y) <= 44) {
+        cf.life = Math.max(cf.life, 42);
+        setCineCam(false);
+        triggerClickRing(cf.x, cf.y, biomeRef.current === 'starship' ? '#38bdf8' : '#fb923c', true);
+        spawnBurst(cf.x, cf.y - 18, biomeRef.current === 'starship' ? '#38bdf8' : '#fb923c', '🔥 STOKED!');
+        playSfx('campfire');
+        setLiveTicker(
+          biomeRef.current === 'starship'
+            ? '⚡ Boosted the Plasma Hearth — thermal aura refreshed!'
+            : '🔥 Stoked the Sanctuary campfire — extra warmth radiating!'
+        );
+        return;
+      }
+    }
+
+    // 5. Hit-test Sprites (inspect / drag)
     const sorted = [...actorsRef.current].sort((a, b) => b.y - a.y);
     for (const actor of sorted) {
       if (Math.hypot(worldX - actor.x, py - (actor.y - actor.hopHeight - actor.size * 0.36)) <= actor.size * 0.58) {
@@ -860,7 +967,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       }
     }
 
-    // 5. Start Click-and-Drag Camera Pan
+    // 6. Start Click-and-Drag Camera Pan
     canvas.setPointerCapture?.(e.pointerId);
     panRef.current = { active: true, startClientX: e.clientX, startCamX: cameraXRef.current, moved: false };
   }
@@ -868,9 +975,24 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Two-finger pinch zoom gesture
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchDistRef.current && pinchDistRef.current > 10 && dist > 10) {
+        const ratio = dist / pinchDistRef.current;
+        setZoomTarget(targetZoomRef.current * ratio);
+      }
+      pinchDistRef.current = dist;
+      return;
+    }
+
     const rect = canvas.getBoundingClientRect();
-    const worldX = e.clientX - rect.left + cameraXRef.current;
-    const py = e.clientY - rect.top;
+    const { worldX, worldY: py } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
 
     if (laserModeRef.current) {
       laserPosRef.current = { x: worldX, y: py, visible: true };
@@ -878,12 +1000,12 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     }
 
     if (panRef.current.active) {
-      const delta = panRef.current.startClientX - e.clientX;
+      const delta = (panRef.current.startClientX - e.clientX) / Math.max(0.5, zoomRef.current);
       if (Math.abs(delta) > 5) {
         panRef.current.moved = true;
         setFollowSelected(false);
-        const maxCam = Math.max(0, WORLD_WIDTH - canvas.clientWidth);
-        const nextCam = Math.max(0, Math.min(maxCam, panRef.current.startCamX + delta));
+        setCineCam(false);
+        const nextCam = clampCamX(panRef.current.startCamX + delta, canvas.clientWidth, zoomRef.current);
         cameraXRef.current = nextCam;
         targetCameraXRef.current = nextCam;
       }
@@ -907,6 +1029,10 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchDistRef.current = null;
+    }
     const canvas = canvasRef.current;
     if (canvas) { try { canvas.releasePointerCapture?.(e.pointerId); } catch {} }
 
@@ -915,7 +1041,8 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       panRef.current.active = false; panRef.current.moved = false;
       if (!wasPan && canvas) {
         const rect = canvas.getBoundingClientRect();
-        dropTreatAt(e.clientX - rect.left + cameraXRef.current, Math.max(rect.height * 0.38, Math.min(rect.height - 28, e.clientY - rect.top)));
+        const { worldX, worldY } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+        dropTreatAt(worldX, Math.max(rect.height * 0.38, Math.min(rect.height - 28, worldY)));
       }
       return;
     }
@@ -931,8 +1058,10 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     const layout = computeWorldLayout(canvas.clientHeight || 600, biomeRef.current);
     if (!wasMoved) {
       if (actor.state !== 'tree_perch') actor.hopVel = Math.max(actor.hopVel, 140);
+      setCineCam(false);
+      triggerClickRing(actor.x, actor.y, actor.sprite.color || '#22d3ee', true);
       spawnBurst(actor.x, actor.y - actor.size * 0.45, actor.sprite.color, '♥');
-      playChirp();
+      playSfx('select_ring');
       setSelectedSprite(actor.sprite);
       setSelectedIsNeighbor(actor.isNeighbor);
       setInspectSnap({
@@ -969,14 +1098,19 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   }
 
   function handleCanvasWheel(e: React.WheelEvent<HTMLCanvasElement>) {
+    e.preventDefault();
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
-      e.preventDefault();
       setFollowSelected(false);
+      setCineCam(false);
       const viewW = canvasRef.current?.clientWidth || 1040;
-      const maxCam = Math.max(0, WORLD_WIDTH - viewW);
-      const delta = Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY;
-      targetCameraXRef.current = Math.max(0, Math.min(maxCam, targetCameraXRef.current + delta));
+      const delta = (Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY) / Math.max(0.5, zoomRef.current);
+      targetCameraXRef.current = clampCamX(targetCameraXRef.current + delta, viewW, targetZoomRef.current);
+      return;
     }
+    // Smooth tactile mouse-wheel zoom!
+    setCineCam(false);
+    const factor = e.deltaY < 0 ? 1.09 : 0.91;
+    setZoomTarget(targetZoomRef.current * factor);
   }
 
   function handleMinimapClick(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -986,8 +1120,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     const rect = mm.getBoundingClientRect();
     const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     setFollowSelected(false);
+    setCineCam(false);
     const viewW = canvas.clientWidth || 1040;
-    targetCameraXRef.current = Math.max(0, Math.min(Math.max(0, WORLD_WIDTH - viewW), frac * WORLD_WIDTH - viewW * 0.5));
+    targetCameraXRef.current = clampCamX(frac * WORLD_WIDTH - viewW * 0.5, viewW, targetZoomRef.current);
   }
 
   // =========================================================================
@@ -1029,12 +1164,12 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
       if (isShip) {
         // ========== STARSHIP ODYSSEY: PANORAMIC DEEP-SPACE VIEWPORTS ==========
-        const spaceBg = ctx!.createLinearGradient(0, 0, 0, horizonY);
+        const spaceBg = ctx!.createLinearGradient(0, -150, 0, horizonY);
         spaceBg.addColorStop(0, '#050414');
         spaceBg.addColorStop(0.55, '#120a33');
         spaceBg.addColorStop(1, '#1c1147');
         ctx!.fillStyle = spaceBg;
-        ctx!.fillRect(0, 0, w, horizonY + 8);
+        ctx!.fillRect(0, -150, w, horizonY + 158);
 
         // Slow-Drifting Colorful Nebulae (0.08x parallax)
         const nebX1 = (((360 - camX * 0.08 + t * 4) % (w + 420)) + (w + 420)) % (w + 420) - 210;
@@ -1110,8 +1245,8 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         for (let rx = ribOff - 40; rx < w + 280; rx += 280) {
           ctx!.fillStyle = '#1b223d';
           ctx!.beginPath();
-          ctx!.moveTo(rx - 14, 0);
-          ctx!.lineTo(rx + 14, 0);
+          ctx!.moveTo(rx - 14, -150);
+          ctx!.lineTo(rx + 14, -150);
           ctx!.lineTo(rx + 26, horizonY - 20);
           ctx!.lineTo(rx - 26, horizonY - 20);
           ctx!.closePath();
@@ -1125,11 +1260,12 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
       // ========== VIBE PARK: DAY -> SUNSET -> NIGHT -> DAWN SKY & PARALLAX MOUNTAINS ==========
       const tod = getTimeOfDayInfo(sim.timeOfDay);
-      const sky = ctx!.createLinearGradient(0, 0, 0, horizonY + 12);
+      const sky = ctx!.createLinearGradient(0, -150, 0, horizonY + 12);
       sky.addColorStop(0, tod.skyTop);
+      sky.addColorStop(0.28, tod.skyTop);
       sky.addColorStop(1, tod.skyMid);
       ctx!.fillStyle = sky;
-      ctx!.fillRect(0, 0, w, horizonY + 12);
+      ctx!.fillRect(0, -150, w, horizonY + 162);
 
       // Twinkling Stars at Sunset / Night / Dawn
       if (tod.starAlpha > 0.02) {
@@ -1265,7 +1401,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
     function drawFloorSurface(layout: WorldLayout, t: number, sim: WorldSimState, viewW: number, camX: number) {
       const { h, horizonY, pond, turf, pavement } = layout;
-      const floorEnd = h + 36;
+      const floorEnd = h + 160;
       const isShip = layout.biome === 'starship';
 
       if (isShip) {
@@ -1477,11 +1613,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         mctx.fill();
       }
 
-      const vx = (camX / WORLD_WIDTH) * mw;
-      const vw = Math.min(mw, (viewW / WORLD_WIDTH) * mw);
+      const zCur = zoomRef.current || 1;
+      const visibleW = viewW / zCur;
+      const leftWorldX = camX + viewW * 0.5 - visibleW * 0.5;
+      const vx = Math.max(0, (leftWorldX / WORLD_WIDTH) * mw);
+      const vw = Math.min(mw - vx, (visibleW / WORLD_WIDTH) * mw);
       mctx.strokeStyle = '#38bdf8';
       mctx.lineWidth = 2;
-      mctx.strokeRect(vx + 1, 1, Math.max(14, vw - 2), mh - 2);
+      mctx.strokeRect(vx + 1, 1, Math.max(12, vw - 2), mh - 2);
     }
 
     function loop(now: number) {
@@ -1511,11 +1650,55 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       const actors = actorsRef.current;
       const dragId = dragRef.current.moved ? dragRef.current.actorId : null;
 
+      // Smooth Zoom & Cine Cam (Auto-Director) camera rig
+      zoomRef.current += (targetZoomRef.current - zoomRef.current) * Math.min(1, dt * 8.5);
+      const zoom = zoomRef.current;
+
       if (followRef.current && selectedIdRef.current) {
         const target = actors.find((a) => a.sprite.id === selectedIdRef.current);
-        if (target) targetCameraXRef.current = Math.max(0, Math.min(Math.max(0, WORLD_WIDTH - w), target.x - w * 0.5));
+        if (target) targetCameraXRef.current = clampCamX(target.x - w * 0.5, w, zoom);
+      } else if (cineCamRef.current && !panRef.current.active && !dragId) {
+        cineTimerRef.current -= dt;
+        if (cineTimerRef.current <= 0) {
+          let focusX = WORLD_WIDTH * 0.5;
+          let focusZoom = 1.18;
+          const sportEv = sim.events.find((e) => e.kind === 'pickup_sport');
+          const hangoutEv = sim.events.find((e) => e.kind === 'tv_console' || e.kind === 'boombox_jam');
+          const busyActor = actors.find(
+            (a) => a.state === 'mine_coins' || a.state === 'tree_perch' || a.state === 'hopscotch'
+          );
+          if (sim.ufo) {
+            focusX = sim.ufo.x;
+            focusZoom = 1.04;
+          } else if (sim.wildAnimal) {
+            focusX = sim.wildAnimal.x;
+            focusZoom = 1.24;
+          } else if (sportEv && sportEv.kind === 'pickup_sport') {
+            focusX = sportEv.cx;
+            focusZoom = 1.2;
+          } else if (hangoutEv && (hangoutEv.kind === 'tv_console' || hangoutEv.kind === 'boombox_jam')) {
+            focusX = hangoutEv.x;
+            focusZoom = 1.32;
+          } else if (busyActor) {
+            focusX = busyActor.x;
+            focusZoom = 1.26;
+          } else if (sim.campfires.length > 0) {
+            focusX = sim.campfires[0].x;
+            focusZoom = 1.2;
+          } else if (actors.length > 0) {
+            const pick = actors[Math.floor(elapsed * 0.2) % actors.length];
+            focusX = pick.x;
+            focusZoom = 1.22;
+          }
+          targetZoomRef.current = focusZoom;
+          setZoomDisplay(Math.round(focusZoom * 100));
+          targetCameraXRef.current = clampCamX(focusX - w * 0.5, w, focusZoom);
+          cineTimerRef.current = 7.2;
+        }
       }
-      cameraXRef.current += (targetCameraXRef.current - cameraXRef.current) * Math.min(1, dt * 8.5);
+      targetCameraXRef.current = clampCamX(targetCameraXRef.current, w, zoom);
+      cameraXRef.current += (targetCameraXRef.current - cameraXRef.current) * Math.min(1, dt * (cineCamRef.current ? 3.2 : 8.5));
+      cameraXRef.current = clampCamX(cameraXRef.current, w, zoom);
       const camX = cameraXRef.current;
 
       const externalToyActive =
@@ -1577,15 +1760,16 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       const use3DPass = world3dActiveRef.current;
 
       if (use3DPass) {
-        // 1A. Paint Parallax Sky & Horizon into fixed 1024x512 Backdrop Canvas for World3D!
+        // 1A. Paint Parallax Sky & Horizon into fixed 1024x512 Backdrop Canvas (with topPad for zoom-out!)
         const bc = backdropCanvasRef.current;
         if (bc) {
           const bctx = bc.getContext('2d');
           if (bctx) {
-            const skyH = Math.max(120, layout.horizonY + 14);
+            const topPad = 140;
+            const skyH = Math.max(120, layout.horizonY + 14) + topPad;
             ctx = bctx;
-            ctx.setTransform(bc.width / Math.max(1, w), 0, 0, bc.height / skyH, 0, 0);
-            ctx.clearRect(0, 0, w, skyH);
+            ctx.setTransform(bc.width / Math.max(1, w), 0, 0, bc.height / skyH, 0, topPad * (bc.height / skyH));
+            ctx.clearRect(0, -topPad, w, skyH);
             drawParallaxSkyAndHorizon(w, h, layout, camX, elapsed, sim);
           }
         }
@@ -1598,7 +1782,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           lastFloorSigRef.current = floorSig;
           const fctx = fc.getContext('2d');
           if (fctx) {
-            const bandH = Math.max(80, h - layout.horizonY + 28);
+            const bandH = Math.max(80, h - layout.horizonY + 160);
             ctx = fctx;
             ctx.setTransform(fc.width / WORLD_WIDTH, 0, 0, fc.height / bandH, 0, -layout.horizonY * (fc.height / bandH));
             drawFloorSurface(layout, elapsed, sim, WORLD_WIDTH, 0);
@@ -1606,12 +1790,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           }
         }
 
-        // 2. Restore transparent Foreground Overlay Canvas (nameplates, emotes, thought icons, toys, weather)
+        // 2. Restore transparent Foreground Overlay Canvas (aligned 1:1 with ObliqueRig zoom & pivot!)
         ctx = baseCtx;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
         ctx.save();
-        ctx.translate(-camX, 0);
+        ctx.translate(w * 0.5, h * 0.72);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-w * 0.5 - camX, -h * 0.72);
 
         // Floating Portal Nameplates aligned over the 3D Watchtower / Drop Pod Airlock
         for (const p of getWorldPortals(layout.biome)) {
@@ -1665,8 +1851,10 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         }
 
         // Crisp Sprite Thought Badges, Low-Need Alerts & Emote Bubbles above 3D Hero Cutouts
+        const visHalf = (w * 0.5) / Math.max(0.5, zoom) + 140;
+        const visCenter = camX + w * 0.5;
         for (const a of actors) {
-          if (a.x < camX - 110 || a.x > camX + w + 110) continue;
+          if (a.x < visCenter - visHalf || a.x > visCenter + visHalf) continue;
           const isPerched = a.state === 'tree_perch';
           const drawX = a.x + (isPerched && a.treeId && sim.treeShake[a.treeId] ? Math.sin(elapsed * 36) * 4.5 : 0);
           const drawY = a.y - a.hopHeight - (isPerched ? 0 : Math.abs(Math.sin(a.phase)) * 3.0);
@@ -1740,8 +1928,28 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
 
       // 2. WORLD-SPACE FLOOR + UNIFIED 2.5D Y-DEPTH SORTED ENTITIES!
       ctx!.save();
-      ctx!.translate(-camX, 0);
-      drawFloorSurface(layout, elapsed, sim, w, camX);
+      ctx!.translate(w * 0.5, h * 0.72);
+      ctx!.scale(zoom, zoom);
+      ctx!.translate(-w * 0.5 - camX, -h * 0.72);
+      drawFloorSurface(layout, elapsed, sim, WORLD_WIDTH, 0);
+
+      // 2D fallback interactive click ring
+      if (clickRingRef.current) {
+        const cr = clickRingRef.current;
+        const age = elapsed - cr.born;
+        if (age >= 0 && age <= 0.78) {
+          const p = age / 0.78;
+          const rad = 16 + (1 - Math.pow(1 - p, 3)) * 58;
+          ctx!.save();
+          ctx!.strokeStyle = cr.color;
+          ctx!.globalAlpha = (1 - p) * 0.9;
+          ctx!.lineWidth = 3;
+          ctx!.beginPath();
+          ctx!.ellipse(cr.x, cr.z, rad, rad * 0.34, 0, 0, Math.PI * 2);
+          ctx!.stroke();
+          ctx!.restore();
+        }
+      }
 
       // Collect ALL floor-anchored props, buildings, trees/catwalks, portals, threats & sprites for true 2.5D Y-sorting!
       const renderables: Array<{ sortY: number; draw: () => void }> = [];
@@ -2205,6 +2413,61 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                     {link.label}
                   </a>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDailyDropOpen(true);
+                    playSfx('ui_click');
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold text-amber-200 transition hover:bg-white/10"
+                >
+                  <span>Daily Supply Drop</span>
+                  <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-200">
+                    {dailyStatus?.canClaim ? `Day ${dailyStatus.nextDayNum}!` : `${dailyStatus?.currentStreak ?? 0}d`}
+                  </span>
+                </button>
+                <div className="mt-1.5 border-t border-white/10 pt-2">
+                  <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
+                    Camera Rig
+                  </div>
+                  <div className="flex items-center gap-1 px-1">
+                    <button
+                      type="button"
+                      onClick={toggleCineCam}
+                      className={`flex-1 rounded-lg border px-2 py-1.5 text-[10px] font-extrabold transition ${
+                        cineCam
+                          ? 'border-amber-300/60 bg-amber-400/25 text-amber-100'
+                          : 'border-white/15 bg-white/8 text-slate-300'
+                      }`}
+                    >
+                      🎬 Cine {cineCam ? 'ON' : 'OFF'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZoomTarget(targetZoomRef.current - 0.18)}
+                      aria-label="Zoom out"
+                      className="rounded-lg border border-white/15 bg-white/8 px-2 py-1.5 text-[10px] font-extrabold text-white hover:bg-white/15"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZoomTarget(1)}
+                      className="rounded-lg border border-white/15 bg-white/8 px-1.5 py-1.5 text-[10px] font-extrabold tabular-nums text-cyan-200 hover:bg-white/15"
+                    >
+                      {zoomDisplay}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZoomTarget(targetZoomRef.current + 0.18)}
+                      aria-label="Zoom in"
+                      className="rounded-lg border border-white/15 bg-white/8 px-2 py-1.5 text-[10px] font-extrabold text-white hover:bg-white/15"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
                 <div className="mt-1.5 border-t border-white/10 pt-2">
                   <div className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-300/75">
                     Display &amp; Audio
@@ -2362,6 +2625,35 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           <MapIcon className="h-3.5 w-3.5" />
         </button>
 
+        {/* Daily Supply Drop Streak Badge (pulses whenever today's drop is ready!) */}
+        {dailyStatus && (
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('ui_click');
+              setDailyDropOpen(true);
+            }}
+            aria-label="Daily Supply Drop"
+            title="Daily Supply Drop Streak"
+            className={`relative inline-flex items-center gap-1.5 rounded-2xl border px-2.5 py-2 text-xs font-extrabold shadow-xl backdrop-blur-xl transition ${
+              dailyStatus.canClaim
+                ? 'border-cyan-300/70 bg-gradient-to-r from-cyan-500/25 to-amber-500/25 text-white hover:border-cyan-200'
+                : 'border-white/20 bg-[#120e32]/75 text-indigo-100 hover:border-white/35'
+            }`}
+          >
+            {dailyStatus.canClaim && (
+              <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-80" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-400" />
+              </span>
+            )}
+            <Calendar className="h-3.5 w-3.5 text-cyan-300" />
+            <span className="hidden md:inline">
+              {dailyStatus.canClaim ? `Day ${dailyStatus.nextDayNum}` : `${dailyStatus.currentStreak}d`}
+            </span>
+          </button>
+        )}
+
         {/* Direct 3D Loot Vault Trigger! */}
         <button
           type="button"
@@ -2491,6 +2783,48 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         </motion.div>
         )}
       </AnimatePresence>
+
+      {/* TACTILE CAMERA CONTROLS PILL (CINE CAM + ZOOM) — BOTTOM-RIGHT ABOVE DOCK ON DESKTOP */}
+      <div className="absolute bottom-20 right-3 z-20 hidden items-center gap-1 rounded-2xl border border-white/20 bg-[#120e32]/82 p-1 shadow-xl backdrop-blur-xl sm:flex">
+        <button
+          type="button"
+          onClick={toggleCineCam}
+          title="Auto-glide camera between live Sanctuary events"
+          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+            cineCam
+              ? 'bg-amber-400 text-slate-950 shadow'
+              : 'text-indigo-100 hover:bg-white/10'
+          }`}
+        >
+          <Film className="h-3.5 w-3.5" />
+          <span>Cine</span>
+        </button>
+        <span className="h-4 w-px bg-white/15" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => { setCineCam(false); setZoomTarget(targetZoomRef.current - 0.16); }}
+          aria-label="Zoom out"
+          className="rounded-xl p-1.5 text-indigo-100 transition hover:bg-white/10 hover:text-white"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => { setCineCam(false); setZoomTarget(1); }}
+          title="Reset camera zoom to 100%"
+          className="min-w-[42px] rounded-xl px-1.5 py-1 text-center text-[11px] font-extrabold tabular-nums text-cyan-200 transition hover:bg-white/10"
+        >
+          {zoomDisplay}%
+        </button>
+        <button
+          type="button"
+          onClick={() => { setCineCam(false); setZoomTarget(targetZoomRef.current + 0.16); }}
+          aria-label="Zoom in"
+          className="rounded-xl p-1.5 text-indigo-100 transition hover:bg-white/10 hover:text-white"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
 
       {/* SLIM COLLAPSIBLE 1-LINE LIVE TICKER (ABOVE BOTTOM DOCK!) */}
       <div className="absolute bottom-[74px] left-3 z-20 max-w-[calc(100%-1.5rem)] sm:bottom-20">
@@ -2701,9 +3035,14 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
         )}
       </AnimatePresence>
 
-      {/* WARDROBE, LOOT BOX & GAME THEATER OVERLAYS */}
+      {/* WARDROBE, LOOT BOX, DAILY DROP & GAME THEATER OVERLAYS */}
       <SpriteWardrobeModal open={wardrobeOpen} onClose={() => setWardrobeOpen(false)} initialSpriteId={wardrobeSpriteId} onOpenLootBoxes={() => setLootBoxOpen(true)} />
       <LootBoxModal open={lootBoxOpen} onClose={() => setLootBoxOpen(false)} />
+      <DailyDropModal
+        open={dailyDropOpen}
+        onClose={() => setDailyDropOpen(false)}
+        onOpenVault={() => setLootBoxOpen(true)}
+      />
       <GameTheaterModal gameId={theaterGame} onClose={() => setTheaterGame(null)} />
     </div>
   );

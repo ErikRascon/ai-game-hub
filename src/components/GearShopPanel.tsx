@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
+  Calendar,
   Check,
   Cloud,
   Coins,
@@ -10,6 +11,7 @@ import {
   Gift,
   Lock,
   Pickaxe,
+  Share2,
   Shield,
   Shirt,
   ShoppingBag,
@@ -26,6 +28,7 @@ import {
   buyFeaturedGear,
   buyLootBox,
   buySupplyBundle,
+  getDailyCheckInStatus,
   getFeaturedShopGear,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
@@ -60,6 +63,8 @@ import {
 import GearPreviewCanvas from './GearPreviewCanvas';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
 import CloudSyncPanel from './CloudSyncPanel';
+import DailyDropModal from './DailyDropModal';
+import HeroShareModal from './HeroShareModal';
 
 // Lazy-loaded 3D stages so Three.js + R3F + Postprocessing never block initial page paint
 const VaultCrate3D = lazy(() => import('./VaultCrate3D'));
@@ -172,8 +177,15 @@ export default function GearShopPanel() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [wardrobeSpriteId, setWardrobeSpriteId] = useState<string | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
+  const [dailyDropOpen, setDailyDropOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareSpriteId, setShareSpriteId] = useState<string | null>(null);
 
   const featuredGear = useMemo(() => getFeaturedShopGear(), []);
+  const dailyStatus = useMemo(
+    () => (hydrated ? getDailyCheckInStatus(economy) : null),
+    [economy, hydrated]
+  );
 
   useEffect(() => {
     setHydrated(true);
@@ -319,6 +331,34 @@ export default function GearShopPanel() {
             <Cloud className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
             <span className="hidden lg:inline">Cloud Save</span>
           </button>
+
+          {dailyStatus && (
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('ui_click');
+                setDailyDropOpen(true);
+              }}
+              aria-label="Daily Supply Drop"
+              title="Daily Supply Drop Streak"
+              className={`relative inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${
+                dailyStatus.canClaim
+                  ? 'border-cyan-300/70 bg-cyan-500/20 text-cyan-100 hover:border-cyan-200'
+                  : 'border-white/15 bg-white/8 text-slate-200 hover:border-white/30'
+              }`}
+            >
+              {dailyStatus.canClaim && (
+                <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-80" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-400" />
+                </span>
+              )}
+              <Calendar className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+              <span className="hidden md:inline">
+                {dailyStatus.canClaim ? `Day ${dailyStatus.nextDayNum}` : `${dailyStatus.currentStreak}d`}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* 3 VISUAL-FIRST SHOWROOM TABS */}
@@ -617,6 +657,41 @@ export default function GearShopPanel() {
               />
             </Suspense>
 
+            {/* Active Hero Flex Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#120e32]/90 px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-indigo-100">
+                <Sparkles className="h-4 w-4 text-amber-300" />
+                <span>
+                  Featured Hero: <strong className="text-white">{activeHero.name}</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWardrobeSpriteId(activeHero.id);
+                    setWardrobeOpen(true);
+                  }}
+                  className="btn-arcade btn-arcade-indigo rounded-xl px-3.5 py-1.5 text-xs"
+                >
+                  <Shirt className="h-3.5 w-3.5 text-cyan-300" />
+                  <span>Deck Out</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('ui_click');
+                    setShareSpriteId(activeHero.id);
+                    setShareOpen(true);
+                  }}
+                  className="btn-arcade btn-arcade-cyan rounded-xl px-3.5 py-1.5 text-xs"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Share Flex</span>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {FEATURED_HERO_ROSTER.map((hero) => {
                 const isUnlocked = Boolean(wallet.unlocked[hero.id]);
@@ -694,6 +769,18 @@ export default function GearShopPanel() {
           setWardrobeOpen(false);
           setTab('vault');
         }}
+      />
+
+      <DailyDropModal
+        open={dailyDropOpen}
+        onClose={() => setDailyDropOpen(false)}
+        onOpenVault={() => setTab('vault')}
+      />
+
+      <HeroShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        spriteId={shareSpriteId ?? activeHero.id}
       />
 
       {/* Optional Cloudflare D1 Cloud Save Sync Modal */}

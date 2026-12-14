@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  Calendar,
   Coins,
   Crown,
   Flame,
   Gift,
   Hammer,
   Heart,
+  Layers,
   Maximize2,
   Moon,
   Play,
   RotateCcw,
+  Send,
+  Share2,
   Shield,
   Shirt,
   Sun,
@@ -28,6 +32,8 @@ import {
   OUTPOST_UPGRADES,
   SUPPLY_META,
   buyOutpostUpgrade,
+  createSeededRng,
+  getDailyOperationSpec,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
   getUpgradeCost,
@@ -39,9 +45,28 @@ import {
   type GameRunSummary,
   type OutpostUpgradeId,
 } from '../lib/arcadeEconomy';
+import {
+  AUDIO_EVENT,
+  playSfx,
+  readAudioPrefs,
+  startAmbientScene,
+  stopAmbientAudio,
+  toggleSfxEnabled,
+} from '../lib/audioEngine';
+import {
+  GFX_QUALITY_EVENT,
+  detectWebGlSupport,
+  readGfxQuality,
+  saveGfxQuality,
+  type GfxQuality,
+} from '../lib/gfxPrefs';
 import { readWallet, WALLET_EVENT, type VibeWallet } from '../lib/vibeTokens';
+import type { Outpost3DStateRef } from './OutpostWorld3D';
+import HeroShareModal from './HeroShareModal';
 import LootBoxModal from './LootBoxModal';
 import SpriteWardrobeModal from './SpriteWardrobeModal';
+
+const OutpostWorld3D = lazy(() => import('./OutpostWorld3D'));
 
 type StructureKind = 'barricade' | 'turret' | 'beacon' | 'generator';
 type ZombieKind = 'shambler' | 'runner' | 'brute' | 'boss_juggernaut' | 'boss_spore';
@@ -55,6 +80,8 @@ interface BuildPad {
   hp: number;
   maxHp: number;
   fireCd: number;
+  aimAngle: number;
+  muzzleFlash: number;
 }
 
 interface LootCrate {
@@ -118,7 +145,10 @@ interface Popup {
 }
 
 export default function DeadblockOutpostGame() {
+  const dailySpec = useMemo(() => getDailyOperationSpec(), []);
+
   const [phase, setPhase] = useState<'ready' | 'playing' | 'dawn_break' | 'gameover'>('ready');
+  const [dailyOp, setDailyOp] = useState(false);
   const [dayNum, setDayNum] = useState(1);
   const [isNight, setIsNight] = useState(false);
   const [phaseTimer, setPhaseTimer] = useState(45);
@@ -131,6 +161,7 @@ export default function DeadblockOutpostGame() {
   const [score, setScore] = useState(0);
   const [muted, setMuted] = useState(false);
   const [summary, setSummary] = useState<GameRunSummary | null>(null);
+  const [nightsSurvivedRun, setNightsSurvivedRun] = useState(0);
   const [siegeLoot, setSiegeLoot] = useState<BossLootResult | null>(null);
   const [siegeBossName, setSiegeBossName] = useState('');
   const [techOpen, setTechOpen] = useState(false);
@@ -139,12 +170,26 @@ export default function DeadblockOutpostGame() {
   const [wallet, setWallet] = useState<VibeWallet | null>(null);
   const [lootOpen, setLootOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [runSeed, setRunSeed] = useState(0);
+
+  // HD-2D 3D renderer state (strictly 1 active WebGL context max)
+  const [hydrated, setHydrated] = useState(false);
+  const [webglOk, setWebglOk] = useState(false);
+  const [render3D, setRender3D] = useState(true);
+  const [gfxQuality, setGfxQuality] = useState<GfxQuality>('high');
+  const [outpost3dReady, setOutpost3dReady] = useState(false);
+
+  // Quick D1 Daily / Global rank submit on Outpost Report
+  const [playerTag, setPlayerTag] = useState('');
+  const [rankStatus, setRankStatus] = useState<'idle' | 'posting' | 'posted' | 'error'>('idle');
+  const [rankMsg, setRankMsg] = useState('');
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mutedRef = useRef(false);
-  const audioRef = useRef<AudioContext | null>(null);
+  const outpost3dRef = useRef<Outpost3DStateRef | null>(null);
+  const outpost3dActiveRef = useRef(false);
+  const dailyOpRef = useRef(dailyOp);
   const phaseRef = useRef(phase);
   const actionsRef = useRef<{
     buildStructure: (kind: StructureKind) => void;
@@ -158,23 +203,109 @@ export default function DeadblockOutpostGame() {
     skipToNight: () => {},
   });
 
-  mutedRef.current = muted;
+  dailyOpRef.current = dailyOp;
   phaseRef.current = phase;
 
+  const mount3D = hydrated && webglOk && render3D && !lootOpen;
+  outpost3dActiveRef.current = mount3D && outpost3dReady;
+
   useEffect(() => {
+    if (!mount3D) setOutpost3dReady(false);
+  }, [mount3D]);
+
+  useEffect(() => {
+    setHydrated(true);
+    setWebglOk(detectWebGlSupport());
+    setGfxQuality(readGfxQuality());
+    setMuted(!readAudioPrefs().sfxEnabled);
+    try {
+      const savedTag = window.localStorage.getItem('vibearcade_player_tag_v1');
+      if (savedTag) setPlayerTag(savedTag);
+    } catch {}
+
     const sync = () => {
       setEconomy(readEconomy());
       setWallet(readWallet());
     };
+    const syncAudio = () => setMuted(!readAudioPrefs().sfxEnabled);
+    const syncGfx = () => setGfxQuality(readGfxQuality());
+
     sync();
     window.addEventListener(ECONOMY_EVENT, sync);
     window.addEventListener(WALLET_EVENT, sync);
+    window.addEventListener(AUDIO_EVENT, syncAudio);
+    window.addEventListener(GFX_QUALITY_EVENT, syncGfx);
     return () => {
       window.removeEventListener(ECONOMY_EVENT, sync);
       window.removeEventListener(WALLET_EVENT, sync);
-      audioRef.current?.close().catch(() => {});
+      window.removeEventListener(AUDIO_EVENT, syncAudio);
+      window.removeEventListener(GFX_QUALITY_EVENT, syncGfx);
+      stopAmbientAudio();
     };
   }, []);
+
+  useEffect(() => {
+    if (phase === 'playing') {
+      startAmbientScene('outpost');
+    }
+  }, [phase]);
+
+  function cycleRenderMode() {
+    playSfx('ui_tab');
+    if (!webglOk) return;
+    if (render3D && gfxQuality === 'high') {
+      saveGfxQuality('low');
+      setGfxQuality('low');
+    } else if (render3D && gfxQuality === 'low') {
+      setRender3D(false);
+    } else {
+      saveGfxQuality('high');
+      setGfxQuality('high');
+      setRender3D(true);
+    }
+  }
+
+  function handleToggleMute() {
+    const next = toggleSfxEnabled();
+    setMuted(!next.sfxEnabled);
+  }
+
+  async function handleSubmitRank() {
+    if (!summary || rankStatus === 'posting') return;
+    const cleanTag = (playerTag.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'OPS').slice(0, 10);
+    setRankStatus('posting');
+    setRankMsg('');
+    try {
+      window.localStorage.setItem('vibearcade_player_tag_v1', cleanTag);
+    } catch {}
+    try {
+      const res = await fetch('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameId: 'deadblock-outpost',
+          tag: cleanTag,
+          score: summary.score,
+        }),
+      });
+      if (!res.ok) throw new Error('Rank server busy');
+      setRankStatus('posted');
+      setRankMsg(dailyOp ? `Posted to ${dailySpec.codename} Daily Ranks!` : 'Posted to Global Ranks!');
+      playSfx('daily_claim');
+      window.postMessage(
+        {
+          type: 'VIBEARCADE_SCORE',
+          gameId: 'deadblock-outpost',
+          score: summary.score,
+          preferDaily: dailyOp,
+        },
+        window.location.origin
+      );
+    } catch {
+      setRankStatus('error');
+      setRankMsg('Offline — score saved locally.');
+    }
+  }
 
   function handleBuyTech(id: OutpostUpgradeId, useTokens = false) {
     const res = buyOutpostUpgrade(id, useTokens);
@@ -182,45 +313,23 @@ export default function DeadblockOutpostGame() {
     setWallet(res.wallet);
     if (res.ok) {
       setTechMsg('Base Tech upgraded!');
-      sfx(784, 0.14, 'triangle', 1046);
+      playSfx('build');
     } else {
       setTechMsg(res.reason || 'Not enough resources');
+      playSfx('hit');
     }
     window.setTimeout(() => setTechMsg(''), 2200);
   }
 
-  function sfx(freq: number, dur = 0.09, type: OscillatorType = 'triangle', endFreq?: number) {
-    if (mutedRef.current || typeof window === 'undefined') return;
-    try {
-      let ctx = audioRef.current;
-      if (!ctx) {
-        const Ctor =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!Ctor) return;
-        ctx = new Ctor();
-        audioRef.current = ctx;
-      }
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
-      g.gain.setValueAtTime(0.048, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
-    } catch {}
-  }
-
-  function startRun() {
+  function startRun(useDailyOp = dailyOp) {
+    setDailyOp(useDailyOp);
+    dailyOpRef.current = useDailyOp;
     const econ = readEconomy();
     const tech = econ.outpostUpgrades;
     setSummary(null);
+    setNightsSurvivedRun(0);
+    setRankStatus('idle');
+    setRankMsg('');
     setSiegeLoot(null);
     setSiegeBossName('');
     setTechOpen(false);
@@ -234,7 +343,7 @@ export default function DeadblockOutpostGame() {
     setScore(0);
     setPhase('playing');
     setRunSeed((n) => n + 1);
-    sfx(440, 0.14, 'triangle', 660);
+    playSfx('portal');
   }
 
   useEffect(() => {
@@ -253,9 +362,14 @@ export default function DeadblockOutpostGame() {
     const gearStats = computeSpriteGearStats(loadout);
     const tech = econ.outpostUpgrades;
     const armorMult = 1 + tech.armor * 0.35;
-    const turretRateMult = 1 + tech.turret * 0.2;
+    const isDaily = dailyOpRef.current;
+    const rng = isDaily ? createSeededRng(`deadblock-daily-${dailySpec.dateKey}`) : Math.random;
+    const turretRateMult = (1 + tech.turret * 0.2) * (isDaily ? dailySpec.turretMult : 1);
     const squadDmgMult = 1 + tech.squad * 0.22;
-    const scavengeMult = 1 + tech.scavenge * 0.2;
+    const scavengeMult = (1 + tech.scavenge * 0.2) * (isDaily ? dailySpec.salvageMult : 1);
+    const zombieHpMult = isDaily ? dailySpec.zombieHpMult : 1;
+    const runnerBias = isDaily ? dailySpec.runnerBias : 0.52;
+    const scoreBonusMult = isDaily ? dailySpec.scoreBonusMult : 1;
     const spriteImg = new Image();
     spriteImg.src = getSpriteSvgDataUri(sprite);
 
@@ -273,12 +387,12 @@ export default function DeadblockOutpostGame() {
 
     // 6 Glowing Build Pads forming a defensive ring around the central Base Campfire!
     const pads: BuildPad[] = [
-      { id: 0, x: cx - 105, y: cy - 68, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0 },
-      { id: 1, x: cx + 105, y: cy - 68, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0 },
-      { id: 2, x: cx - 125, y: cy + 6, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0 },
-      { id: 3, x: cx + 125, y: cy + 6, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0 },
-      { id: 4, x: cx - 95, y: cy + 82, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0 },
-      { id: 5, x: cx + 95, y: cy + 82, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0 },
+      { id: 0, x: cx - 105, y: cy - 68, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0, aimAngle: 0, muzzleFlash: 0 },
+      { id: 1, x: cx + 105, y: cy - 68, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0, aimAngle: 0, muzzleFlash: 0 },
+      { id: 2, x: cx - 125, y: cy + 6, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0, aimAngle: 0, muzzleFlash: 0 },
+      { id: 3, x: cx + 125, y: cy + 6, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0, aimAngle: 0, muzzleFlash: 0 },
+      { id: 4, x: cx - 95, y: cy + 82, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0, aimAngle: 0, muzzleFlash: 0 },
+      { id: 5, x: cx + 95, y: cy + 82, kind: null, level: 0, hp: 0, maxHp: 0, fireCd: 0, aimAngle: 0, muzzleFlash: 0 },
     ];
 
     const crates: LootCrate[] = [];
@@ -294,6 +408,8 @@ export default function DeadblockOutpostGame() {
       vx: 0,
       vy: 0,
       facing: 1 as 1 | -1,
+      aimAngle: 0,
+      muzzleFlash: 0,
       hp: initMaxHp,
       maxHp: initMaxHp,
       speed: 230 * (1 + gearStats.speedPct / 100),
@@ -301,6 +417,35 @@ export default function DeadblockOutpostGame() {
       fireCd: 0,
       invuln: 0,
       walkPhase: 0,
+    };
+
+    // Preserve raycast/project hooks if OutpostWorld3D is already mounted!
+    const prevRay = outpost3dRef.current?.raycastToArena ?? null;
+    const prevProj = outpost3dRef.current?.projectToNorm ?? null;
+    outpost3dRef.current = {
+      elapsed: 0,
+      nightMode: false,
+      player: {
+        x: player.x,
+        y: player.y,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        aimAngle: 0,
+        walkPhase: 0,
+        muzzleFlash: 0,
+      },
+      sprite,
+      spriteImg,
+      loadout,
+      pads,
+      crates,
+      stranded,
+      squad: [],
+      zombies,
+      shots,
+      raycastToArena: prevRay,
+      projectToNorm: prevProj,
     };
 
     let curDay = 1;
@@ -316,6 +461,7 @@ export default function DeadblockOutpostGame() {
     let activeSiegeBossName = '';
     let rescuedNames: string[] = [];
     let spawnCd = 1.2;
+    let barricadeSfxCd = 0;
     let zombieIdSeq = 1;
     let elapsed = 0;
     let lastTime = performance.now();
@@ -324,16 +470,16 @@ export default function DeadblockOutpostGame() {
     function populateDayLootAndSurvivors(day: number) {
       crates.length = 0;
       stranded.length = 0;
-      // Spawn 6 outer ruined-block supply crates & abandoned cars
+      // Spawn 6 outer ruined-block supply crates & abandoned rovers
       const spots = [
         [95, 95], [795, 92], [115, 420], [785, 418],
         [450, 68], [450, 444], [190, 250], [715, 250],
       ];
       spots.slice(0, 6).forEach(([sx, sy], idx) => {
         crates.push({
-          id: Date.now() + idx,
-          x: sx + (Math.random() - 0.5) * 36,
-          y: sy + (Math.random() - 0.5) * 26,
+          id: day * 100 + idx,
+          x: sx + (rng() - 0.5) * 36,
+          y: sy + (rng() - 0.5) * 26,
           isCar: idx % 2 === 1,
           wood: Math.round((10 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult),
           scrap: Math.round((8 + day * 3) * (1 + gearStats.miningPct / 100) * scavengeMult),
@@ -344,10 +490,10 @@ export default function DeadblockOutpostGame() {
       // Spawn 1–2 Stranded Hero Sprites calling 🆘!
       const rescueCount = Math.min(2, 1 + (day % 2));
       for (let r = 0; r < rescueCount; r++) {
-        const pick = FEATURED_HERO_ROSTER[Math.floor(Math.random() * FEATURED_HERO_ROSTER.length)] ?? ARCADE_SPRITES[0];
+        const pick = FEATURED_HERO_ROSTER[Math.floor(rng() * FEATURED_HERO_ROSTER.length)] ?? ARCADE_SPRITES[0];
         const img = new Image();
         img.src = getSpriteSvgDataUri(pick);
-        const angle = Math.random() * Math.PI * 2;
+        const angle = rng() * Math.PI * 2;
         stranded.push({
           id: `${pick.id}-${day}-${r}`,
           sprite: pick,
@@ -363,17 +509,28 @@ export default function DeadblockOutpostGame() {
     function finishRun() {
       if (phaseRef.current === 'gameover') return;
       phaseRef.current = 'gameover';
+      const finalScore = Math.round((curScore + nightsCleared * 260 + rescuedNames.length * 120) * scoreBonusMult);
       const res = recordArcadeRun({
         gameId: 'deadblock-outpost',
-        score: Math.round(curScore + nightsCleared * 260 + rescuedNames.length * 120),
+        score: finalScore,
         nightsSurvived: nightsCleared,
         spritesRescued: rescuedNames.length,
         rescuedNames,
         structuresBuilt: builtCount,
       });
+      setNightsSurvivedRun(nightsCleared);
       setSummary(res);
       setEconomy(res.economy);
       setPhase('gameover');
+      window.postMessage(
+        {
+          type: 'VIBEARCADE_SCORE',
+          gameId: 'deadblock-outpost',
+          score: res.score,
+          preferDaily: isDaily,
+        },
+        window.location.origin
+      );
     }
 
     function buildStructure(kind: StructureKind) {
@@ -416,7 +573,7 @@ export default function DeadblockOutpostGame() {
       builtCount += 1;
       curScore += 80;
       setScore(Math.round(curScore));
-      sfx(520, 0.12, 'triangle', 760);
+      playSfx('build');
     }
 
     function startNextDay() {
@@ -439,7 +596,7 @@ export default function DeadblockOutpostGame() {
       setHp(Math.round(player.hp));
       populateDayLootAndSurvivors(curDay);
       setPhase('playing');
-      sfx(580, 0.16, 'sine', 880);
+      playSfx('dawn_fanfare');
     }
 
     actionsRef.current = {
@@ -467,6 +624,12 @@ export default function DeadblockOutpostGame() {
 
     const getPos = (clientX: number, clientY: number) => {
       const rect = canvas.getBoundingClientRect();
+      if (outpost3dActiveRef.current && outpost3dRef.current?.raycastToArena && rect.width > 0 && rect.height > 0) {
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1);
+        const hit = outpost3dRef.current.raycastToArena(ndcX, ndcY);
+        if (hit) return hit;
+      }
       return { x: ((clientX - rect.left) / rect.width) * W, y: ((clientY - rect.top) / rect.height) * H };
     };
     const onPointerDown = (e: PointerEvent) => {
@@ -510,7 +673,7 @@ export default function DeadblockOutpostGame() {
               const isSpore = curDay >= 6 && (curDay / 3) % 2 === 0;
               const bName = isSpore ? 'Spore Titan' : 'Juggernaut Brute';
               activeSiegeBossName = bName;
-              const bHp = 480 + curDay * 110;
+              const bHp = Math.round((480 + curDay * 110) * zombieHpMult);
               zombies.push({
                 id: zombieIdSeq++,
                 kind: isSpore ? 'boss_spore' : 'boss_juggernaut',
@@ -525,10 +688,10 @@ export default function DeadblockOutpostGame() {
                 hitFlash: 0,
               });
               popups.push({ x: cx, y: 112, text: `⚠️ APEX SIEGE: ${bName.toUpperCase()}!`, color: '#f43f5e', life: 2.6 });
-              sfx(110, 0.45, 'sawtooth', 75);
+              playSfx('boss_roar');
             } else {
               popups.push({ x: cx, y: 120, text: `🌙 NIGHT ${curDay} — HOLD THE LINE!`, color: '#f59e0b', life: 2.0 });
-              sfx(180, 0.35, 'sawtooth', 120);
+              playSfx('night_siren');
             }
           } else {
             // Survived the Night!!
@@ -545,11 +708,16 @@ export default function DeadblockOutpostGame() {
               setWallet(readWallet());
             }
             setPhase('dawn_break');
-            sfx(523, 0.16, 'triangle', 1046);
+            playSfx('dawn_fanfare');
           }
         }
 
         if (player.invuln > 0) player.invuln -= dt;
+        if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt * 6);
+        if (barricadeSfxCd > 0) barricadeSfxCd -= dt;
+        for (const p of pads) {
+          if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt * 8);
+        }
 
         // Movement
         let mx = 0, my = 0;
@@ -572,6 +740,9 @@ export default function DeadblockOutpostGame() {
         player.x = Math.max(36, Math.min(W - 36, player.x + player.vx * dt));
         player.y = Math.max(40, Math.min(H - 36, player.y + player.vy * dt));
         if (Math.abs(player.vx) > 8) player.facing = player.vx >= 0 ? 1 : -1;
+        if (Math.hypot(player.vx, player.vy) > 12) {
+          player.aimAngle = Math.atan2(player.vy, player.vx);
+        }
         player.walkPhase += dt * (Math.hypot(player.vx, player.vy) > 12 ? 15 : 3);
 
         // Warmth Beacon + Base Campfire gentle night regen
@@ -597,7 +768,7 @@ export default function DeadblockOutpostGame() {
               setHp(Math.round(player.hp));
             }
             popups.push({ x: cr.x, y: cr.y - 16, text: `+${cr.wood}W +${cr.scrap}S`, color: '#fbbf24', life: 1.1 });
-            sfx(620, 0.1, 'triangle', 840);
+            playSfx('ui_equip', 0.85);
           }
         }
 
@@ -620,7 +791,7 @@ export default function DeadblockOutpostGame() {
             curScore += 140;
             setScore(Math.round(curScore));
             popups.push({ x: st.x, y: st.y - 26, text: `RESCUED ${st.sprite.name}!`, color: '#34d399', life: 1.5 });
-            sfx(523, 0.14, 'sine', 880);
+            playSfx('rescue');
           }
         }
 
@@ -631,12 +802,14 @@ export default function DeadblockOutpostGame() {
           if (Math.hypot(target.x - player.x, target.y - player.y) < 340) {
             player.fireCd = 0.34;
             const ang = Math.atan2(target.y - player.y, target.x - player.x);
+            player.aimAngle = ang;
+            player.muzzleFlash = 1;
             shots.push({
               x: player.x, y: player.y - 10,
               vx: Math.cos(ang) * 480, vy: Math.sin(ang) * 480,
               color: '#fde047', dmg: 22 + Math.floor(gearStats.defense * 0.3), life: 0.85,
             });
-            sfx(420, 0.05, 'triangle', 260);
+            playSfx('shot', 0.72);
           }
         }
 
@@ -671,8 +844,10 @@ export default function DeadblockOutpostGame() {
             if (Math.hypot(z.x - pad.x, z.y - pad.y) < 310) {
               pad.fireCd = Math.max(0.18, 0.42 / turretRateMult);
               const ang = Math.atan2(z.y - pad.y, z.x - pad.x);
+              pad.aimAngle = ang;
+              pad.muzzleFlash = 1;
               shots.push({ x: pad.x, y: pad.y - 8, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, color: '#34d399', dmg: Math.round(18 * (1 + tech.turret * 0.12)), life: 0.7 });
-              sfx(680, 0.04, 'sine', 420);
+              playSfx('turret_fire', 0.65);
             }
           }
         }
@@ -681,18 +856,19 @@ export default function DeadblockOutpostGame() {
         if (nightMode) {
           spawnCd -= dt;
           if (spawnCd <= 0) {
-            spawnCd = Math.max(0.42, 1.35 - curDay * 0.14);
-            const edge = Math.floor(Math.random() * 4);
-            const zx = edge === 0 ? Math.random() * W : edge === 1 ? W + 16 : edge === 2 ? Math.random() * W : -16;
-            const zy = edge === 0 ? -16 : edge === 1 ? Math.random() * H : edge === 2 ? H + 16 : Math.random() * H;
-            const roll = Math.random();
-            const kind: ZombieKind = curDay >= 2 && roll < 0.2 ? 'brute' : roll < 0.52 ? 'runner' : 'shambler';
+            spawnCd = Math.max(0.42, (1.35 - curDay * 0.14) * (isDaily && dailySpec.modifierId === 'overclock_turrets' ? 0.88 : 1));
+            const edge = Math.floor(rng() * 4);
+            const zx = edge === 0 ? rng() * W : edge === 1 ? W + 16 : edge === 2 ? rng() * W : -16;
+            const zy = edge === 0 ? -16 : edge === 1 ? rng() * H : edge === 2 ? H + 16 : rng() * H;
+            const roll = rng();
+            const kind: ZombieKind = curDay >= 2 && roll < 0.2 ? 'brute' : roll < runnerBias ? 'runner' : 'shambler';
+            const zHp = Math.round((kind === 'brute' ? 110 + curDay * 25 : kind === 'runner' ? 32 + curDay * 8 : 48 + curDay * 12) * zombieHpMult);
             zombies.push({
               id: zombieIdSeq++,
               kind,
               x: zx, y: zy,
-              hp: kind === 'brute' ? 110 + curDay * 25 : kind === 'runner' ? 32 + curDay * 8 : 48 + curDay * 12,
-              maxHp: kind === 'brute' ? 110 + curDay * 25 : kind === 'runner' ? 32 + curDay * 8 : 48 + curDay * 12,
+              hp: zHp,
+              maxHp: zHp,
               speed: kind === 'runner' ? 118 : kind === 'brute' ? 54 : 74,
               r: kind === 'brute' ? 22 : kind === 'runner' ? 13 : 15,
               hitFlash: 0,
@@ -725,9 +901,14 @@ export default function DeadblockOutpostGame() {
           const blockingPad = pads.find((p) => p.kind && Math.hypot(p.x - z.x, p.y - z.y) < z.r + 22);
           if (blockingPad) {
             blockingPad.hp -= (isSiegeBoss ? 40 : z.kind === 'brute' ? 24 : 14) * dt;
+            if (barricadeSfxCd <= 0) {
+              barricadeSfxCd = 0.36;
+              playSfx('barricade_hit', 0.65);
+            }
             if (blockingPad.hp <= 0) {
               blockingPad.kind = null; blockingPad.level = 0;
               popups.push({ x: blockingPad.x, y: blockingPad.y, text: 'BREACHED!', color: '#fb7185', life: 1.0 });
+              playSfx('barricade_hit', 1.0);
             }
           } else {
             z.x += (dx / dBase) * z.speed * dt;
@@ -739,6 +920,7 @@ export default function DeadblockOutpostGame() {
             const taken = Math.max(3, Math.round((isSiegeBoss ? 22 : 12) * (1 - player.armorPct)));
             player.hp -= taken; player.invuln = 0.6;
             setHp(Math.max(0, Math.round(player.hp)));
+            playSfx('hit', 0.9);
             if (player.hp <= 0) { finishRun(); break; }
           }
 
@@ -762,7 +944,7 @@ export default function DeadblockOutpostGame() {
               setEconomy(loot.economy);
               setWallet(readWallet());
               popups.push({ x: z.x, y: z.y - 34, text: `👑 ${bName.toUpperCase()} SLAIN! AIR-DROP!`, color: '#fbbf24', life: 2.2 });
-              sfx(523, 0.24, 'triangle', 1046);
+              playSfx('dawn_fanfare');
             }
           }
         }
@@ -788,162 +970,243 @@ export default function DeadblockOutpostGame() {
         if (popups[i].life <= 0) popups.splice(i, 1);
       }
 
+      // Sync mutable snapshot to HD-2D OutpostWorld3D (zero allocations)
+      const snap = outpost3dRef.current;
+      if (snap) {
+        snap.elapsed = elapsed;
+        snap.nightMode = nightMode;
+        snap.player.x = player.x;
+        snap.player.y = player.y;
+        snap.player.vx = player.vx;
+        snap.player.vy = player.vy;
+        snap.player.facing = player.facing;
+        snap.player.aimAngle = player.aimAngle;
+        snap.player.walkPhase = player.walkPhase;
+        snap.player.muzzleFlash = player.muzzleFlash;
+        snap.squad = squad.map((m, idx) => ({
+          id: `${m.sprite.id}-${idx}`,
+          sprite: m.sprite,
+          img: m.img,
+          x: m.x,
+          y: m.y,
+          facing: m.facing,
+        }));
+      }
+
       // ================= RENDER DEADBLOCK OUTPOST =================
-      ctx!.fillStyle = nightMode ? '#141724' : '#283142';
-      ctx!.fillRect(0, 0, W, H);
-      // Ruined City Asphalt Grid
-      ctx!.strokeStyle = 'rgba(255,255,255,0.06)';
-      ctx!.lineWidth = 1.5;
-      for (let x = 0; x < W; x += 75) { ctx!.beginPath(); ctx!.moveTo(x, 0); ctx!.lineTo(x, H); ctx!.stroke(); }
-      for (let y = 0; y < H; y += 75) { ctx!.beginPath(); ctx!.moveTo(0, y); ctx!.lineTo(W, y); ctx!.stroke(); }
-
-      // Central Outpost Perimeter Circle
-      ctx!.strokeStyle = 'rgba(245, 158, 11, 0.35)';
-      ctx!.lineWidth = 2;
-      ctx!.setLineDash([8, 6]);
-      ctx!.beginPath(); ctx!.arc(cx, cy, 138, 0, Math.PI * 2); ctx!.stroke();
-      ctx!.setLineDash([]);
-
-      // Central Base Campfire
-      const cg = ctx!.createRadialGradient(cx, cy, 6, cx, cy, nightMode ? 175 : 95);
-      cg.addColorStop(0, 'rgba(251, 146, 60, 0.5)');
-      cg.addColorStop(1, 'rgba(251, 146, 60, 0)');
-      ctx!.fillStyle = cg;
-      ctx!.beginPath(); ctx!.arc(cx, cy, nightMode ? 175 : 95, 0, Math.PI * 2); ctx!.fill();
-      ctx!.fillStyle = '#f97316';
-      ctx!.beginPath(); ctx!.arc(cx, cy, 15 + Math.sin(elapsed * 10) * 2, 0, Math.PI * 2); ctx!.fill();
-      ctx!.fillStyle = '#fef08a';
-      ctx!.beginPath(); ctx!.arc(cx, cy, 7, 0, Math.PI * 2); ctx!.fill();
-
-      // Build Pads & Constructed Outpost Structures!
-      for (const pad of pads) {
-        if (!pad.kind) {
-          ctx!.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-          ctx!.lineWidth = 1.8;
-          ctx!.setLineDash([4, 4]);
-          ctx!.beginPath(); ctx!.roundRect(pad.x - 18, pad.y - 14, 36, 28, 6); ctx!.stroke();
-          ctx!.setLineDash([]);
-        } else {
-          ctx!.fillStyle =
-            pad.kind === 'barricade' ? (pad.level >= 2 ? '#94a3b8' : '#b45309')
-              : pad.kind === 'turret' ? '#10b981'
-                : pad.kind === 'beacon' ? '#f59e0b'
-                  : '#38bdf8';
-          ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2;
-          ctx!.beginPath(); ctx!.roundRect(pad.x - 19, pad.y - 15, 38, 30, 6); ctx!.fill(); ctx!.stroke();
-          ctx!.fillStyle = '#0f172a'; ctx!.font = '900 9px Inter, sans-serif'; ctx!.textAlign = 'center';
-          ctx!.fillText(pad.kind === 'barricade' ? (pad.level >= 2 ? 'STL' : 'BAR') : pad.kind === 'turret' ? 'TUR' : pad.kind === 'beacon' ? 'BCN' : 'GEN', pad.x, pad.y + 3);
-          // HP bar
-          ctx!.fillStyle = '#0f172a'; ctx!.fillRect(pad.x - 16, pad.y - 22, 32, 4);
-          ctx!.fillStyle = '#34d399'; ctx!.fillRect(pad.x - 16, pad.y - 22, 32 * Math.max(0, pad.hp / pad.maxHp), 4);
-        }
-      }
-
-      // Supply Crates & Abandoned Cars
-      for (const cr of crates) {
-        ctx!.fillStyle = cr.isCar ? '#475569' : '#d97706';
-        ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 1.8;
-        ctx!.beginPath(); ctx!.roundRect(cr.x - (cr.isCar ? 22 : 14), cr.y - 12, cr.isCar ? 44 : 28, 24, 5); ctx!.fill(); ctx!.stroke();
-      }
-
-      // Stranded Sprites Calling 🆘!
-      for (const st of stranded) {
-        if (st.img.complete && st.img.naturalWidth > 0) {
-          ctx!.drawImage(st.img, st.x - 24, st.y - 38, 48, 48);
-        }
-        ctx!.fillStyle = '#f43f5e';
-        ctx!.beginPath(); ctx!.roundRect(st.x - 18, st.y - 54, 36, 17, 8); ctx!.fill();
-        ctx!.fillStyle = '#fff'; ctx!.font = '900 10px Inter, sans-serif'; ctx!.textAlign = 'center';
-        ctx!.fillText('🆘', st.x, st.y - 42);
-      }
-
-      // Rescued Survivor Squad
-      for (const m of squad) {
-        if (m.img.complete && m.img.naturalWidth > 0) {
-          ctx!.drawImage(m.img, m.x - 22, m.y - 34, 44, 44);
-        }
-        ctx!.strokeStyle = '#34d399'; ctx!.lineWidth = 2;
-        ctx!.beginPath(); ctx!.ellipse(m.x, m.y + 6, 14, 5, 0, 0, Math.PI * 2); ctx!.stroke();
-      }
-
-      // Zombies & Apex Siege Bosses (with Top Boss HP Bar + Warning Spotlight!)
       let activeBoss: Zombie | null = null;
       for (const z of zombies) {
-        const isBoss = z.kind === 'boss_juggernaut' || z.kind === 'boss_spore';
-        if (isBoss) activeBoss = z;
-        ctx!.fillStyle =
-          z.hitFlash > 0
-            ? '#ffffff'
-            : z.kind === 'boss_juggernaut'
-              ? '#e11d48'
-              : z.kind === 'boss_spore'
-                ? '#22c55e'
-                : z.kind === 'brute'
-                  ? '#9333ea'
-                  : z.kind === 'runner'
-                    ? '#f59e0b'
-                    : '#4ade80';
-        ctx!.strokeStyle = isBoss ? '#fef08a' : '#09071a';
-        ctx!.lineWidth = isBoss ? 3.5 : 2;
-        ctx!.beginPath(); ctx!.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
-      }
-      if (activeBoss) {
-        const bw = 340, bx = W / 2 - bw / 2, by = 14;
-        ctx!.fillStyle = 'rgba(20, 8, 18, 0.9)';
-        ctx!.strokeStyle = '#f43f5e';
-        ctx!.lineWidth = 2;
-        ctx!.beginPath(); ctx!.roundRect(bx - 12, by - 2, bw + 24, 34, 10); ctx!.fill(); ctx!.stroke();
-        ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11.5px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
-        ctx!.fillText(`⚠️ APEX SIEGE BOSS: ${(activeBoss.bossName || 'SIEGE BOSS').toUpperCase()}`, W / 2, by + 11);
-        ctx!.fillStyle = '#1e1b4b'; ctx!.fillRect(bx, by + 17, bw, 8);
-        ctx!.fillStyle = '#f43f5e'; ctx!.fillRect(bx, by + 17, bw * Math.max(0, activeBoss.hp / activeBoss.maxHp), 8);
-      }
-
-      // Shots
-      for (const s of shots) {
-        ctx!.fillStyle = s.color;
-        ctx!.beginPath(); ctx!.arc(s.x, s.y, 4.5, 0, Math.PI * 2); ctx!.fill();
-      }
-
-      // DECKED-OUT PLAYER SPRITE!
-      drawArticulatedSpriteWithGear(ctx!, sprite, spriteImg, {
-        x: player.x,
-        y: player.y + 10,
-        size: 56,
-        facing: player.facing,
-        elapsed,
-        walkPhase: player.walkPhase,
-        moving: Math.hypot(player.vx, player.vy) > 10,
-        loadout,
-      });
-
-      // Night Atmosphere Overlay + Flashlight Cone + Warmth Beacon Glow!
-      if (nightMode) {
-        ctx!.save();
-        ctx!.fillStyle = 'rgba(7, 9, 24, 0.42)';
-        ctx!.fillRect(0, 0, W, H);
-        ctx!.globalCompositeOperation = 'lighter';
-        // Flashlight cone from player
-        const fl = ctx!.createRadialGradient(player.x, player.y - 10, 12, player.x, player.y - 10, 145);
-        fl.addColorStop(0, 'rgba(254, 249, 195, 0.28)');
-        fl.addColorStop(1, 'rgba(254, 249, 195, 0)');
-        ctx!.fillStyle = fl;
-        ctx!.beginPath(); ctx!.arc(player.x, player.y - 10, 145, 0, Math.PI * 2); ctx!.fill();
-        for (const pad of pads) {
-          if (pad.kind !== 'beacon') continue;
-          const bg = ctx!.createRadialGradient(pad.x, pad.y, 8, pad.x, pad.y, 130);
-          bg.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
-          bg.addColorStop(1, 'rgba(251, 191, 36, 0)');
-          ctx!.fillStyle = bg;
-          ctx!.beginPath(); ctx!.arc(pad.x, pad.y, 130, 0, Math.PI * 2); ctx!.fill();
+        if (z.kind === 'boss_juggernaut' || z.kind === 'boss_spore') {
+          activeBoss = z;
+          break;
         }
-        ctx!.restore();
       }
 
-      for (const p of popups) {
-        ctx!.save(); ctx!.globalAlpha = Math.min(1, p.life); ctx!.fillStyle = p.color;
-        ctx!.font = '900 14px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
-        ctx!.fillText(p.text, p.x, p.y); ctx!.restore();
+      if (outpost3dActiveRef.current && snap?.projectToNorm) {
+        // Transparent HUD overlay projected cleanly onto the live 3D diorama!
+        ctx!.clearRect(0, 0, W, H);
+        const proj = snap.projectToNorm;
+
+        // Projected Structure HP Bars
+        for (const pad of pads) {
+          if (!pad.kind) continue;
+          const pt = proj(pad.x, pad.y, 1.85);
+          if (!pt) continue;
+          const sx = pt.nx * W;
+          const sy = pt.ny * H;
+          ctx!.fillStyle = 'rgba(10, 12, 26, 0.85)';
+          ctx!.fillRect(sx - 18, sy - 4, 36, 5);
+          ctx!.fillStyle = pad.hp / pad.maxHp > 0.35 ? '#34d399' : '#fb7185';
+          ctx!.fillRect(sx - 18, sy - 4, 36 * Math.max(0, pad.hp / pad.maxHp), 5);
+        }
+
+        // Projected 🆘 Rescue Beacons above Stranded Sprites
+        for (const st of stranded) {
+          const pt = proj(st.x, st.y, 2.35);
+          if (!pt) continue;
+          const sx = pt.nx * W;
+          const sy = pt.ny * H;
+          ctx!.fillStyle = '#f43f5e';
+          ctx!.beginPath();
+          ctx!.roundRect(sx - 19, sy - 12, 38, 18, 9);
+          ctx!.fill();
+          ctx!.fillStyle = '#ffffff';
+          ctx!.font = '900 10.5px Inter, sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.fillText('🆘', sx, sy + 1);
+        }
+
+        // Projected Floating Combat & Salvage Popups
+        for (const p of popups) {
+          const pt = proj(p.x, p.y, 2.1);
+          if (!pt) continue;
+          ctx!.save();
+          ctx!.globalAlpha = Math.min(1, p.life);
+          ctx!.font = '900 14px "Plus Jakarta Sans", sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.strokeStyle = 'rgba(7, 10, 22, 0.9)';
+          ctx!.lineWidth = 3.5;
+          ctx!.strokeText(p.text, pt.nx * W, pt.ny * H);
+          ctx!.fillStyle = p.color;
+          ctx!.fillText(p.text, pt.nx * W, pt.ny * H);
+          ctx!.restore();
+        }
+
+        // Top Apex Siege Boss HP Bar
+        if (activeBoss) {
+          const bw = 340, bx = W / 2 - bw / 2, by = 14;
+          ctx!.fillStyle = 'rgba(20, 8, 18, 0.92)';
+          ctx!.strokeStyle = '#f43f5e';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath(); ctx!.roundRect(bx - 12, by - 2, bw + 24, 34, 10); ctx!.fill(); ctx!.stroke();
+          ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11.5px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+          ctx!.fillText(`⚠️ APEX SIEGE BOSS: ${(activeBoss.bossName || 'SIEGE BOSS').toUpperCase()}`, W / 2, by + 11);
+          ctx!.fillStyle = '#1e1b4b'; ctx!.fillRect(bx, by + 17, bw, 8);
+          ctx!.fillStyle = '#f43f5e'; ctx!.fillRect(bx, by + 17, bw * Math.max(0, activeBoss.hp / activeBoss.maxHp), 8);
+        }
+      } else {
+        // Full 2D Canvas Fallback Renderer
+        ctx!.fillStyle = nightMode ? '#141724' : '#283142';
+        ctx!.fillRect(0, 0, W, H);
+        ctx!.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx!.lineWidth = 1.5;
+        for (let x = 0; x < W; x += 75) { ctx!.beginPath(); ctx!.moveTo(x, 0); ctx!.lineTo(x, H); ctx!.stroke(); }
+        for (let y = 0; y < H; y += 75) { ctx!.beginPath(); ctx!.moveTo(0, y); ctx!.lineTo(W, y); ctx!.stroke(); }
+
+        ctx!.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+        ctx!.lineWidth = 2;
+        ctx!.setLineDash([8, 6]);
+        ctx!.beginPath(); ctx!.arc(cx, cy, 138, 0, Math.PI * 2); ctx!.stroke();
+        ctx!.setLineDash([]);
+
+        const cg = ctx!.createRadialGradient(cx, cy, 6, cx, cy, nightMode ? 175 : 95);
+        cg.addColorStop(0, 'rgba(251, 146, 60, 0.5)');
+        cg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx!.fillStyle = cg;
+        ctx!.beginPath(); ctx!.arc(cx, cy, nightMode ? 175 : 95, 0, Math.PI * 2); ctx!.fill();
+        ctx!.fillStyle = '#f97316';
+        ctx!.beginPath(); ctx!.arc(cx, cy, 15 + Math.sin(elapsed * 10) * 2, 0, Math.PI * 2); ctx!.fill();
+        ctx!.fillStyle = '#fef08a';
+        ctx!.beginPath(); ctx!.arc(cx, cy, 7, 0, Math.PI * 2); ctx!.fill();
+
+        for (const pad of pads) {
+          if (!pad.kind) {
+            ctx!.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+            ctx!.lineWidth = 1.8;
+            ctx!.setLineDash([4, 4]);
+            ctx!.beginPath(); ctx!.roundRect(pad.x - 18, pad.y - 14, 36, 28, 6); ctx!.stroke();
+            ctx!.setLineDash([]);
+          } else {
+            ctx!.fillStyle =
+              pad.kind === 'barricade' ? (pad.level >= 2 ? '#94a3b8' : '#b45309')
+                : pad.kind === 'turret' ? '#10b981'
+                  : pad.kind === 'beacon' ? '#f59e0b'
+                    : '#38bdf8';
+            ctx!.strokeStyle = '#09071a'; ctx!.lineWidth = 2;
+            ctx!.beginPath(); ctx!.roundRect(pad.x - 19, pad.y - 15, 38, 30, 6); ctx!.fill(); ctx!.stroke();
+            ctx!.fillStyle = '#0f172a'; ctx!.font = '900 9px Inter, sans-serif'; ctx!.textAlign = 'center';
+            ctx!.fillText(pad.kind === 'barricade' ? (pad.level >= 2 ? 'STL' : 'BAR') : pad.kind === 'turret' ? 'TUR' : pad.kind === 'beacon' ? 'BCN' : 'GEN', pad.x, pad.y + 3);
+            ctx!.fillStyle = '#0f172a'; ctx!.fillRect(pad.x - 16, pad.y - 22, 32, 4);
+            ctx!.fillStyle = '#34d399'; ctx!.fillRect(pad.x - 16, pad.y - 22, 32 * Math.max(0, pad.hp / pad.maxHp), 4);
+          }
+        }
+
+        for (const cr of crates) {
+          ctx!.fillStyle = cr.isCar ? '#475569' : '#d97706';
+          ctx!.strokeStyle = '#fef08a'; ctx!.lineWidth = 1.8;
+          ctx!.beginPath(); ctx!.roundRect(cr.x - (cr.isCar ? 22 : 14), cr.y - 12, cr.isCar ? 44 : 28, 24, 5); ctx!.fill(); ctx!.stroke();
+        }
+
+        for (const st of stranded) {
+          if (st.img.complete && st.img.naturalWidth > 0) {
+            ctx!.drawImage(st.img, st.x - 24, st.y - 38, 48, 48);
+          }
+          ctx!.fillStyle = '#f43f5e';
+          ctx!.beginPath(); ctx!.roundRect(st.x - 18, st.y - 54, 36, 17, 8); ctx!.fill();
+          ctx!.fillStyle = '#fff'; ctx!.font = '900 10px Inter, sans-serif'; ctx!.textAlign = 'center';
+          ctx!.fillText('🆘', st.x, st.y - 42);
+        }
+
+        for (const m of squad) {
+          if (m.img.complete && m.img.naturalWidth > 0) {
+            ctx!.drawImage(m.img, m.x - 22, m.y - 34, 44, 44);
+          }
+          ctx!.strokeStyle = '#34d399'; ctx!.lineWidth = 2;
+          ctx!.beginPath(); ctx!.ellipse(m.x, m.y + 6, 14, 5, 0, 0, Math.PI * 2); ctx!.stroke();
+        }
+
+        for (const z of zombies) {
+          const isBoss = z.kind === 'boss_juggernaut' || z.kind === 'boss_spore';
+          ctx!.fillStyle =
+            z.hitFlash > 0
+              ? '#ffffff'
+              : z.kind === 'boss_juggernaut'
+                ? '#e11d48'
+                : z.kind === 'boss_spore'
+                  ? '#22c55e'
+                  : z.kind === 'brute'
+                    ? '#9333ea'
+                    : z.kind === 'runner'
+                      ? '#f59e0b'
+                      : '#4ade80';
+          ctx!.strokeStyle = isBoss ? '#fef08a' : '#09071a';
+          ctx!.lineWidth = isBoss ? 3.5 : 2;
+          ctx!.beginPath(); ctx!.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx!.fill(); ctx!.stroke();
+        }
+        if (activeBoss) {
+          const bw = 340, bx = W / 2 - bw / 2, by = 14;
+          ctx!.fillStyle = 'rgba(20, 8, 18, 0.9)';
+          ctx!.strokeStyle = '#f43f5e';
+          ctx!.lineWidth = 2;
+          ctx!.beginPath(); ctx!.roundRect(bx - 12, by - 2, bw + 24, 34, 10); ctx!.fill(); ctx!.stroke();
+          ctx!.fillStyle = '#fef08a'; ctx!.font = '900 11.5px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+          ctx!.fillText(`⚠️ APEX SIEGE BOSS: ${(activeBoss.bossName || 'SIEGE BOSS').toUpperCase()}`, W / 2, by + 11);
+          ctx!.fillStyle = '#1e1b4b'; ctx!.fillRect(bx, by + 17, bw, 8);
+          ctx!.fillStyle = '#f43f5e'; ctx!.fillRect(bx, by + 17, bw * Math.max(0, activeBoss.hp / activeBoss.maxHp), 8);
+        }
+
+        for (const s of shots) {
+          ctx!.fillStyle = s.color;
+          ctx!.beginPath(); ctx!.arc(s.x, s.y, 4.5, 0, Math.PI * 2); ctx!.fill();
+        }
+
+        drawArticulatedSpriteWithGear(ctx!, sprite, spriteImg, {
+          x: player.x,
+          y: player.y + 10,
+          size: 56,
+          facing: player.facing,
+          elapsed,
+          walkPhase: player.walkPhase,
+          moving: Math.hypot(player.vx, player.vy) > 10,
+          loadout,
+        });
+
+        if (nightMode) {
+          ctx!.save();
+          ctx!.fillStyle = 'rgba(7, 9, 24, 0.42)';
+          ctx!.fillRect(0, 0, W, H);
+          ctx!.globalCompositeOperation = 'lighter';
+          const fl = ctx!.createRadialGradient(player.x, player.y - 10, 12, player.x, player.y - 10, 145);
+          fl.addColorStop(0, 'rgba(254, 249, 195, 0.28)');
+          fl.addColorStop(1, 'rgba(254, 249, 195, 0)');
+          ctx!.fillStyle = fl;
+          ctx!.beginPath(); ctx!.arc(player.x, player.y - 10, 145, 0, Math.PI * 2); ctx!.fill();
+          for (const pad of pads) {
+            if (pad.kind !== 'beacon') continue;
+            const bg = ctx!.createRadialGradient(pad.x, pad.y, 8, pad.x, pad.y, 130);
+            bg.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+            bg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx!.fillStyle = bg;
+            ctx!.beginPath(); ctx!.arc(pad.x, pad.y, 130, 0, Math.PI * 2); ctx!.fill();
+          }
+          ctx!.restore();
+        }
+
+        for (const p of popups) {
+          ctx!.save(); ctx!.globalAlpha = Math.min(1, p.life); ctx!.fillStyle = p.color;
+          ctx!.font = '900 14px "Plus Jakarta Sans", sans-serif'; ctx!.textAlign = 'center';
+          ctx!.fillText(p.text, p.x, p.y); ctx!.restore();
+        }
       }
 
       raf = window.requestAnimationFrame(loop);
@@ -971,6 +1234,12 @@ export default function DeadblockOutpostGame() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-[#1c172c] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
           <span className="font-display text-sm text-amber-400">DEADBLOCK OUTPOST</span>
+          {dailyOp && (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-1 text-[10.5px] text-cyan-200">
+              <Calendar className="h-3 w-3" />
+              <span>{dailySpec.codename}</span>
+            </span>
+          )}
           <span className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 ${isNight ? 'bg-indigo-600/40 text-indigo-100' : 'bg-amber-400/20 text-amber-200'}`}>
             {isNight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
             <span>{isNight ? `Night ${dayNum}` : `Day ${dayNum}`} · {phaseTimer}s</span>
@@ -988,13 +1257,24 @@ export default function DeadblockOutpostGame() {
               Start Night &rarr;
             </button>
           )}
+          {webglOk && (
+            <button
+              type="button"
+              onClick={cycleRenderMode}
+              className="btn-arcade btn-arcade-indigo inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] text-cyan-200"
+              title="Toggle HD-2D 3D High / 3D Eco / 2D Classic"
+            >
+              <Layers className="h-3 w-3" />
+              <span>{render3D ? (gfxQuality === 'high' ? '3D HIGH' : '3D ECO') : '2D'}</span>
+            </button>
+          )}
           <button type="button" onClick={() => setWardrobeOpen(true)} className="btn-arcade btn-arcade-cyan rounded-xl p-1.5" aria-label="Wardrobe">
             <Shirt className="h-3.5 w-3.5" />
           </button>
-          <button type="button" onClick={startRun} className="btn-arcade btn-arcade-indigo rounded-xl p-1.5" aria-label="Restart">
+          <button type="button" onClick={() => startRun(dailyOp)} className="btn-arcade btn-arcade-indigo rounded-xl p-1.5" aria-label="Restart">
             <RotateCcw className="h-3.5 w-3.5 text-amber-300" />
           </button>
-          <button type="button" onClick={() => setMuted((m) => !m)} className="btn-arcade btn-arcade-indigo rounded-xl p-1.5" aria-label="Mute">
+          <button type="button" onClick={handleToggleMute} className="btn-arcade btn-arcade-indigo rounded-xl p-1.5" aria-label="Mute">
             {muted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-300" />}
           </button>
           <button
@@ -1011,46 +1291,57 @@ export default function DeadblockOutpostGame() {
         </div>
       </div>
 
-      {/* Survival Arena Canvas */}
-      <div className="relative aspect-video w-full bg-[#131722]">
-        <canvas ref={canvasRef} width={900} height={506} className="block h-full w-full touch-none" />
+      {/* HD-2D 3D + HUD Overlay Survival Arena (taller min-height on mobile so Deploy & combat fit cleanly!) */}
+      <div className="relative min-h-[360px] w-full overflow-hidden bg-[#131722] sm:min-h-0 sm:aspect-video">
+        {mount3D && (
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <Suspense fallback={null}>
+              <OutpostWorld3D
+                stateRef={outpost3dRef}
+                quality={gfxQuality}
+                onReady={() => setOutpost3dReady(true)}
+              />
+            </Suspense>
+          </div>
+        )}
+        <canvas ref={canvasRef} width={900} height={506} className="relative z-[1] block h-full min-h-[360px] w-full touch-none sm:min-h-0" />
 
         {/* Quick-Build Bar (Hotkeys 1–4 or Tap!) */}
         {phase === 'playing' && (
-          <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-2xl border border-amber-400/45 bg-[#121028]/92 px-3 py-1.5 text-[11px] shadow-2xl backdrop-blur-md">
-            <span className="inline-flex items-center gap-1 font-extrabold text-amber-300">
+          <div className="absolute bottom-2.5 left-1/2 z-10 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-2xl border border-amber-400/45 bg-[#121028]/92 px-2.5 py-1.5 text-[10.5px] shadow-2xl backdrop-blur-md sm:flex-nowrap sm:gap-1.5 sm:px-3">
+            <span className="hidden items-center gap-1 whitespace-nowrap font-extrabold text-amber-300 sm:inline-flex">
               <Hammer className="h-3.5 w-3.5" /> Build:
             </span>
-            <button type="button" onClick={() => actionsRef.current.buildStructure('barricade')} className="btn-arcade btn-arcade-gold rounded-lg px-2 py-1 text-[10.5px]">
+            <button type="button" onClick={() => actionsRef.current.buildStructure('barricade')} className="btn-arcade btn-arcade-gold whitespace-nowrap rounded-lg px-2 py-1 text-[10px] sm:text-[10.5px]">
               [1] Barricade (15W)
             </button>
-            <button type="button" onClick={() => actionsRef.current.buildStructure('turret')} className="btn-arcade btn-arcade-mint rounded-lg px-2 py-1 text-[10.5px]">
+            <button type="button" onClick={() => actionsRef.current.buildStructure('turret')} className="btn-arcade btn-arcade-mint whitespace-nowrap rounded-lg px-2 py-1 text-[10px] sm:text-[10.5px]">
               [2] Turret (20S)
             </button>
-            <button type="button" onClick={() => actionsRef.current.buildStructure('beacon')} className="btn-arcade btn-arcade-pink rounded-lg px-2 py-1 text-[10.5px]">
+            <button type="button" onClick={() => actionsRef.current.buildStructure('beacon')} className="btn-arcade btn-arcade-pink whitespace-nowrap rounded-lg px-2 py-1 text-[10px] sm:text-[10.5px]">
               [3] Beacon (15W 10S)
             </button>
-            <button type="button" onClick={() => actionsRef.current.buildStructure('generator')} className="btn-arcade btn-arcade-cyan rounded-lg px-2 py-1 text-[10.5px]">
+            <button type="button" onClick={() => actionsRef.current.buildStructure('generator')} className="btn-arcade btn-arcade-cyan whitespace-nowrap rounded-lg px-2 py-1 text-[10px] sm:text-[10.5px]">
               [4] Gen (25S)
             </button>
           </div>
         )}
 
-        {/* Ready Overlay with Persistent Base Tech Upgrades Tab! */}
+        {/* Ready Overlay with Daily Operation Mode + Persistent Base Tech Upgrades Tab! */}
         {phase === 'ready' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#0d101b]/88 p-4 text-center backdrop-blur-sm">
-            <div className="mb-3 flex items-center gap-1.5 rounded-2xl border border-white/15 bg-[#151234] p-1">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-start overflow-y-auto bg-[#0d101b]/82 p-3 text-center backdrop-blur-sm sm:justify-center sm:p-4">
+            <div className="mb-2.5 flex items-center gap-1.5 rounded-2xl border border-white/15 bg-[#151234] p-1 sm:mb-3">
               <button
                 type="button"
                 onClick={() => setTechOpen(false)}
-                className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${!techOpen ? 'bg-amber-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:px-4 ${!techOpen ? 'bg-amber-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
               >
-                <Shield className="mr-1 inline h-3.5 w-3.5" />Deploy
+                <Shield className="mr-1 inline h-3.5 w-3.5" />Mission
               </button>
               <button
                 type="button"
                 onClick={() => setTechOpen(true)}
-                className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${techOpen ? 'bg-cyan-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition sm:px-4 ${techOpen ? 'bg-cyan-400 text-slate-950' : 'text-indigo-200 hover:text-white'}`}
               >
                 <Wrench className="mr-1 inline h-3.5 w-3.5" />Base Tech ({economy?.outpostScrap ?? 0}⚙️)
               </button>
@@ -1058,16 +1349,66 @@ export default function DeadblockOutpostGame() {
 
             {!techOpen ? (
               <>
-                <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
-                  Every 3rd Night · Apex Siege Boss &amp; Air-Drop Boss Gear
+                <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-200 sm:px-3 sm:py-1 sm:text-[11px]">
+                  HD-2D Survival · Night 3 &amp; 6 Siege Boss Drops
                 </span>
-                <h2 className="mt-2 font-display text-3xl font-extrabold text-white">DEADBLOCK OUTPOST</h2>
-                <p className="mt-1 max-w-md text-xs text-indigo-100/85">
-                  Scavenge Wood &amp; Scrap by Day, rescue 🆘 Hero Sprites, press 1–4 to fortify, and survive Night 3 Juggernaut Brute &amp; Night 6 Spore Titan sieges for exclusive Boss Gear!
-                </p>
-                <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold mt-4 rounded-2xl px-7 py-3 text-sm">
+                <h2 className="mt-1.5 font-display text-2xl font-extrabold text-white sm:mt-2 sm:text-3xl">DEADBLOCK OUTPOST</h2>
+
+                {/* Standard vs Shared UTC Daily Operation Selector */}
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 sm:mt-2.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDailyOp(false);
+                      playSfx('ui_tab');
+                    }}
+                    className={`rounded-xl border px-3 py-1.5 text-[11px] font-extrabold transition sm:px-3.5 sm:text-xs ${
+                      !dailyOp
+                        ? 'border-amber-300 bg-amber-400/25 text-amber-100 shadow-lg'
+                        : 'border-white/15 bg-white/5 text-indigo-200 hover:bg-white/10'
+                    }`}
+                  >
+                    Standard Survival
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDailyOp(true);
+                      playSfx('ui_tab');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold transition sm:px-3.5 sm:text-xs ${
+                      dailyOp
+                        ? 'border-cyan-300 bg-cyan-400/25 text-cyan-100 shadow-lg'
+                        : 'border-white/15 bg-white/5 text-indigo-200 hover:bg-white/10'
+                    }`}
+                  >
+                    <Calendar className="h-3.5 w-3.5 text-cyan-300" />
+                    <span>Daily Op · {dailySpec.codename}</span>
+                  </button>
+                </div>
+
+                {dailyOp ? (
+                  <div className="mt-2 max-w-md rounded-xl border border-cyan-400/40 bg-cyan-950/55 px-3 py-1.5 text-[11px] sm:px-3.5 sm:py-2 sm:text-xs">
+                    <div className="font-extrabold text-cyan-200">
+                      {dailySpec.dateKey} UTC · {dailySpec.modifierTitle}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] text-cyan-100/85 sm:text-[11px]">
+                      Seeded crates, squad &amp; waves identical for everyone today · {dailySpec.modifierDesc}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-1.5 max-w-md text-[11px] text-indigo-100/85 sm:text-xs">
+                    Scavenge Wood &amp; Scrap by Day, rescue 🆘 Hero Sprites, press 1–4 to fortify, and hold the perimeter under night flashlights &amp; auto-turrets.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => startRun(dailyOp)}
+                  className={`btn-arcade mt-3 rounded-2xl px-6 py-2.5 text-sm sm:mt-4 sm:px-7 sm:py-3 ${dailyOp ? 'btn-arcade-cyan' : 'btn-arcade-gold'}`}
+                >
                   <Play className="h-4 w-4" />
-                  <span>Deploy to Outpost</span>
+                  <span>{dailyOp ? `Deploy ${dailySpec.codename}` : 'Deploy to Outpost'}</span>
                 </button>
               </>
             ) : (
@@ -1102,7 +1443,7 @@ export default function DeadblockOutpostGame() {
                   })}
                 </div>
                 <div className="mt-3 text-center">
-                  <button type="button" onClick={startRun} className="btn-arcade btn-arcade-gold rounded-xl px-6 py-2 text-xs">
+                  <button type="button" onClick={() => startRun(dailyOp)} className="btn-arcade btn-arcade-gold rounded-xl px-6 py-2 text-xs">
                     <Play className="h-3.5 w-3.5" /><span>Deploy With Base Tech</span>
                   </button>
                 </div>
@@ -1113,7 +1454,7 @@ export default function DeadblockOutpostGame() {
 
         {/* Dawn Survived -> Siege Boss Air-Drop Celebration + Continue OR Extract! */}
         {phase === 'dawn_break' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0b0f1c]/88 p-4 backdrop-blur-md">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0b0f1c]/88 p-4 backdrop-blur-md">
             <div className="w-full max-w-lg rounded-3xl border-2 border-amber-300/65 bg-[#171336] p-5 text-center shadow-2xl">
               {siegeLoot ? <Crown className="mx-auto h-8 w-8 text-amber-300" /> : <Sun className="mx-auto h-8 w-8 text-amber-300" />}
               <h3 className="mt-1.5 font-display text-2xl font-extrabold text-white">
@@ -1160,14 +1501,21 @@ export default function DeadblockOutpostGame() {
           </div>
         )}
 
-        {/* Post-Run Summary */}
+        {/* Post-Run Summary with D1 Rank Submit + Hero & Squad Flex Card Share! */}
         {phase === 'gameover' && summary && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#080a16]/88 p-4 backdrop-blur-md">
+          <div className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-[#080a16]/88 p-4 backdrop-blur-md">
             <div className="w-full max-w-md rounded-3xl border-2 border-amber-400/55 bg-[#151234] p-5 text-center shadow-2xl">
               <div className="flex items-center justify-center gap-2">
                 <Trophy className="h-5 w-5 text-amber-300" />
                 <h3 className="font-display text-2xl font-extrabold text-white">Outpost Report</h3>
               </div>
+              {dailyOp && (
+                <div className="mt-1 inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-0.5 text-[10.5px] font-extrabold text-cyan-200">
+                  <Calendar className="h-3 w-3" />
+                  <span>{dailySpec.codename} · {dailySpec.dateKey}</span>
+                </div>
+              )}
+
               <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                 <div className="rounded-xl bg-[#0d0a24] p-2.5">
                   <div className="text-[10px] font-bold text-indigo-300">Score</div>
@@ -1217,12 +1565,43 @@ export default function DeadblockOutpostGame() {
                 </div>
               )}
 
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={startRun} className="btn-arcade btn-arcade-mint rounded-xl px-5 py-2 text-xs">
+              {/* Quick D1 Daily / Global Leaderboard Submit */}
+              <div className="mt-3 rounded-xl border border-white/12 bg-[#0d0a24] p-2">
+                {rankStatus === 'posted' ? (
+                  <div className="text-xs font-extrabold text-emerald-300">{rankMsg}</div>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={playerTag}
+                      onChange={(e) => setPlayerTag(e.target.value.toUpperCase())}
+                      placeholder="TAG (e.g. NEO)"
+                      className="w-28 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-white outline-none focus:border-cyan-400"
+                    />
+                    <button
+                      type="button"
+                      disabled={rankStatus === 'posting'}
+                      onClick={handleSubmitRank}
+                      className="btn-arcade btn-arcade-indigo flex-1 justify-center rounded-lg px-3 py-1.5 text-[11px]"
+                    >
+                      <Send className="h-3 w-3" />
+                      <span>{rankStatus === 'posting' ? 'Posting...' : dailyOp ? 'Post Daily Score' : 'Post D1 Score'}</span>
+                    </button>
+                  </div>
+                )}
+                {rankStatus === 'error' && <div className="mt-1 text-[10.5px] text-amber-300">{rankMsg}</div>}
+              </div>
+
+              <div className="mt-3.5 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => startRun(dailyOp)} className="btn-arcade btn-arcade-mint rounded-xl px-4 py-2 text-xs">
                   <RotateCcw className="h-3.5 w-3.5" /><span>Deploy Again</span>
                 </button>
-                <button type="button" onClick={() => setLootOpen(true)} className="btn-arcade btn-arcade-gold rounded-xl px-5 py-2 text-xs">
-                  <Gift className="h-3.5 w-3.5" /><span>Open Loot Box ({totalBoxes})</span>
+                <button type="button" onClick={() => setShareOpen(true)} className="btn-arcade btn-arcade-cyan rounded-xl px-4 py-2 text-xs">
+                  <Share2 className="h-3.5 w-3.5" /><span>Share Flex</span>
+                </button>
+                <button type="button" onClick={() => setLootOpen(true)} className="btn-arcade btn-arcade-gold rounded-xl px-4 py-2 text-xs">
+                  <Gift className="h-3.5 w-3.5" /><span>3D Vault ({totalBoxes})</span>
                 </button>
               </div>
             </div>
@@ -1232,6 +1611,20 @@ export default function DeadblockOutpostGame() {
 
       <LootBoxModal open={lootOpen} onClose={() => setLootOpen(false)} />
       <SpriteWardrobeModal open={wardrobeOpen} onClose={() => setWardrobeOpen(false)} onOpenLootBoxes={() => setLootOpen(true)} />
+      <HeroShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        runContext={
+          summary
+            ? {
+                score: summary.score,
+                nightsSurvived: nightsSurvivedRun,
+                rescuedNames: summary.rescuedNames,
+                dailyOpCode: dailyOp ? dailySpec.codename : undefined,
+              }
+            : null
+        }
+      />
     </div>
   );
 }

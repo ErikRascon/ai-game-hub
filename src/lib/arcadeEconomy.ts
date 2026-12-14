@@ -467,6 +467,10 @@ export interface ArcadeEconomyState {
     deadblockBuilds: number;
     deadblockBossesDefeated: number;
   };
+  dailyCheckIn?: {
+    streak: number;
+    lastClaimDay: string | null;
+  };
 }
 
 const ECONOMY_KEY = 'vibearcade_economy_v1';
@@ -539,6 +543,10 @@ function defaultEconomy(): ArcadeEconomyState {
       deadblockBuilds: 0,
       deadblockBossesDefeated: 0,
     },
+    dailyCheckIn: {
+      streak: 0,
+      lastClaimDay: null,
+    },
   };
 }
 
@@ -604,6 +612,19 @@ export function readEconomy(): ArcadeEconomyState {
         ...def.stats,
         ...(parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {}),
       },
+      dailyCheckIn:
+        parsed.dailyCheckIn && typeof parsed.dailyCheckIn === 'object'
+          ? {
+              streak:
+                typeof parsed.dailyCheckIn.streak === 'number' && parsed.dailyCheckIn.streak >= 0
+                  ? Math.floor(parsed.dailyCheckIn.streak)
+                  : 0,
+              lastClaimDay:
+                typeof parsed.dailyCheckIn.lastClaimDay === 'string'
+                  ? parsed.dailyCheckIn.lastClaimDay
+                  : null,
+            }
+          : { streak: 0, lastClaimDay: null },
     };
   } catch {
     return defaultEconomy();
@@ -1240,4 +1261,204 @@ export function buySupplyBundle(supplyId: SupplyItemId): {
   const state = readEconomy();
   state.supplies[supplyId] = (state.supplies[supplyId] || 0) + meta.bundleQty;
   return { ok: true, wallet: spent.wallet, economy: saveEconomy(state) };
+}
+
+// =========================================================================
+// PHASE 3: DAILY SUPPLY DROP STREAK (DAYS 1-7) & SEEDED DAILY OPERATION
+// =========================================================================
+export interface DailyStreakReward {
+  day: number; // 1..7
+  tokens: number;
+  supplyId?: SupplyItemId;
+  supplyQty?: number;
+  boxTier?: LootBoxTier;
+  highlight?: string;
+}
+
+export const DAILY_STREAK_REWARDS: readonly DailyStreakReward[] = [
+  { day: 1, tokens: 25, supplyId: 'snack_ration', supplyQty: 2 },
+  { day: 2, tokens: 35, supplyId: 'campfire_kit', supplyQty: 1 },
+  { day: 3, tokens: 50, boxTier: 'rare', highlight: 'Rare Crate!' },
+  { day: 4, tokens: 45, supplyId: 'medkit', supplyQty: 2 },
+  { day: 5, tokens: 60, supplyId: 'campfire_kit', supplyQty: 2 },
+  { day: 6, tokens: 75, boxTier: 'common', highlight: 'Bonus Crate' },
+  { day: 7, tokens: 120, boxTier: 'holo_gold', highlight: 'Holo-Gold Vault!' },
+];
+
+export function getUtcDateKey(offsetDays = 0): string {
+  return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+}
+
+export interface DailyCheckInStatus {
+  canClaim: boolean;
+  todayKey: string;
+  currentStreak: number; // active streak count (0..7)
+  nextDayNum: number; // 1..7 day that claiming today grants
+  reward: DailyStreakReward;
+}
+
+export function getDailyCheckInStatus(econ?: ArcadeEconomyState | null): DailyCheckInStatus {
+  const state = econ ?? readEconomy();
+  const todayKey = getUtcDateKey(0);
+  const yesterdayKey = getUtcDateKey(-1);
+  const last = state.dailyCheckIn?.lastClaimDay ?? null;
+  const savedStreak = state.dailyCheckIn?.streak ?? 0;
+
+  if (last === todayKey) {
+    const active = Math.max(1, Math.min(7, savedStreak || 1));
+    const nextDayNum = active >= 7 ? 1 : active + 1;
+    return {
+      canClaim: false,
+      todayKey,
+      currentStreak: active,
+      nextDayNum,
+      reward: DAILY_STREAK_REWARDS[active - 1],
+    };
+  }
+
+  const keptStreak = last === yesterdayKey ? savedStreak : 0;
+  const nextDayNum = keptStreak >= 7 ? 1 : keptStreak + 1;
+  return {
+    canClaim: true,
+    todayKey,
+    currentStreak: keptStreak,
+    nextDayNum,
+    reward: DAILY_STREAK_REWARDS[nextDayNum - 1],
+  };
+}
+
+export function claimDailySupplyDrop(): {
+  ok: boolean;
+  dayClaimed: number;
+  reward: DailyStreakReward;
+  wallet: VibeWallet;
+  economy: ArcadeEconomyState;
+} {
+  const state = readEconomy();
+  const status = getDailyCheckInStatus(state);
+  if (!status.canClaim) {
+    return {
+      ok: false,
+      dayClaimed: status.currentStreak,
+      reward: status.reward,
+      wallet: readWallet(),
+      economy: state,
+    };
+  }
+
+  const reward = status.reward;
+  const wallet = awardVibeTokens(reward.tokens);
+  if (reward.supplyId && reward.supplyQty) {
+    state.supplies[reward.supplyId] = (state.supplies[reward.supplyId] || 0) + reward.supplyQty;
+  }
+  if (reward.boxTier) {
+    state.lootBoxes[reward.boxTier] = (state.lootBoxes[reward.boxTier] || 0) + 1;
+  }
+  state.points += 40 + status.nextDayNum * 10;
+  state.dailyCheckIn = {
+    streak: status.nextDayNum,
+    lastClaimDay: status.todayKey,
+  };
+  checkAllAwards(state);
+  const saved = saveEconomy(state);
+  emitWorldTicker(
+    reward.boxTier
+      ? `🎁 Day ${status.nextDayNum} Supply Drop claimed: +${reward.tokens}T & ${LOOT_BOX_META[reward.boxTier].label}!`
+      : `🎁 Day ${status.nextDayNum} Supply Drop claimed: +${reward.tokens}T & supplies!`
+  );
+
+  return {
+    ok: true,
+    dayClaimed: status.nextDayNum,
+    reward,
+    wallet,
+    economy: saved,
+  };
+}
+
+/** Deterministic Mulberry32 PRNG for shared UTC Daily Operations */
+export function createSeededRng(seedStr: string): () => number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface DailyOperationSpec {
+  dateKey: string;
+  codename: string;
+  modifierId: 'swift_runners' | 'heavy_salvage' | 'overclock_turrets' | 'blood_moon';
+  modifierTitle: string;
+  modifierDesc: string;
+  runnerBias: number;
+  salvageMult: number;
+  turretMult: number;
+  zombieHpMult: number;
+  scoreBonusMult: number;
+}
+
+const OP_PREFIX = ['NEON', 'IRON', 'SOLAR', 'SHADOW', 'CRYO', 'APEX', 'PULSE', 'VOID'];
+const OP_SUFFIX = ['BREACH', 'CITADEL', 'OUTPOST', 'VANGUARD', 'SIEGE', 'ECLIPSE', 'PROTOCOL', 'DAWN'];
+
+const DAILY_MODIFIERS: readonly Omit<DailyOperationSpec, 'dateKey' | 'codename'>[] = [
+  {
+    modifierId: 'heavy_salvage',
+    modifierTitle: 'Heavy Salvage',
+    modifierDesc: '+35% crate Wood & Scrap, +15% zombie HP',
+    runnerBias: 0.45,
+    salvageMult: 1.35,
+    turretMult: 1.0,
+    zombieHpMult: 1.15,
+    scoreBonusMult: 1.15,
+  },
+  {
+    modifierId: 'overclock_turrets',
+    modifierTitle: 'Overclocked Turrets',
+    modifierDesc: '+30% Turret fire rate, faster wave spawns',
+    runnerBias: 0.56,
+    salvageMult: 1.05,
+    turretMult: 1.3,
+    zombieHpMult: 1.1,
+    scoreBonusMult: 1.2,
+  },
+  {
+    modifierId: 'swift_runners',
+    modifierTitle: 'Hyper Runners',
+    modifierDesc: 'High runner swarm, +25% score multiplier',
+    runnerBias: 0.68,
+    salvageMult: 1.15,
+    turretMult: 1.1,
+    zombieHpMult: 0.95,
+    scoreBonusMult: 1.25,
+  },
+  {
+    modifierId: 'blood_moon',
+    modifierTitle: 'Blood Moon Siege',
+    modifierDesc: 'Tougher brutes & bosses, +30% score multiplier',
+    runnerBias: 0.42,
+    salvageMult: 1.25,
+    turretMult: 1.12,
+    zombieHpMult: 1.25,
+    scoreBonusMult: 1.3,
+  },
+];
+
+export function getDailyOperationSpec(dateKey = getUtcDateKey(0)): DailyOperationSpec {
+  const rng = createSeededRng(`vibearcade-daily-op-${dateKey}`);
+  const p = OP_PREFIX[Math.floor(rng() * OP_PREFIX.length)];
+  const s = OP_SUFFIX[Math.floor(rng() * OP_SUFFIX.length)];
+  const mod = DAILY_MODIFIERS[Math.floor(rng() * DAILY_MODIFIERS.length)];
+  return {
+    dateKey,
+    codename: `OP-${p}-${s}`,
+    ...mod,
+  };
 }
