@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Coins, ExternalLink, Gift, X } from 'lucide-react';
+import { Coins, ExternalLink, Gift, Hammer, X } from 'lucide-react';
 import {
   ECONOMY_EVENT,
   LOOT_BOX_META,
+  SHARD_FORGE_COSTS,
+  forgeCrateFromShards,
+  getShardKeyForTier,
   readEconomy,
   type ArcadeEconomyState,
   type LootBoxTier,
@@ -116,26 +119,66 @@ export default function LootBoxModal({ open, onClose, initialTier }: Props) {
               {TIERS.map((tier) => {
                 const m = LOOT_BOX_META[tier];
                 const count = economy.lootBoxes[tier] || 0;
+                const shardKey = getShardKeyForTier(tier);
+                const have = economy.keyShards[shardKey] || 0;
+                const need = SHARD_FORGE_COSTS[tier];
+                const pct = Math.min(100, Math.round((have / need) * 100));
+                const canForge = have >= need;
                 const active = selectedTier === tier;
                 return (
-                  <button
+                  <div
                     key={tier}
-                    type="button"
                     onClick={() => {
                       playSfx('ui_tab');
                       setSelectedTier(tier);
                     }}
-                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-left transition ${
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') setSelectedTier(tier);
+                    }}
+                    className={`flex cursor-pointer flex-col gap-1.5 rounded-2xl border px-3 py-2 text-left transition ${
                       active
                         ? 'border-white/60 bg-white/12 shadow-lg'
                         : 'border-white/10 bg-[#171340]/60 hover:border-cyan-300/45'
                     }`}
                   >
-                    <span className="truncate font-display text-xs font-extrabold text-white">{m.label}</span>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${m.badgeClass}`}>
-                      ×{count}
-                    </span>
-                  </button>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate font-display text-xs font-extrabold text-white">{m.label}</span>
+                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${m.badgeClass}`}>
+                        ×{count}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/12">
+                        <div
+                          className={`h-full rounded-full transition-all ${canForge ? 'bg-emerald-400' : 'bg-cyan-400'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      {canForge ? (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            const r = forgeCrateFromShards(tier);
+                            setEconomy(r.economy);
+                            if (r.ok) {
+                              setSelectedTier(tier);
+                              playSfx('ui_equip');
+                            }
+                          }}
+                          className="inline-flex items-center gap-0.5 rounded-md bg-emerald-400 px-1.5 py-0.5 text-[9.5px] font-black text-slate-950 transition hover:bg-emerald-300"
+                        >
+                          <Hammer className="h-2.5 w-2.5" /> Forge
+                        </button>
+                      ) : (
+                        <span className="text-[9.5px] font-bold tabular-nums text-indigo-200/80">
+                          {have}/{need}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 );
               })}
             </div>

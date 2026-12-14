@@ -20,9 +20,15 @@ export type SfxId =
   | 'boss_roar'
   | 'dawn_fanfare'
   | 'select_ring'
-  | 'daily_claim';
+  | 'daily_claim'
+  | 'dash'
+  | 'explosion'
+  | 'grenade'
+  | 'bounce'
+  | 'pod_crack'
+  | 'forge_crate';
 
-export type AmbientSceneId = 'park' | 'starship' | 'outpost';
+export type AmbientSceneId = 'park' | 'starship' | 'outpost' | 'vault';
 
 export interface AudioPrefs {
   sfxEnabled: boolean;
@@ -149,7 +155,7 @@ function encodeMonoWavBlobUrl(samples: Float32Array, sampleRate: number): string
   return url;
 }
 
-function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'weather'): Howl | null {
+function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'vault' | 'weather'): Howl | null {
   if (typeof window === 'undefined' || typeof URL === 'undefined') return null;
   const key = `ambient_${kind}`;
   const existing = howlRegistry.get(key);
@@ -191,6 +197,15 @@ function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'weather'): Ho
       const wind = (Math.random() * 2 - 1) * 0.08;
       lp = lp * 0.92 + wind * 0.08;
       buf[i] = (sub + drone) * swell + lp * (0.75 + 0.25 * Math.cos(phase));
+    } else if (kind === 'vault') {
+      // Crystalline 3D Holographic Vault harmonic shimmer pad
+      const sub = Math.sin(2 * Math.PI * 65.41 * t) * 0.22;
+      const fifth = Math.sin(2 * Math.PI * 196.0 * t + 0.4) * 0.11 * (0.7 + 0.3 * Math.sin(phase));
+      const bell = Math.sin(2 * Math.PI * 392.0 * t) * 0.045 * (0.5 + 0.5 * Math.cos(phase * 2));
+      const glass = Math.sin(2 * Math.PI * 523.25 * t) * 0.025 * Math.max(0, Math.sin(phase * 3));
+      const air = (Math.random() * 2 - 1) * 0.02;
+      lp = lp * 0.96 + air * 0.04;
+      buf[i] = (sub + fifth + bell + glass) * swell + lp;
     } else {
       // Soft filtered rain / wind noise bed
       const white = Math.random() * 2 - 1;
@@ -214,14 +229,16 @@ function syncAmbientPlayback(prefs: AudioPrefs) {
   const park = howlRegistry.get('ambient_park');
   const ship = howlRegistry.get('ambient_starship');
   const outpost = howlRegistry.get('ambient_outpost');
+  const vault = howlRegistry.get('ambient_vault');
   const weather = howlRegistry.get('ambient_weather');
   const baseVol = Math.min(0.32, 0.22 * prefs.masterVolume);
 
   if (!prefs.musicEnabled || !desiredAmbientScene) {
-    park?.fade(park.volume(), 0, 400);
-    ship?.fade(ship.volume(), 0, 400);
-    outpost?.fade(outpost.volume(), 0, 400);
-    weather?.fade(weather.volume(), 0, 400);
+    park?.fade(park.volume(), 0, 450);
+    ship?.fade(ship.volume(), 0, 450);
+    outpost?.fade(outpost.volume(), 0, 450);
+    vault?.fade(vault.volume(), 0, 450);
+    weather?.fade(weather.volume(), 0, 450);
     return;
   }
 
@@ -229,19 +246,23 @@ function syncAmbientPlayback(prefs: AudioPrefs) {
     ['park', park],
     ['starship', ship],
     ['outpost', outpost],
+    ['vault', vault],
   ];
   for (const [id, h] of scenes) {
     if (!h) continue;
     if (desiredAmbientScene === id) {
       if (!h.playing()) h.play();
-      h.fade(h.volume(), baseVol, 650);
+      h.fade(h.volume(), baseVol, 750);
     } else {
-      h.fade(h.volume(), 0, 550);
+      h.fade(h.volume(), 0, 750);
     }
   }
 
   if (weather) {
-    const targetW = weatherBedActive && desiredAmbientScene !== 'outpost' ? baseVol * 0.72 : 0;
+    const targetW =
+      weatherBedActive && desiredAmbientScene !== 'outpost' && desiredAmbientScene !== 'vault'
+        ? baseVol * 0.72
+        : 0;
     if (targetW > 0 && !weather.playing()) weather.play();
     weather.fade(weather.volume(), targetW, 750);
   }
@@ -291,7 +312,7 @@ export function stopAmbientAudio(): void {
   desiredAmbientScene = null;
   activeAmbientScene = null;
   weatherBedActive = false;
-  for (const key of ['ambient_park', 'ambient_starship', 'ambient_outpost', 'ambient_weather']) {
+  for (const key of ['ambient_park', 'ambient_starship', 'ambient_outpost', 'ambient_vault', 'ambient_weather']) {
     const h = howlRegistry.get(key);
     if (h) {
       h.fade(h.volume(), 0, 350);
@@ -445,6 +466,28 @@ export function playSfx(id: SfxId, volumeScale = 1): void {
       playSynthTone(ctx, 523.25, 783.99, 0.14, 'triangle', vol * 0.85);
       playSynthTone(ctx, 659.25, 1046.5, 0.18, 'triangle', vol * 0.85, 0.09);
       playSynthTone(ctx, 1046.5, 1318.5, 0.28, 'sine', vol * 0.82, 0.18);
+      break;
+    case 'dash':
+      playSynthTone(ctx, 260 * pitchJitter, 860 * pitchJitter, 0.12, 'triangle', vol * 0.75);
+      playSynthTone(ctx, 740 * pitchJitter, 310 * pitchJitter, 0.1, 'sine', vol * 0.5, 0.05);
+      break;
+    case 'grenade':
+      playSynthTone(ctx, 420 * pitchJitter, 180 * pitchJitter, 0.14, 'triangle', vol * 0.72);
+      break;
+    case 'explosion':
+      playSynthTone(ctx, 165 * pitchJitter, 42, 0.34, 'sawtooth', vol * 1.15);
+      playSynthTone(ctx, 110 * pitchJitter, 38, 0.42, 'square', vol * 0.85, 0.04);
+      break;
+    case 'bounce':
+      playSynthTone(ctx, 220 * pitchJitter, 780 * pitchJitter, 0.16, 'sine', vol * 0.72);
+      break;
+    case 'pod_crack':
+      playSynthTone(ctx, 195, 92, 0.18, 'sawtooth', vol * 0.85);
+      playSynthTone(ctx, 587.33, 1174.66, 0.22, 'triangle', vol * 0.8, 0.06);
+      break;
+    case 'forge_crate':
+      playSynthTone(ctx, 310, 620, 0.16, 'triangle', vol * 0.85);
+      playSynthTone(ctx, 620, 1240, 0.24, 'sine', vol * 0.82, 0.1);
       break;
   }
 }

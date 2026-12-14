@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/plus-jakarta-sans';
 import '../styles/global.css';
+import GameClientChrome from '../components/GameClientChrome';
 
 interface Props {
   title: string;
@@ -26,13 +27,6 @@ const siteBase = Astro.site ?? new URL('https://ai-game-hub.pages.dev');
 const canonicalUrl = new URL(Astro.url.pathname, siteBase).toString();
 const resolvedOgImage = new URL(ogImage, siteBase).toString();
 const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim();
-
-const path = Astro.url.pathname;
-const navItems = [
-  { href: '/', label: 'Sanctuary', active: path === '/', accent: 'emerald' },
-  { href: '/play', label: 'Deadblock', active: path.startsWith('/play'), accent: 'cyan' },
-  { href: '/vault', label: '3D Vault', active: path.startsWith('/vault'), accent: 'amber' },
-];
 ---
 
 <!doctype html>
@@ -73,54 +67,22 @@ const navItems = [
     'text-slate-100 antialiased selection:bg-cyan-400/35 selection:text-white',
     gameClientMode ? 'h-[100dvh] overflow-hidden bg-[#070615]' : 'min-h-screen bg-[#070615]',
   ]}>
+    <GameClientChrome client:load transition:persist="game-client-chrome" />
+
     {gameClientMode ? (
-      <main id="main-content" class="h-[100dvh] w-full overflow-hidden">
+      <main id="main-content" class="h-[100dvh] w-full overflow-hidden pt-12">
         <slot />
       </main>
     ) : (
       <>
         <a
           href="#main-content"
-          class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950"
+          class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-14 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950"
         >
           Skip to main content
         </a>
 
-        <header class="sticky top-0 z-50 border-b border-white/10 bg-[#0c0a21]/90 backdrop-blur-xl">
-          <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
-            <a href="/" class="group inline-flex items-center gap-2 font-display text-base font-extrabold tracking-tight text-white">
-              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 shadow-md shadow-cyan-500/30">
-                <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" aria-hidden="true">
-                  <polygon points="8 6 19 12 8 18 8 6" fill="currentColor" />
-                </svg>
-              </span>
-              <span>VibeArcade<span class="text-cyan-300">.gg</span></span>
-            </a>
-
-            <nav aria-label="Primary" class="flex items-center gap-1">
-              {navItems.map((item) => (
-                <a
-                  href={item.href}
-                  aria-current={item.active ? 'page' : undefined}
-                  class:list={[
-                    'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
-                    item.active
-                      ? item.accent === 'amber'
-                        ? 'bg-amber-400 text-slate-950'
-                        : item.accent === 'emerald'
-                          ? 'bg-emerald-400 text-slate-950'
-                          : 'bg-cyan-400 text-slate-950'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white',
-                  ]}
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-          </div>
-        </header>
-
-        <main id="main-content" class="mx-auto max-w-5xl px-4 py-8">
+        <main id="main-content" class="mx-auto max-w-5xl px-4 pb-10 pt-20">
           <slot />
         </main>
 

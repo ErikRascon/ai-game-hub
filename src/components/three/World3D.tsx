@@ -284,8 +284,16 @@ function LightRig({ ctl, quality }: { ctl: World3DControl; quality: 'high' | 'lo
       fill.target.position.set(cx, 0, cz);
       fill.target.updateMatrixWorld();
       fill.position.set(cx + 280, 420, cz + 520);
-      fill.intensity = (isShip ? 0.95 : 1.25) - dark * 0.65;
-      fill.color.set(isShip ? '#818cf8' : dark > 0.5 ? '#6366f1' : '#dbeafe');
+      const skyTint =
+        sim.skyEvent === 'aurora'
+          ? '#34d399'
+          : sim.skyEvent === 'nebula_surge'
+            ? '#e879f9'
+            : sim.skyEvent === 'meteor_shower'
+              ? '#fbbf24'
+              : null;
+      fill.intensity = (isShip ? 0.95 : 1.25) - dark * (skyTint ? 0.35 : 0.65);
+      fill.color.set(skyTint ?? (isShip ? '#818cf8' : dark > 0.5 ? '#6366f1' : '#dbeafe'));
     }
 
     const hemi = hemiRef.current;
@@ -344,6 +352,43 @@ function LightRig({ ctl, quality }: { ctl: World3DControl; quality: 'high' | 'lo
         z: layout.minY + 40,
         color: isShip ? '#f43f5e' : '#4ade80',
         power: 3.0,
+      });
+    }
+
+    for (const pod of sim.supplyPods) {
+      cand.push({
+        x: pod.x,
+        y: 42 + pod.dropY * 0.35,
+        z: pod.y + 12,
+        color: '#22d3ee',
+        power: 2.35,
+      });
+    }
+
+    if (sim.merchant) {
+      cand.push({
+        x: sim.merchant.x,
+        y: 52,
+        z: sim.merchant.y + 16,
+        color: '#fbbf24',
+        power: 2.2,
+      });
+    }
+
+    for (const toy of sim.floorToys) {
+      cand.push({
+        x: toy.x,
+        y: 36,
+        z: toy.y + 10,
+        color:
+          toy.kind === 'supply_flare'
+            ? '#f43f5e'
+            : toy.kind === 'bounce_pad'
+              ? '#34d399'
+              : toy.kind === 'neon_boombox'
+                ? '#f472b6'
+                : '#22d3ee',
+        power: 1.8,
       });
     }
 
@@ -1262,9 +1307,10 @@ function Props3D({ ctl }: { ctl: World3DControl }) {
 // HD-2D Geared Hero Cutout Sprite in 3D (casts real alpha-tested 3D shadow!)
 // -----------------------------------------------------------------------------
 function ActorBillboard({ ctl, actor }: { ctl: World3DControl; actor: SimActor }) {
+  const { gl } = useThree();
   const S = Math.round(actor.size * 2.9);
   const feetPx = Math.round(S * 0.78);
-  const TEX = Math.min(256, Math.round(S * 1.25));
+  const TEX = 256;
 
   const { ctx2d, tex } = useMemo(() => {
     const c = document.createElement('canvas');
@@ -1275,9 +1321,10 @@ function ActorBillboard({ ctl, actor }: { ctl: World3DControl; actor: SimActor }
     t.colorSpace = THREE.SRGBColorSpace;
     t.minFilter = THREE.LinearFilter;
     t.magFilter = THREE.LinearFilter;
+    t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
     t.generateMipmaps = false;
     return { ctx2d: cx, tex: t };
-  }, [TEX]);
+  }, [TEX, gl]);
 
   const groupRef = useRef<THREE.Group>(null);
   const matRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -1342,6 +1389,7 @@ function ActorBillboard({ ctl, actor }: { ctl: World3DControl; actor: SimActor }
     frameRef.current += 1;
     if (ctx2d && (forceDraw || frameRef.current % 2 === 0)) {
       const k = TEX / S;
+      const spd = Math.hypot(actor.vx, actor.vy);
       ctx2d.setTransform(k, 0, 0, k, 0, 0);
       ctx2d.clearRect(0, 0, S, S);
       drawArticulatedSpriteWithGear(ctx2d, actor.sprite, img, {
@@ -1352,7 +1400,10 @@ function ActorBillboard({ ctl, actor }: { ctl: World3DControl; actor: SimActor }
         elapsed: flags.elapsed,
         phase: actor.phase,
         walkPhase: actor.walkPhase,
-        moving: Math.hypot(actor.vx, actor.vy) > 6,
+        moving: spd > 6,
+        speedNorm: Math.min(1.4, spd / 110),
+        dashing: actor.hopHeight > 22,
+        victory: actor.state === 'happy' && actor.hopHeight > 4,
         dancing: flags.dancing,
         grabbed: flags.dragId === actor.sprite.id,
         perched: isPerched,
@@ -1505,6 +1556,173 @@ function ClickPulseRing3D({ ctl }: { ctl: World3DControl }) {
   );
 }
 
+// -----------------------------------------------------------------------------
+// Phase 5 Dynamic 3D World Objects: Orbital Supply Pods, Scrap Merchant & 3D Floor Toys
+// -----------------------------------------------------------------------------
+function DynamicSanctuaryObjects3D({ ctl }: { ctl: World3DControl }) {
+  const [sig, setSig] = useState('');
+  const podRefs = useRef<Record<string, THREE.Group | null>>({});
+  const dummyRefs = useRef<Record<string, THREE.Group | null>>({});
+  const merchCrystalRef = useRef<THREE.Mesh>(null);
+
+  useFrame(() => {
+    const sim = ctl.getSim();
+    const t = ctl.getFlags().elapsed;
+    const nextSig = [
+      sim.supplyPods.map((p) => `${p.id}:${p.landed ? 1 : 0}`).join(','),
+      sim.merchant ? sim.merchant.id : 'none',
+      sim.floorToys.map((ft) => ft.id).join(','),
+    ].join('|');
+    if (nextSig !== sig) setSig(nextSig);
+
+    for (const pod of sim.supplyPods) {
+      const grp = podRefs.current[pod.id];
+      if (grp) {
+        grp.position.set(pod.x, 14 + pod.dropY * 0.65, pod.y);
+        grp.rotation.y = t * 1.4;
+      }
+    }
+    for (const toy of sim.floorToys) {
+      if (toy.kind === 'target_dummy') {
+        const g = dummyRefs.current[toy.id];
+        if (g) {
+          g.rotation.z = toy.hitFlash > 0 ? Math.sin(t * 48) * 0.28 * toy.hitFlash : Math.sin(t * 2.5) * 0.04;
+        }
+      }
+    }
+    if (merchCrystalRef.current) {
+      merchCrystalRef.current.rotation.y = t * 2.1;
+      merchCrystalRef.current.position.y = 66 + Math.sin(t * 3.5) * 4;
+    }
+  });
+
+  const sim = ctl.getSim();
+
+  return (
+    <>
+      {/* 1. Parachuting Orbital Supply Pods */}
+      {sim.supplyPods.map((pod) => (
+        <group key={pod.id}>
+          <group
+            ref={(el) => {
+              podRefs.current[pod.id] = el;
+            }}
+            position={[pod.x, 14 + pod.dropY * 0.65, pod.y]}
+          >
+            <mesh castShadow>
+              <octahedronGeometry args={[17, 0]} />
+              <meshStandardMaterial color="#162040" metalness={0.75} roughness={0.28} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[26, 6, 26]} />
+              <meshBasicMaterial color={[0.4, 2.2, 2.6]} toneMapped={false} />
+            </mesh>
+            {!pod.landed && (
+              <mesh position={[0, 42, 0]}>
+                <sphereGeometry args={[24, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+                <meshBasicMaterial color="#e0f2fe" transparent opacity={0.72} side={THREE.DoubleSide} />
+              </mesh>
+            )}
+          </group>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[pod.x, 1.8, pod.y]} scale={[1, 0.34, 1]}>
+            <ringGeometry args={[20, 28, 24]} />
+            <meshBasicMaterial color={[0.35, 2.2, 2.5]} transparent opacity={0.78} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* 2. Wandering Scrap Merchant Stall */}
+      {sim.merchant && (
+        <group position={[sim.merchant.x, 0, sim.merchant.y]}>
+          <Box x={0} z={0} w={74} h={28} d={36} color="#1e1b4b" metalness={0.5} roughness={0.45} />
+          <Box x={0} z={2} w={84} h={10} d={42} y={44} color="#b45309" roughness={0.75} />
+          <Box x={-32} z={0} w={5} h={46} d={5} color="#78350f" />
+          <Box x={32} z={0} w={5} h={46} d={5} color="#78350f" />
+          <Box x={0} z={4} w={62} h={5} d={4} y={29} color="#fbbf24" emissive="#fbbf24" ei={2.1} cast={false} />
+          <mesh ref={merchCrystalRef} position={[0, 66, 0]}>
+            <octahedronGeometry args={[10, 0]} />
+            <meshBasicMaterial color={[2.4, 1.85, 0.35]} toneMapped={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 1.8, 4]} scale={[1, 0.34, 1]}>
+            <ringGeometry args={[36, 44, 28]} />
+            <meshBasicMaterial color={[2.2, 1.65, 0.35]} transparent opacity={0.62} toneMapped={false} />
+          </mesh>
+        </group>
+      )}
+
+      {/* 3. Interactive 3D Floor Toys */}
+      {sim.floorToys.map((toy) => {
+        if (toy.kind === 'target_dummy') {
+          return (
+            <group
+              key={toy.id}
+              position={[toy.x, 0, toy.y]}
+              ref={(el) => {
+                dummyRefs.current[toy.id] = el;
+              }}
+            >
+              <mesh position={[0, 4, 0]}>
+                <cylinderGeometry args={[14, 18, 8, 10]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.3} />
+              </mesh>
+              <mesh position={[0, 26, 0]}>
+                <cylinderGeometry args={[10, 8, 32, 8]} />
+                <meshBasicMaterial color={[0.4, 2.0, 2.5]} transparent opacity={0.82} toneMapped={false} />
+              </mesh>
+              <mesh position={[0, 48, 0]}>
+                <sphereGeometry args={[9, 10, 10]} />
+                <meshBasicMaterial color={[2.4, 0.45, 0.65]} toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        }
+        if (toy.kind === 'bounce_pad') {
+          return (
+            <group key={toy.id} position={[toy.x, 0, toy.y]}>
+              <mesh position={[0, 4, 0]} scale={[1, 1, 0.45]}>
+                <cylinderGeometry args={[24, 28, 7, 16]} />
+                <meshStandardMaterial color="#0f172a" metalness={0.7} roughness={0.3} />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 8, 0]} scale={[1, 0.45, 1]}>
+                <ringGeometry args={[12, 22, 20]} />
+                <meshBasicMaterial color={[0.4, 2.4, 1.5]} toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        }
+        if (toy.kind === 'neon_boombox') {
+          return (
+            <group key={toy.id} position={[toy.x, 0, toy.y]}>
+              <Box x={0} z={0} w={36} h={20} d={16} color="#1e1b4b" metalness={0.65} roughness={0.32} />
+              <mesh position={[-10, 10, 9]}>
+                <circleGeometry args={[6.5, 14]} />
+                <meshBasicMaterial color={[2.4, 0.65, 1.65]} toneMapped={false} />
+              </mesh>
+              <mesh position={[10, 10, 9]}>
+                <circleGeometry args={[6.5, 14]} />
+                <meshBasicMaterial color={[0.45, 2.1, 2.5]} toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        }
+        // supply_flare
+        return (
+          <group key={toy.id} position={[toy.x, 0, toy.y]}>
+            <mesh position={[0, 8, 0]}>
+              <cylinderGeometry args={[4, 5, 16, 8]} />
+              <meshBasicMaterial color={[2.5, 0.45, 0.55]} toneMapped={false} />
+            </mesh>
+            <mesh position={[0, 95, 0]}>
+              <cylinderGeometry args={[3, 10, 175, 10, 1, true]} />
+              <meshBasicMaterial color={[2.5, 0.65, 0.55]} transparent opacity={0.35} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
+            </mesh>
+          </group>
+        );
+      })}
+    </>
+  );
+}
+
 function ReadySignal({ onReady }: { onReady: () => void }) {
   const done = useRef(0);
   const fired = useRef(false);
@@ -1545,6 +1763,7 @@ export default function World3D({ ctl, quality, onReady }: Props) {
       <LitGroundPlane ctl={ctl} />
       <LightRig ctl={ctl} quality={quality} />
       <Props3D ctl={ctl} />
+      <DynamicSanctuaryObjects3D ctl={ctl} />
       <ClickPulseRing3D ctl={ctl} />
       <ActorLayer ctl={ctl} />
       <ReadySignal onReady={onReady} />

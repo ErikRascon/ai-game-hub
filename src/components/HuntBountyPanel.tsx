@@ -40,8 +40,10 @@ export default function HuntBountyPanel({ compact = false, onOpenLootBoxes }: Pr
   function handleClaim(defId: string) {
     const res = claimBounty(defId);
     setEconomy(res.economy);
-    if (res.ok && res.boxAwarded) {
-      setClaimFlash(`Claimed +${res.tokensAwarded}T & 1 ${LOOT_BOX_META[res.boxAwarded].label}!`);
+    if (res.ok) {
+      const shardLabel = res.shardTier === 'holo' ? 'Holo' : res.shardTier === 'rare' ? 'Rare' : 'Std';
+      const boxNote = res.boxAwarded ? ` + 1 ${LOOT_BOX_META[res.boxAwarded].label}` : '';
+      setClaimFlash(`Claimed +${res.tokensAwarded}T & +${res.shardsAwarded} ${shardLabel} Shards${boxNote}!`);
       window.setTimeout(() => setClaimFlash(''), 3400);
     }
   }
@@ -117,7 +119,8 @@ export default function HuntBountyPanel({ compact = false, onOpenLootBoxes }: Pr
             if (!def) return null;
             const pct = Math.min(100, Math.round((active.progress / def.target) * 100));
             const ready = active.progress >= def.target;
-            const boxMeta = LOOT_BOX_META[def.rewardBox];
+            const shardLabel = def.rewardShardTier === 'holo' ? 'Holo' : def.rewardShardTier === 'rare' ? 'Rare' : 'Std';
+            const boxMeta = def.rewardBox ? LOOT_BOX_META[def.rewardBox] : null;
 
             return (
               <div
@@ -137,10 +140,10 @@ export default function HuntBountyPanel({ compact = false, onOpenLootBoxes }: Pr
                           : 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
                       }`}
                     >
-                      {def.category === 'arcade' ? 'Arcade 2x' : 'World Hunt'}
+                      {def.category === 'arcade' ? 'Outpost Op' : 'Sanctuary'}
                     </span>
-                    <span className="text-[11px] font-extrabold tabular-nums text-amber-300">
-                      +{def.rewardTokens}T + {boxMeta.label.split(' ')[0]} Box
+                    <span className="text-[10.5px] font-extrabold tabular-nums text-amber-300">
+                      +{def.rewardTokens}T · +{def.rewardShards} {shardLabel} Shards{boxMeta ? ' + Crate' : ''}
                     </span>
                   </div>
                   <h3 className="mt-2 font-display text-sm font-extrabold text-white">{def.title}</h3>
@@ -171,7 +174,7 @@ export default function HuntBountyPanel({ compact = false, onOpenLootBoxes }: Pr
                         className="btn-arcade btn-arcade-mint w-full justify-center rounded-xl py-1.5 text-xs"
                       >
                         <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Claim 2x Tokens + Gear Box!</span>
+                        <span>Claim Contract Rewards!</span>
                       </button>
                     ) : (
                       <a

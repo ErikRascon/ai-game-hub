@@ -712,6 +712,13 @@ export interface SpriteRenderOptions {
   teamColor?: string | null;
   umbrellaOpen?: boolean;
   loadout?: SpriteGearLoadout | null;
+  // Phase 5 expressive body & secondary gear physics
+  speedNorm?: number; // 0..1.5 normalized speed for lean, dust puffs & billowing capes
+  dashing?: boolean; // tactical dash / jetpack hover burst
+  recoil?: number; // 0..1 weapon/arm recoil kickback on attack
+  chargeLevel?: number; // 0..1 cannon/gauntlet luminous charge glow
+  hitFlash?: number; // 0..1 white rim-flash + impact squash on taking damage
+  victory?: boolean; // celebratory victory pose & sparkles
 }
 
 function hasHighTierGear(loadout?: SpriteGearLoadout | null): 'holo_gold' | 'epic' | null {
@@ -726,10 +733,19 @@ function hasHighTierGear(loadout?: SpriteGearLoadout | null): 'holo_gold' | 'epi
   return found;
 }
 
-function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: number, t: number, hop: number) {
+function drawBackGear(
+  ctx: CanvasRenderingContext2D,
+  gear: GearItem,
+  scale: number,
+  t: number,
+  hop: number,
+  speedNorm = 0,
+  dashing = false
+) {
   ctx.save();
   ctx.scale(scale, scale);
-  const flutter = Math.sin(t * 9 + hop * 0.1) * 3.5;
+  const velDrag = Math.min(1.6, speedNorm) * 7.5 + (dashing ? 9.5 : 0);
+  const flutter = Math.sin(t * (9 + speedNorm * 6) + hop * 0.1) * (3.5 + speedNorm * 2.2);
 
   if (gear.id === 'explorer_backpack' || gear.id === 'frost_quiver') {
     ctx.fillStyle = gear.primaryColor;
@@ -749,11 +765,21 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(-10, -34);
-    ctx.quadraticCurveTo(-26, -20, -28 - flutter * 0.7, -4);
-    ctx.lineTo(-10, -7);
+    ctx.quadraticCurveTo(-26 - velDrag * 0.55, -20 - velDrag * 0.15, -28 - velDrag - flutter * 0.75, -4 - velDrag * 0.28);
+    ctx.lineTo(-10 - velDrag * 0.35, -7 - velDrag * 0.1);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    if (dashing && gear.id === 'neon_cape') {
+      ctx.strokeStyle = '#67e8f9';
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-26 - velDrag * 0.4, -18);
+      ctx.lineTo(-38 - velDrag, -10);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     if (gear.id === 'thermal_cloak') {
       ctx.fillStyle = gear.secondaryColor;
       ctx.beginPath();
@@ -764,15 +790,15 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(-18, -32);
-      ctx.lineTo(-24, -48);
+      ctx.lineTo(-24 - velDrag * 0.25, -48);
       ctx.stroke();
       ctx.fillStyle = '#fb923c';
       ctx.beginPath();
-      ctx.arc(-24, -50, 4.5 + Math.sin(t * 16) * 1.1, 0, Math.PI * 2);
+      ctx.arc(-24 - velDrag * 0.25, -50, 4.5 + Math.sin(t * 16) * 1.1 + (dashing ? 2 : 0), 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(-24, -50, 2.2, 0, Math.PI * 2);
+      ctx.arc(-24 - velDrag * 0.25, -50, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (gear.id === 'outpost_radio_pack') {
@@ -789,11 +815,11 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-22, -34);
-    ctx.lineTo(-24, -54);
+    ctx.lineTo(-24 - velDrag * 0.3, -54);
     ctx.stroke();
     ctx.fillStyle = Math.sin(t * 7) > 0 ? gear.accentColor : '#166534';
     ctx.beginPath();
-    ctx.arc(-24, -55, 2.8, 0, Math.PI * 2);
+    ctx.arc(-24 - velDrag * 0.3, -55, 2.8, 0, Math.PI * 2);
     ctx.fill();
   } else if (gear.id === 'pixel_jetpack') {
     ctx.fillStyle = gear.primaryColor;
@@ -806,21 +832,34 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.fillStyle = gear.secondaryColor;
     ctx.fillRect(-25, -14, 5, 5);
     ctx.fillRect(-18, -14, 5, 5);
-    // Animated thruster flame & sparks
-    const flameH = 7 + Math.abs(Math.sin(t * 24)) * 7;
-    ctx.fillStyle = gear.accentColor;
+    // Blue-gold overdrive thruster plumes during dash, jump, or hover!
+    const boost = dashing ? 1.85 : hop > 4 ? 1.4 : 0.75 + speedNorm * 0.4;
+    const flameH = (7 + Math.abs(Math.sin(t * 28)) * 7.5) * boost;
+    ctx.fillStyle = dashing || hop > 4 ? '#38bdf8' : gear.accentColor;
     ctx.beginPath();
     ctx.moveTo(-25, -9);
-    ctx.lineTo(-22.5, -9 + flameH);
+    ctx.lineTo(-22.5 - velDrag * 0.25, -9 + flameH);
     ctx.lineTo(-20, -9);
     ctx.moveTo(-18, -9);
-    ctx.lineTo(-15.5, -9 + flameH * 0.9);
+    ctx.lineTo(-15.5 - velDrag * 0.25, -9 + flameH * 0.92);
     ctx.lineTo(-13, -9);
     ctx.fill();
     ctx.fillStyle = '#fef08a';
     ctx.beginPath();
-    ctx.arc(-22, -6 + flameH, 2, 0, Math.PI * 2);
+    ctx.moveTo(-24, -9);
+    ctx.lineTo(-22.5 - velDrag * 0.15, -9 + flameH * 0.62);
+    ctx.lineTo(-21, -9);
+    ctx.moveTo(-17, -9);
+    ctx.lineTo(-15.5 - velDrag * 0.15, -9 + flameH * 0.56);
+    ctx.lineTo(-14, -9);
     ctx.fill();
+    if (dashing || hop > 4) {
+      ctx.fillStyle = '#67e8f9';
+      ctx.beginPath();
+      ctx.arc(-23 - velDrag * 0.3, -4 + flameH, 2.8, 0, Math.PI * 2);
+      ctx.arc(-16 - velDrag * 0.25, -6 + flameH * 0.88, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (gear.id === 'boombox_pack') {
     const pulse = Math.abs(Math.sin(t * 10));
     ctx.fillStyle = gear.secondaryColor;
@@ -835,24 +874,24 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
     ctx.arc(-20, -24, 4.5 + pulse * 1.1, 0, Math.PI * 2);
     ctx.fill();
   } else if (gear.id === 'dragon_wings' || gear.id === 'aegis_wings') {
-    const flap = Math.sin(t * 7.5) * 6;
+    const flapSpeed = 7.5 + speedNorm * 6 + (dashing ? 7 : 0);
+    const flap = Math.sin(t * flapSpeed) * (6 + speedNorm * 3.5 + (dashing ? 4 : 0));
+    const sweep = velDrag * 0.48;
     ctx.fillStyle = gear.primaryColor;
     ctx.strokeStyle = gear.secondaryColor;
     ctx.lineWidth = 2;
-    // Left wing
     ctx.beginPath();
     ctx.moveTo(-12, -28);
-    ctx.lineTo(-36, -45 - flap);
-    ctx.lineTo(-32, -24 - flap * 0.5);
+    ctx.lineTo(-36 - sweep, -45 - flap);
+    ctx.lineTo(-32 - sweep * 0.7, -24 - flap * 0.5);
     ctx.lineTo(-24, -17);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Right wing peeking behind
     ctx.beginPath();
     ctx.moveTo(10, -28);
-    ctx.lineTo(30, -43 - flap);
-    ctx.lineTo(26, -22 - flap * 0.5);
+    ctx.lineTo(30 - sweep * 0.4, -43 - flap);
+    ctx.lineTo(26 - sweep * 0.3, -22 - flap * 0.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -861,9 +900,9 @@ function drawBackGear(ctx: CanvasRenderingContext2D, gear: GearItem, scale: numb
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-16, -29);
-      ctx.lineTo(-31, -39 - flap * 0.85);
+      ctx.lineTo(-31 - sweep * 0.8, -39 - flap * 0.85);
       ctx.moveTo(-15, -24);
-      ctx.lineTo(-27, -27 - flap * 0.45);
+      ctx.lineTo(-27 - sweep * 0.6, -27 - flap * 0.45);
       ctx.stroke();
     }
   } else if (gear.id === 'commander_bio_pack') {
@@ -1015,11 +1054,14 @@ function drawWristGear(
   scale: number,
   armEndX: number,
   armEndY: number,
-  t: number
+  t: number,
+  recoil = 0,
+  chargeLevel = 0
 ) {
   ctx.save();
   ctx.scale(scale, scale);
-  ctx.translate(armEndX, armEndY);
+  ctx.translate(armEndX - recoil * 4.2, armEndY - recoil * 1.4);
+  if (recoil > 0.02) ctx.rotate(-recoil * 0.24);
 
   if (gear.id === 'power_gauntlet' || gear.id === 'arcane_rune_gauntlet') {
     ctx.fillStyle = gear.primaryColor;
@@ -1029,9 +1071,18 @@ function drawWristGear(
     ctx.roundRect(-5, -5, 11, 10, 3.5);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = gear.accentColor;
+    const glowR = (gear.id === 'arcane_rune_gauntlet' ? 2.8 + Math.sin(t * 14) * 0.8 : 2) + chargeLevel * 2.4;
+    if (chargeLevel > 0.1 || gear.id === 'arcane_rune_gauntlet') {
+      ctx.fillStyle = gear.accentColor;
+      ctx.globalAlpha = 0.28 + chargeLevel * 0.45;
+      ctx.beginPath();
+      ctx.arc(1, 0, glowR + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = chargeLevel > 0.5 ? '#ffffff' : gear.accentColor;
     ctx.beginPath();
-    ctx.arc(1, 0, gear.id === 'arcane_rune_gauntlet' ? 2.8 + Math.sin(t * 14) * 0.8 : 2, 0, Math.PI * 2);
+    ctx.arc(1, 0, glowR, 0, Math.PI * 2);
     ctx.fill();
   } else if (gear.id === 'ray_wrist_blaster' || gear.id === 'siege_plasma_cannon') {
     ctx.fillStyle = gear.primaryColor;
@@ -1046,9 +1097,19 @@ function drawWristGear(
       ctx.fillRect(2, -3.5, 9, 2.2);
       ctx.fillRect(2, 1.3, 9, 2.2);
     }
-    ctx.fillStyle = gear.accentColor;
+    const muzzleX = gear.id === 'siege_plasma_cannon' ? 13.5 : 10;
+    const baseR = (gear.id === 'siege_plasma_cannon' ? 3.5 : 2.6) + Math.sin(t * 16) * 0.85 + chargeLevel * 2.5 + recoil * 2.4;
+    if (chargeLevel > 0.08 || recoil > 0.1) {
+      ctx.fillStyle = gear.accentColor;
+      ctx.globalAlpha = 0.35 + Math.max(chargeLevel, recoil) * 0.4;
+      ctx.beginPath();
+      ctx.arc(muzzleX, 0, baseR + 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = recoil > 0.25 ? '#ffffff' : gear.accentColor;
     ctx.beginPath();
-    ctx.arc(gear.id === 'siege_plasma_cannon' ? 13.5 : 10, 0, (gear.id === 'siege_plasma_cannon' ? 3.5 : 2.6) + Math.sin(t * 16) * 0.85, 0, Math.PI * 2);
+    ctx.arc(muzzleX, 0, baseR, 0, Math.PI * 2);
     ctx.fill();
   } else if (gear.id === 'holo_pip_watch' || gear.id === 'camp_compass') {
     ctx.fillStyle = gear.secondaryColor;
@@ -1268,6 +1329,12 @@ export function drawArticulatedSpriteWithGear(
     teamColor = null,
     umbrellaOpen = false,
     loadout,
+    speedNorm = 0,
+    dashing = false,
+    recoil = 0,
+    chargeLevel = 0,
+    hitFlash = 0,
+    victory = false,
   } = opts;
 
   const scale = size / 62;
@@ -1277,23 +1344,55 @@ export function drawArticulatedSpriteWithGear(
   const wristGear = getGearById(loadout?.wrist);
   const headGear = getGearById(loadout?.head);
   const shimmerTier = hasHighTierGear(loadout);
+  const effSpeed = speedNorm > 0 ? speedNorm : moving ? 0.65 : 0;
 
-  // Expressive Squash & Stretch on walk, hop & celebration!
+  // Expressive Squash & Stretch on walk, hop, hit-impact & victory!
   const dynamicSquash =
-    squash !== 1
-      ? squash
-      : hopHeight > 3
-        ? 0.91
-        : dancing
-          ? 1 + Math.sin(elapsed * 14 + phase) * 0.07
-          : moving
-            ? 1 + Math.sin(walkPhase * 2) * 0.045
-            : 1 + Math.sin(elapsed * 3.2 + phase) * 0.018;
+    hitFlash > 0.1
+      ? 1 + hitFlash * 0.14
+      : squash !== 1
+        ? squash
+        : dashing
+          ? 1.12
+          : hopHeight > 3 || victory
+            ? 0.91 + (victory ? Math.sin(elapsed * 12) * 0.05 : 0)
+            : dancing
+              ? 1 + Math.sin(elapsed * 14 + phase) * 0.07
+              : moving
+                ? 1 + Math.sin(walkPhase * 2) * 0.048
+                : 1 + Math.sin(elapsed * 3.2 + phase) * 0.018;
 
   ctx.save();
   ctx.translate(x, y);
-  if (grabbed) ctx.rotate(Math.sin(elapsed * 18) * 0.16);
-  else if (smoking) ctx.rotate(-facing * 0.12);
+
+  // Stride-synced footstep dust puffs right under the trailing heel!
+  if ((moving || dashing) && !perched && !napping && hopHeight < 5) {
+    const stridePulse = Math.abs(Math.sin(walkPhase));
+    if (stridePulse > 0.65 || dashing) {
+      const puffAlpha = dashing ? 0.55 : (stridePulse - 0.65) * 1.15;
+      ctx.save();
+      ctx.fillStyle = dashing ? 'rgba(103, 232, 249, 0.7)' : 'rgba(203, 213, 225, 0.55)';
+      ctx.globalAlpha = Math.min(0.65, puffAlpha);
+      const trailX = -facing * (11 + stridePulse * 8) * scale;
+      ctx.beginPath();
+      ctx.arc(trailX, -2.5 * scale, (3.2 + (dashing ? 2.2 : 0)) * scale, 0, Math.PI * 2);
+      ctx.arc(trailX - facing * 5.5 * scale, -4.5 * scale, 2.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Velocity-based torso lean / banking when sprinting or dashing!
+  const velocityLean = grabbed
+    ? Math.sin(elapsed * 18) * 0.16
+    : smoking
+      ? -facing * 0.12
+      : dashing
+        ? facing * 0.22
+        : moving && !perched
+          ? facing * Math.min(0.14, effSpeed * 0.1)
+          : 0;
+  if (velocityLean !== 0) ctx.rotate(velocityLean);
   ctx.scale(facing * dynamicSquash, 2 - dynamicSquash);
 
   // Subtle Epic / Holo-Gold aura shimmer behind decked-out sprite
@@ -1308,9 +1407,9 @@ export function drawArticulatedSpriteWithGear(
     ctx.fill();
   }
 
-  // LAYER 1: BACK GEAR (behind body!)
+  // LAYER 1: BACK GEAR (behind body — with speed-reactive cape billow, wing sweep & jetpack plumes!)
   if (backGear) {
-    drawBackGear(ctx, backGear, scale, elapsed, hopHeight);
+    drawBackGear(ctx, backGear, scale, elapsed, hopHeight, effSpeed, dashing);
   }
 
   // LAYER 2: ARTICULATED LEGS + PANTS OVER LEGS
@@ -1351,25 +1450,31 @@ export function drawArticulatedSpriteWithGear(
     }
   }
 
-  // Compute articulated arm endpoints (shared with wrist gear + mining pickaxe!)
-  const waveUp = dancing || grabbed || talkOpen || hopHeight > 10;
+  // Compute articulated arm endpoints (shared with wrist gear + mining pickaxe + weapon recoil!)
+  const waveUp = victory || dancing || grabbed || talkOpen || hopHeight > 10;
   const armSwing = mining
     ? -18 + Math.sin(elapsed * 16) * 18
-    : gaming
-      ? Math.sin(elapsed * 32 + phase) * 5
-      : waveUp
-        ? -13 - Math.sin(elapsed * 14 + phase) * 7
-        : Math.sin(walkPhase) * 5.5;
+    : victory
+      ? -19 - Math.sin(elapsed * 10) * 5
+      : gaming
+        ? Math.sin(elapsed * 32 + phase) * 5
+        : waveUp
+          ? -13 - Math.sin(elapsed * 14 + phase) * 7
+          : Math.sin(walkPhase) * 5.5;
   const backArmY = -21 + armSwing * 0.6;
+  const frontArmX = 23 - recoil * 4.5;
   const frontArmY =
     -21 +
     (mining
       ? armSwing * 0.85
-      : gaming
-        ? -armSwing * 0.6
-        : waveUp
-          ? -13 + Math.sin(elapsed * 14 + phase) * 7
-          : -armSwing * 0.6);
+      : victory
+        ? -19 - Math.cos(elapsed * 10) * 5
+        : gaming
+          ? -armSwing * 0.6
+          : waveUp
+            ? -13 + Math.sin(elapsed * 14 + phase) * 7
+            : -armSwing * 0.6) -
+    recoil * 2.5;
 
   // Back arm
   ctx.save();
@@ -1441,13 +1546,13 @@ export function drawArticulatedSpriteWithGear(
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(16, -24);
-  ctx.lineTo(23, frontArmY);
+  ctx.lineTo(frontArmX, frontArmY);
   ctx.stroke();
   ctx.strokeStyle = sprite.accent || sprite.color;
   ctx.lineWidth = 2.7;
   ctx.beginPath();
   ctx.moveTo(16, -24);
-  ctx.lineTo(23, frontArmY);
+  ctx.lineTo(frontArmX, frontArmY);
   ctx.stroke();
 
   // Pickaxe in hand while mining!
@@ -1471,7 +1576,7 @@ export function drawArticulatedSpriteWithGear(
   ctx.restore();
 
   if (wristGear) {
-    drawWristGear(ctx, wristGear, scale, 22, frontArmY, elapsed);
+    drawWristGear(ctx, wristGear, scale, frontArmX - 1, frontArmY, elapsed, recoil, chargeLevel);
   }
 
   // Smoke break ember (strictly rebel/chill)
@@ -1501,7 +1606,7 @@ export function drawArticulatedSpriteWithGear(
     ctx.moveTo(3.5 * scale, eyeY);
     ctx.lineTo(9.5 * scale, eyeY);
     ctx.stroke();
-  } else if (happyEyes || dancing) {
+  } else if (happyEyes || dancing || victory) {
     ctx.fillStyle = sprite.color;
     ctx.fillRect(-12 * scale, eyeY - 4.2 * scale, 24 * scale, 8 * scale);
     ctx.strokeStyle = '#0f172a';
@@ -1561,19 +1666,33 @@ export function drawArticulatedSpriteWithGear(
     ctx.restore();
   }
 
-  // Animated sparkle particles for Epic / Holo-Gold gear!
-  if (shimmerTier) {
-    const spCol = shimmerTier === 'holo_gold' ? '#fef08a' : '#f0abfc';
-    for (let k = 0; k < 2; k++) {
-      const ang = elapsed * 2.6 + k * Math.PI;
-      const sx = Math.cos(ang) * size * 0.42;
-      const sy = -size * 0.55 + Math.sin(ang * 1.4) * size * 0.25;
+  // Animated sparkle particles for Epic / Holo-Gold gear & Victory Poses!
+  if (shimmerTier || victory) {
+    const spCol = victory ? '#fde047' : shimmerTier === 'holo_gold' ? '#fef08a' : '#f0abfc';
+    const count = victory ? 4 : 2;
+    for (let k = 0; k < count; k++) {
+      const ang = elapsed * (victory ? 4.2 : 2.6) + (k * Math.PI * 2) / count;
+      const sx = Math.cos(ang) * size * 0.44;
+      const sy = -size * 0.56 + Math.sin(ang * 1.4) * size * 0.25;
       const r = (1.6 + Math.sin(elapsed * 9 + k) * 0.9) * scale;
       ctx.fillStyle = spCol;
       ctx.beginPath();
       ctx.arc(sx, sy, Math.max(0.8, r), 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // Brief white rim-flash overlay when taking damage!
+  if (hitFlash > 0.05) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.92, hitFlash)})`;
+    ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.45, hitFlash * 0.5)})`;
+    ctx.lineWidth = 3.5 * scale;
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.46, size * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   ctx.restore();

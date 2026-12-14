@@ -20,6 +20,39 @@ import {
 } from './vibeTokens';
 
 export type LootBoxTier = 'common' | 'rare' | 'holo_gold';
+export type KeyShardKind = 'standard' | 'rare' | 'holo';
+
+export interface VaultKeyShards {
+  standard: number;
+  rare: number;
+  holo: number;
+}
+
+export const SHARD_FORGE_COSTS: Record<LootBoxTier, number> = {
+  common: 100,
+  rare: 250,
+  holo_gold: 500,
+};
+
+export const SHARD_PACK_OFFERS: Record<
+  LootBoxTier,
+  { shardKind: KeyShardKind; shards: number; tokenCost: number; label: string }
+> = {
+  common: { shardKind: 'standard', shards: 40, tokenCost: 35, label: 'Standard Shards' },
+  rare: { shardKind: 'rare', shards: 65, tokenCost: 65, label: 'Rare Shards' },
+  holo_gold: { shardKind: 'holo', shards: 100, tokenCost: 110, label: 'Holo Shards' },
+};
+
+export function getShardKeyForTier(tier: LootBoxTier): KeyShardKind {
+  if (tier === 'holo_gold') return 'holo';
+  if (tier === 'rare') return 'rare';
+  return 'standard';
+}
+
+export function getTotalKeyShards(econ: ArcadeEconomyState | null): number {
+  if (!econ?.keyShards) return 0;
+  return (econ.keyShards.standard || 0) + (econ.keyShards.rare || 0) + (econ.keyShards.holo || 0);
+}
 
 export type SupplyItemId =
   | 'snack_ration'
@@ -273,9 +306,13 @@ export type BountyMetric =
   | 'place_campfire'
   | 'repel_threat'
   | 'share_supply'
+  | 'world_synergy'
+  | 'world_supply_pod'
   | 'deadblock_night'
   | 'deadblock_rescue'
-  | 'deadblock_build';
+  | 'deadblock_build'
+  | 'deadblock_barrels'
+  | 'deadblock_no_breach';
 
 export interface BountyDef {
   id: string;
@@ -287,119 +324,144 @@ export interface BountyDef {
   jumpHref: string;
   jumpLabel: string;
   rewardTokens: number;
-  rewardBox: LootBoxTier;
+  rewardShards: number;
+  rewardShardTier: KeyShardKind;
+  rewardBox?: LootBoxTier;
 }
 
 export const BOUNTY_POOL: readonly BountyDef[] = [
-  // WORLD & SURVIVAL BOUNTIES
+  // WORLD & SANCTUARY TACTICAL CONTRACTS
+  {
+    id: 'b_synergy_3',
+    category: 'world',
+    title: 'Sanctuary Spark',
+    description: 'Witness 3 Sanctuary synergy events (dance circles, sparring, console jams).',
+    metric: 'world_synergy',
+    target: 3,
+    jumpHref: '/',
+    jumpLabel: 'Visit Sanctuary',
+    rewardTokens: 45,
+    rewardShards: 70,
+    rewardShardTier: 'standard',
+  },
+  {
+    id: 'b_pod_2',
+    category: 'world',
+    title: 'Orbital Pod Cracker',
+    description: 'Tap & crack open 2 Orbital Supply Pods in the Sanctuary.',
+    metric: 'world_supply_pod',
+    target: 2,
+    jumpHref: '/',
+    jumpLabel: 'Drop Flare',
+    rewardTokens: 55,
+    rewardShards: 85,
+    rewardShardTier: 'rare',
+  },
   {
     id: 'b_equip_3',
     category: 'world',
-    title: 'Deck Out a Sprite',
-    description: 'Equip 3+ gear slots on any sprite in Wardrobe.',
+    title: 'Deck Out a Hero',
+    description: 'Equip 3+ gear slots on any Hero in the Wardrobe.',
     metric: 'equip_slots',
     target: 3,
-    jumpHref: '/',
-    jumpLabel: 'Open World',
-    rewardTokens: 40,
-    rewardBox: 'common',
+    jumpHref: '/vault',
+    jumpLabel: 'Open Armory',
+    rewardTokens: 35,
+    rewardShards: 55,
+    rewardShardTier: 'standard',
   },
   {
     id: 'b_mine_3',
     category: 'world',
     title: 'Crystal Shift',
-    description: 'Watch sprites mine ore 3 times in the Quarry.',
+    description: 'Watch Heroes mine ore 3 times in the Quarry or Mining Bay.',
     metric: 'mine_coins',
     target: 3,
     jumpHref: '/',
-    jumpLabel: 'Visit Mine',
-    rewardTokens: 36,
-    rewardBox: 'common',
-  },
-  {
-    id: 'b_campfire_1',
-    category: 'world',
-    title: 'Light the Clearing',
-    description: 'Place a Campfire in Sprite World.',
-    metric: 'place_campfire',
-    target: 1,
-    jumpHref: '/',
-    jumpLabel: 'Sprite World',
-    rewardTokens: 32,
-    rewardBox: 'common',
+    jumpLabel: 'Visit Quarry',
+    rewardTokens: 35,
+    rewardShards: 50,
+    rewardShardTier: 'standard',
   },
   {
     id: 'b_repel_1',
     category: 'world',
-    title: 'Park Defender',
-    description: 'Repel a Wild Animal or UFO Scout in Sprite World.',
+    title: 'Sanctuary Defender',
+    description: 'Repel a Wild Beast or Orbital Drone Raid in the Sanctuary.',
     metric: 'repel_threat',
     target: 1,
     jumpHref: '/',
     jumpLabel: 'Defend Park',
-    rewardTokens: 55,
-    rewardBox: 'rare',
+    rewardTokens: 50,
+    rewardShards: 75,
+    rewardShardTier: 'rare',
   },
+  // FLAGSHIP DEADBLOCK OUTPOST TACTICAL CONTRACTS
   {
-    id: 'b_share_2',
-    category: 'world',
-    title: 'Care Package',
-    description: 'Gift or observe 2 survival supply shares.',
-    metric: 'share_supply',
-    target: 2,
-    jumpHref: '/',
-    jumpLabel: 'Sprite World',
-    rewardTokens: 34,
-    rewardBox: 'common',
-  },
-  // FLAGSHIP DEADBLOCK OUTPOST BOUNTIES (2x Tokens + Guaranteed Gear Loot Box!)
-  {
-    id: 'b_deadblock_night2',
+    id: 'b_deadblock_barrels',
     category: 'arcade',
-    title: 'Hold Deadblock Outpost',
-    description: 'Survive Night 2 in Deadblock Outpost.',
-    metric: 'deadblock_night',
-    target: 2,
+    title: 'Chain Reaction',
+    description: 'Detonate 3 Explosive Fuel Barrels in West Convoy to blast swarms.',
+    metric: 'deadblock_barrels',
+    target: 3,
     jumpHref: '/play',
-    jumpLabel: 'Play Deadblock',
-    rewardTokens: 65,
-    rewardBox: 'rare',
+    jumpLabel: 'Deploy Outpost',
+    rewardTokens: 55,
+    rewardShards: 95,
+    rewardShardTier: 'rare',
+  },
+  {
+    id: 'b_deadblock_no_breach',
+    category: 'arcade',
+    title: 'Fortress Hold',
+    description: 'Survive Night 2+ in Deadblock Outpost with 0 breached barricades.',
+    metric: 'deadblock_no_breach',
+    target: 1,
+    jumpHref: '/play',
+    jumpLabel: 'Deploy Outpost',
+    rewardTokens: 70,
+    rewardShards: 125,
+    rewardShardTier: 'rare',
   },
   {
     id: 'b_deadblock_rescue2',
     category: 'arcade',
-    title: 'Rescue Stranded Squad',
-    description: 'Rescue 2 stranded sprites in Deadblock Outpost.',
+    title: 'Extraction Squad',
+    description: 'Rescue 2 stranded Heroes in Deadblock Outpost.',
     metric: 'deadblock_rescue',
     target: 2,
     jumpHref: '/play',
-    jumpLabel: 'Play Deadblock',
-    rewardTokens: 55,
-    rewardBox: 'common',
+    jumpLabel: 'Deploy Outpost',
+    rewardTokens: 50,
+    rewardShards: 75,
+    rewardShardTier: 'standard',
   },
   {
     id: 'b_deadblock_build4',
     category: 'arcade',
     title: 'Fortify the Perimeter',
-    description: 'Build 4 barricades, turrets, or beacons in Deadblock Outpost.',
+    description: 'Build 4 barricades, auto-turrets, or beacons in Deadblock Outpost.',
     metric: 'deadblock_build',
     target: 4,
     jumpHref: '/play',
-    jumpLabel: 'Play Deadblock',
-    rewardTokens: 60,
-    rewardBox: 'rare',
+    jumpLabel: 'Deploy Outpost',
+    rewardTokens: 50,
+    rewardShards: 80,
+    rewardShardTier: 'rare',
   },
   {
     id: 'b_deadblock_night3',
     category: 'arcade',
-    title: 'Survive the Apex Siege',
-    description: 'Survive Night 3 & face the Siege Boss in Deadblock Outpost.',
+    title: 'Apex Siege Hunter',
+    description: 'Push through Night 3 & defeat the Apex Siege Boss.',
     metric: 'deadblock_night',
     target: 3,
     jumpHref: '/play',
-    jumpLabel: 'Play Deadblock',
+    jumpLabel: 'Deploy Outpost',
     rewardTokens: 90,
-    rewardBox: 'holo_gold',
+    rewardShards: 145,
+    rewardShardTier: 'holo',
+    rewardBox: 'rare',
   },
 ];
 
@@ -448,6 +510,8 @@ export interface ArcadeEconomyState {
   loadouts: Record<string, SpriteGearLoadout>;
   supplies: Record<SupplyItemId, number>;
   lootBoxes: Record<LootBoxTier, number>;
+  keyShards: VaultKeyShards;
+  bossCores: number;
   awards: Record<string, string>;
   activeBounties: ActiveBounty[];
   bestScores: Record<string, number>;
@@ -520,12 +584,18 @@ function defaultEconomy(): ArcadeEconomyState {
       rare: 0,
       holo_gold: 0,
     },
+    keyShards: {
+      standard: 25,
+      rare: 0,
+      holo: 0,
+    },
+    bossCores: 0,
     awards: {},
     activeBounties: [
-      { defId: 'b_equip_3', progress: 0, claimed: false },
-      { defId: 'b_deadblock_night2', progress: 0, claimed: false },
-      { defId: 'b_deadblock_rescue2', progress: 0, claimed: false },
-      { defId: 'b_repel_1', progress: 0, claimed: false },
+      { defId: 'b_deadblock_barrels', progress: 0, claimed: false },
+      { defId: 'b_deadblock_no_breach', progress: 0, claimed: false },
+      { defId: 'b_synergy_3', progress: 0, claimed: false },
+      { defId: 'b_pod_2', progress: 0, claimed: false },
     ],
     bestScores: {},
     stats: {
@@ -593,6 +663,24 @@ export function readEconomy(): ArcadeEconomyState {
         ...def.lootBoxes,
         ...(parsed.lootBoxes && typeof parsed.lootBoxes === 'object' ? parsed.lootBoxes : {}),
       },
+      keyShards: {
+        standard:
+          typeof parsed.keyShards?.standard === 'number' && parsed.keyShards.standard >= 0
+            ? Math.floor(parsed.keyShards.standard)
+            : def.keyShards.standard,
+        rare:
+          typeof parsed.keyShards?.rare === 'number' && parsed.keyShards.rare >= 0
+            ? Math.floor(parsed.keyShards.rare)
+            : def.keyShards.rare,
+        holo:
+          typeof parsed.keyShards?.holo === 'number' && parsed.keyShards.holo >= 0
+            ? Math.floor(parsed.keyShards.holo)
+            : def.keyShards.holo,
+      },
+      bossCores:
+        typeof parsed.bossCores === 'number' && parsed.bossCores >= 0
+          ? Math.floor(parsed.bossCores)
+          : 0,
       awards: parsed.awards && typeof parsed.awards === 'object' ? { ...parsed.awards } : {},
       activeBounties: (() => {
         if (!Array.isArray(parsed.activeBounties) || parsed.activeBounties.length === 0) {
@@ -778,46 +866,70 @@ export function consumeSupply(itemId: SupplyItemId): { ok: boolean; economy: Arc
 }
 
 export function recordWorldMilestone(
-  kind: 'mine' | 'share' | 'blizzard' | 'animal_repel' | 'ufo_repel'
+  kind: 'mine' | 'share' | 'blizzard' | 'animal_repel' | 'ufo_repel' | 'synergy' | 'supply_pod'
 ): {
   economy: ArcadeEconomyState;
   unlockedAwards: AwardDef[];
   grantedBox: LootBoxTier | null;
   grantedGear: GearItem | null;
+  shardsEarned: { kind: KeyShardKind; amount: number } | null;
 } {
   const state = readEconomy();
   let grantedBox: LootBoxTier | null = null;
   let grantedGear: GearItem | null = null;
+  let shardsEarned: { kind: KeyShardKind; amount: number } | null = null;
 
   if (kind === 'mine') {
     state.stats.coinsMined += 1;
     state.points += 15;
+    state.keyShards.standard += 8;
+    shardsEarned = { kind: 'standard', amount: 8 };
     bumpBountyMetric(state, 'mine_coins', 1, 'add');
   } else if (kind === 'share') {
     state.stats.sharesObserved += 1;
     state.points += 20;
+    state.keyShards.standard += 10;
+    shardsEarned = { kind: 'standard', amount: 10 };
     bumpBountyMetric(state, 'share_supply', 1, 'add');
+  } else if (kind === 'synergy') {
+    state.points += 25;
+    state.keyShards.standard += 14;
+    shardsEarned = { kind: 'standard', amount: 14 };
+    bumpBountyMetric(state, 'world_synergy', 1, 'add');
+  } else if (kind === 'supply_pod') {
+    state.points += 45;
+    state.keyShards.standard += 28;
+    state.keyShards.rare += 14;
+    awardVibeTokens(15);
+    shardsEarned = { kind: 'rare', amount: 14 };
+    bumpBountyMetric(state, 'world_supply_pod', 1, 'add');
   } else if (kind === 'blizzard') {
     state.stats.blizzardsSurvived += 1;
     state.points += 50;
+    state.keyShards.standard += 25;
+    shardsEarned = { kind: 'standard', amount: 25 };
   } else if (kind === 'animal_repel') {
     state.stats.threatsRepelled += 1;
     state.points += 75;
+    state.keyShards.standard += 35;
+    state.keyShards.rare += 18;
+    shardsEarned = { kind: 'rare', amount: 18 };
     bumpBountyMetric(state, 'repel_threat', 1, 'add');
     const a = grantAward(state, 'boar_bouncer');
     if (a?.rewardGearId) grantedGear = getGearById(a.rewardGearId) ?? null;
-    if (Math.random() < 0.65) {
-      grantedBox = Math.random() < 0.25 ? 'rare' : 'common';
-      state.lootBoxes[grantedBox] += 1;
-    }
   } else if (kind === 'ufo_repel') {
     state.stats.threatsRepelled += 1;
     state.points += 140;
+    state.keyShards.rare += 55;
+    state.keyShards.holo += 25;
+    shardsEarned = { kind: 'rare', amount: 55 };
     bumpBountyMetric(state, 'repel_threat', 1, 'add');
     const a = grantAward(state, 'alien_repeller');
     if (a?.rewardGearId) grantedGear = getGearById(a.rewardGearId) ?? null;
-    grantedBox = Math.random() < 0.35 ? 'holo_gold' : 'rare';
-    state.lootBoxes[grantedBox] += 1;
+    if (Math.random() < 0.22) {
+      grantedBox = 'rare';
+      state.lootBoxes.rare += 1;
+    }
     if (Math.random() < 0.28 && !state.ownedGear.ray_wrist_blaster) {
       state.ownedGear.ray_wrist_blaster = 1;
       grantedGear = getGearById('ray_wrist_blaster') ?? grantedGear;
@@ -825,7 +937,7 @@ export function recordWorldMilestone(
   }
 
   const unlockedAwards = checkAllAwards(state);
-  return { economy: saveEconomy(state), unlockedAwards, grantedBox, grantedGear };
+  return { economy: saveEconomy(state), unlockedAwards, grantedBox, grantedGear, shardsEarned };
 }
 
 export type EmbeddedGameId = 'deadblock-outpost';
@@ -840,6 +952,11 @@ export interface GameRunSummary {
   bossGearDropped?: GearItem | null;
   isNewBest: boolean;
   boxEarned: LootBoxTier | null;
+  bankedBoxes?: LootBoxTier[];
+  forfeitedBoxesCount?: number;
+  extracted?: boolean;
+  shardsEarned?: VaultKeyShards;
+  bossCoresEarned?: number;
   suppliesEarned: Array<{ id: SupplyItemId; qty: number }>;
   rescuedNames?: string[];
   newlyUnlockedHeroes?: string[];
@@ -910,6 +1027,9 @@ export interface BossLootResult {
   tokensEarned: number;
   currencyEarned: number;
   crateTier: LootBoxTier;
+  rareShardsEarned: number;
+  holoShardsEarned: number;
+  bossCoreEarned: number;
   bossGear: GearItem | null;
   isDuplicateBossGear: boolean;
   economy: ArcadeEconomyState;
@@ -919,21 +1039,29 @@ export function grantBossEncounterLoot(
   gameId: 'deadblock-outpost',
   bossName: string,
   tierLevel: number,
-  luckRank = 0
+  luckRank = 0,
+  bankCrateImmediately = false
 ): BossLootResult {
   const state = readEconomy();
-  const tokensEarned = 30 + tierLevel * 12;
+  const tokensEarned = 32 + tierLevel * 14;
   const currencyEarned = 28 + tierLevel * 14;
+  const rareShardsEarned = 70 + tierLevel * 20;
+  const holoShardsEarned = 40 + tierLevel * 20;
   awardVibeTokens(tokensEarned);
   state.outpostScrap += currencyEarned;
   state.stats.deadblockBossesDefeated += 1;
+  state.bossCores = (state.bossCores || 0) + 1;
+  state.keyShards.rare += rareShardsEarned;
+  state.keyShards.holo += holoShardsEarned;
   state.supplies.campfire_kit = (state.supplies.campfire_kit || 0) + 1;
   state.supplies.medkit = (state.supplies.medkit || 0) + 1;
 
   const crateTier: LootBoxTier = tierLevel >= 3 ? 'holo_gold' : 'rare';
-  state.lootBoxes[crateTier] = (state.lootBoxes[crateTier] || 0) + 1;
+  if (bankCrateImmediately) {
+    state.lootBoxes[crateTier] = (state.lootBoxes[crateTier] || 0) + 1;
+  }
 
-  // Roll exclusive Boss-Only Gear (preferring unowned drops!)
+  // Roll exclusive Boss-Only Gear (preferring unowned drops; dupes add salvageable spare!)
   let bossGear: GearItem | null = null;
   let isDuplicateBossGear = false;
   const bossPool = getBossGearBySource(gameId);
@@ -944,7 +1072,8 @@ export function grantBossEncounterLoot(
     bossGear = pickPool[Math.floor(Math.random() * pickPool.length)];
     if (state.ownedGear[bossGear.id]) {
       isDuplicateBossGear = true;
-      awardVibeTokens(GEAR_RARITY_META[bossGear.rarity].dupeTokens);
+      state.ownedGear[bossGear.id] = (state.ownedGear[bossGear.id] || 1) + 1;
+      awardVibeTokens(Math.round(GEAR_RARITY_META[bossGear.rarity].dupeTokens * 0.4));
     } else {
       state.ownedGear[bossGear.id] = 1;
     }
@@ -954,14 +1083,17 @@ export function grantBossEncounterLoot(
   const saved = saveEconomy(state);
   emitWorldTicker(
     bossGear && !isDuplicateBossGear
-      ? `👑 BOSS DROP! Slayed ${bossName} & claimed ${bossGear.name} (+${tokensEarned}T)!`
-      : `🔥 Vanquished ${bossName} for +${tokensEarned}T & a ${crateTier === 'holo_gold' ? 'Holo-Gold' : 'Rare'} Vault Crate!`
+      ? `👑 BOSS DROP! Slayed ${bossName} & claimed ${bossGear.name} + 1 Boss Core!`
+      : `🔥 Slayed ${bossName} for +1 Boss Trophy Core & +${rareShardsEarned} Rare / +${holoShardsEarned} Holo Shards!`
   );
 
   return {
     tokensEarned,
     currencyEarned,
     crateTier,
+    rareShardsEarned,
+    holoShardsEarned,
+    bossCoreEarned: 1,
     bossGear,
     isDuplicateBossGear,
     economy: saved,
@@ -983,14 +1115,22 @@ export function recordArcadeRun(input: {
   rescuedIds?: string[];
   rescuedNames?: string[];
   structuresBuilt?: number;
+  barrelsDetonated?: number;
+  zeroBreachNight?: boolean;
+  riskMultiplier?: number;
+  unbankedCrates?: LootBoxTier[];
 }): GameRunSummary {
   const state = readEconomy();
   const prevBest = state.bestScores[input.gameId] || 0;
   const isNewBest = input.score > prevBest;
   if (isNewBest) state.bestScores[input.gameId] = Math.floor(input.score);
 
+  const extracted = Boolean(input.extracted);
+  const riskMult = Math.max(1, Math.min(3.5, input.riskMultiplier ?? 1));
+  const nights = input.nightsSurvived || 0;
+
   const pointsEarned = Math.max(30, Math.floor(input.score * 0.55));
-  const tokensEarned = Math.max(10, Math.min(120, Math.floor(12 + input.score / 24)));
+  const tokensEarned = Math.max(10, Math.min(140, Math.floor((12 + input.score / 26) * (extracted ? 1.15 : 0.85))));
   state.points += pointsEarned;
   state.stats.gamesPlayed += 1;
   awardVibeTokens(tokensEarned);
@@ -1001,12 +1141,15 @@ export function recordArcadeRun(input: {
   let scrapEarned = 0;
   const newlyUnlockedHeroes: string[] = [];
   let rescueBonusTokens = 0;
+  const shardsEarned: VaultKeyShards = { standard: 0, rare: 0, holo: 0 };
+  const bankedBoxes: LootBoxTier[] = [];
+  let forfeitedBoxesCount = 0;
 
   if (input.gameId === 'deadblock-outpost') {
-    const nights = input.nightsSurvived || 0;
     const rescued = input.spritesRescued || 0;
     const built = input.structuresBuilt || 0;
-    scrapEarned = Math.max(12, Math.floor(14 + nights * 16 + rescued * 8 + input.score / 55));
+    const barrels = input.barrelsDetonated || 0;
+    scrapEarned = Math.max(12, Math.floor((14 + nights * 16 + rescued * 8 + input.score / 55) * (extracted ? 1.1 : 0.85)));
     state.outpostScrap += scrapEarned;
     if (nights > state.stats.deadblockMaxNight) state.stats.deadblockMaxNight = nights;
     state.stats.deadblockRescues += rescued;
@@ -1014,6 +1157,9 @@ export function recordArcadeRun(input: {
     bumpBountyMetric(state, 'deadblock_night', nights, 'max');
     bumpBountyMetric(state, 'deadblock_rescue', rescued, 'add');
     bumpBountyMetric(state, 'deadblock_build', built, 'add');
+    if (barrels > 0) bumpBountyMetric(state, 'deadblock_barrels', barrels, 'add');
+    if (input.zeroBreachNight && nights >= 2) bumpBountyMetric(state, 'deadblock_no_breach', 1, 'max');
+
     if (nights >= 3) {
       const a = grantAward(state, 'night_3_survivor');
       if (a) extraAwards.push(a);
@@ -1026,7 +1172,35 @@ export function recordArcadeRun(input: {
       const a = grantAward(state, 'master_builder');
       if (a) extraAwards.push(a);
     }
-    // Feed Survival Supplies directly back into Vibe Park Stash!
+
+    // Push-Your-Luck Key Shard Payout (100% on Extraction, 40% recovery if wiped!)
+    const retention = extracted ? 1.0 : 0.4;
+    const rawStd = Math.round((24 + nights * 34 + rescued * 12 + Math.min(80, input.score / 30)) * riskMult);
+    const rawRare = nights >= 1 ? Math.round((16 + nights * 30 + barrels * 8) * riskMult) : Math.round(barrels * 6);
+    const rawHolo = nights >= 2 ? Math.round((nights * 22 + (input.bossesDefeated ?? 0) * 35) * riskMult) : 0;
+
+    shardsEarned.standard = Math.max(8, Math.round(rawStd * retention));
+    shardsEarned.rare = Math.round(rawRare * retention);
+    shardsEarned.holo = Math.round(rawHolo * retention);
+
+    state.keyShards.standard += shardsEarned.standard;
+    state.keyShards.rare += shardsEarned.rare;
+    state.keyShards.holo += shardsEarned.holo;
+
+    // Unbanked Run Crates: Banked safely ONLY when player extracts!
+    const runCrates: LootBoxTier[] = [...(input.unbankedCrates ?? [])];
+    if (extracted) {
+      if (nights >= 4) runCrates.push('holo_gold');
+      else if (nights >= 2 && runCrates.length === 0) runCrates.push('rare');
+      for (const tier of runCrates) {
+        state.lootBoxes[tier] = (state.lootBoxes[tier] || 0) + 1;
+        bankedBoxes.push(tier);
+      }
+    } else {
+      forfeitedBoxesCount = runCrates.length;
+    }
+
+    // Feed Survival Supplies directly back into Sanctuary Stash
     const snackQty = Math.max(1, nights + 1);
     state.supplies.snack_ration = (state.supplies.snack_ration || 0) + snackQty;
     suppliesEarned.push({ id: 'snack_ration', qty: snackQty });
@@ -1040,7 +1214,7 @@ export function recordArcadeRun(input: {
     }
 
     // Unlock rescued Hero Sprites directly into the Living Sanctuary (if Night 1+ survived or extracted!)
-    if ((nights >= 1 || input.extracted) && input.rescuedIds && input.rescuedIds.length > 0) {
+    if ((nights >= 1 || extracted) && input.rescuedIds && input.rescuedIds.length > 0) {
       const uniqueIds = Array.from(new Set(input.rescuedIds));
       for (const sid of uniqueIds) {
         const res = unlockRescuedSprite(sid);
@@ -1057,30 +1231,26 @@ export function recordArcadeRun(input: {
       emitWorldTicker(
         `🎉 Rescued ${newlyUnlockedHeroes.slice(0, 3).join(', ')} joined the Living Sanctuary!`
       );
-    } else if (rescueBonusTokens > 0) {
+    } else if (extracted && bankedBoxes.length > 0) {
       emitWorldTicker(
-        `🗼 Survived Night ${nights} at Deadblock Outpost · +${rescueBonusTokens}T Hero Shard Bonus!`
+        `🚁 Extracted Night ${nights} with +${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} Shards & ${bankedBoxes.length} Crate${bankedBoxes.length > 1 ? 's' : ''}!`
+      );
+    } else if (forfeitedBoxesCount > 0) {
+      emitWorldTicker(
+        `💀 Overrun on Night ${nights + 1} — ${forfeitedBoxesCount} unbanked crate${forfeitedBoxesCount > 1 ? 's' : ''} lost in the fog!`
       );
     } else {
-      const rescueText =
-        input.rescuedNames && input.rescuedNames.length > 0
-          ? ` Rescued ${input.rescuedNames.slice(0, 3).join(', ')}!`
-          : '';
-      emitWorldTicker(`🗼 Survived Night ${nights} at Deadblock Outpost!${rescueText}`);
+      emitWorldTicker(`🗼 Outpost Run complete · +${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} Vault Key Shards recovered!`);
     }
   }
 
-  let boxEarned: LootBoxTier | null = null;
-  if ((input.floorsCleared ?? 0) >= 3 || (input.nightsSurvived ?? 0) >= 4 || input.score >= 1800) {
-    boxEarned = 'holo_gold';
-    state.lootBoxes.holo_gold += 1;
-  } else if ((input.floorsCleared ?? 0) >= 1 || (input.nightsSurvived ?? 0) >= 2 || input.score >= 850) {
-    boxEarned = 'rare';
-    state.lootBoxes.rare += 1;
-  } else if (input.score >= 200 || state.stats.gamesPlayed === 1) {
-    boxEarned = 'common';
-    state.lootBoxes.common += 1;
-  }
+  const boxEarned: LootBoxTier | null = bankedBoxes.includes('holo_gold')
+    ? 'holo_gold'
+    : bankedBoxes.includes('rare')
+      ? 'rare'
+      : bankedBoxes.includes('common')
+        ? 'common'
+        : null;
 
   const unlockedAwards = [...extraAwards, ...checkAllAwards(state)];
   const saved = saveEconomy(state);
@@ -1093,6 +1263,11 @@ export function recordArcadeRun(input: {
     scrapEarned: scrapEarned || undefined,
     isNewBest,
     boxEarned,
+    bankedBoxes: bankedBoxes.length > 0 ? bankedBoxes : undefined,
+    forfeitedBoxesCount: forfeitedBoxesCount > 0 ? forfeitedBoxesCount : undefined,
+    extracted,
+    shardsEarned,
+    bossCoresEarned: input.bossesDefeated || undefined,
     suppliesEarned,
     rescuedNames: input.rescuedNames,
     newlyUnlockedHeroes: newlyUnlockedHeroes.length > 0 ? newlyUnlockedHeroes : undefined,
@@ -1105,25 +1280,32 @@ export function recordArcadeRun(input: {
 export function claimBounty(bountyDefId: string): {
   ok: boolean;
   tokensAwarded: number;
+  shardsAwarded: number;
+  shardTier: KeyShardKind;
   boxAwarded: LootBoxTier | null;
   economy: ArcadeEconomyState;
 } {
   const state = readEconomy();
   const idx = state.activeBounties.findIndex((b) => b.defId === bountyDefId && !b.claimed);
-  if (idx === -1) return { ok: false, tokensAwarded: 0, boxAwarded: null, economy: state };
+  if (idx === -1) {
+    return { ok: false, tokensAwarded: 0, shardsAwarded: 0, shardTier: 'standard', boxAwarded: null, economy: state };
+  }
   const active = state.activeBounties[idx];
   const def = BOUNTY_POOL.find((d) => d.id === active.defId);
   if (!def || active.progress < def.target) {
-    return { ok: false, tokensAwarded: 0, boxAwarded: null, economy: state };
+    return { ok: false, tokensAwarded: 0, shardsAwarded: 0, shardTier: 'standard', boxAwarded: null, economy: state };
   }
 
-  // 2x Tokens + Guaranteed Gear Loot Box!
   const tokensAwarded = def.rewardTokens;
+  const shardsAwarded = def.rewardShards;
   awardVibeTokens(tokensAwarded);
-  state.lootBoxes[def.rewardBox] = (state.lootBoxes[def.rewardBox] || 0) + 1;
+  state.keyShards[def.rewardShardTier] = (state.keyShards[def.rewardShardTier] || 0) + shardsAwarded;
+  if (def.rewardBox) {
+    state.lootBoxes[def.rewardBox] = (state.lootBoxes[def.rewardBox] || 0) + 1;
+  }
   state.points += 120;
 
-  // Cycle in a fresh bounty of the same category so Hunt stays endlessly rewarding!
+  // Cycle in a fresh contract of the same category
   const activeIds = new Set(state.activeBounties.map((b) => b.defId));
   const replacement =
     BOUNTY_POOL.find((d) => d.category === def.category && !activeIds.has(d.id)) ??
@@ -1132,7 +1314,14 @@ export function claimBounty(bountyDefId: string): {
 
   state.activeBounties[idx] = { defId: replacement.id, progress: 0, claimed: false };
   checkAllAwards(state);
-  return { ok: true, tokensAwarded, boxAwarded: def.rewardBox, economy: saveEconomy(state) };
+  return {
+    ok: true,
+    tokensAwarded,
+    shardsAwarded,
+    shardTier: def.rewardShardTier,
+    boxAwarded: def.rewardBox ?? null,
+    economy: saveEconomy(state),
+  };
 }
 
 export interface LootBoxDropResult {
@@ -1181,12 +1370,13 @@ export function openLootBox(tier: LootBoxTier): LootBoxDropResult {
   state.lootBoxes[tier] -= 1;
   state.stats.boxesOpened += 1;
 
-  // 1. Roll 5-Slot Equippable Gear with duplicate protection!
+  // 1. Roll 5-Slot Equippable Gear — duplicates store a Salvageable Spare + partial token refund!
   const gear = rollGearForTier(tier);
   const alreadyOwned = (state.ownedGear[gear.id] || 0) > 0;
   let dupeRefundTokens = 0;
   if (alreadyOwned) {
-    dupeRefundTokens = GEAR_RARITY_META[gear.rarity].dupeTokens;
+    state.ownedGear[gear.id] = (state.ownedGear[gear.id] || 1) + 1;
+    dupeRefundTokens = Math.round(GEAR_RARITY_META[gear.rarity].dupeTokens * 0.45);
     awardVibeTokens(dupeRefundTokens);
   } else {
     state.ownedGear[gear.id] = 1;
@@ -1269,6 +1459,146 @@ export function buyLootBox(tier: LootBoxTier): { ok: boolean; wallet: VibeWallet
   const state = readEconomy();
   state.lootBoxes[tier] = (state.lootBoxes[tier] || 0) + 1;
   return { ok: true, wallet: spent.wallet, economy: saveEconomy(state) };
+}
+
+// =========================================================================
+// PHASE 5: VAULT KEY SHARD FORGE, BOSS CORES & ARMORY SALVAGE FORGE
+// =========================================================================
+export function forgeCrateFromShards(tier: LootBoxTier): {
+  ok: boolean;
+  reason?: string;
+  economy: ArcadeEconomyState;
+} {
+  const state = readEconomy();
+  const shardKey = getShardKeyForTier(tier);
+  const cost = SHARD_FORGE_COSTS[tier];
+  const have = state.keyShards[shardKey] || 0;
+  if (have < cost) {
+    return { ok: false, reason: `Need ${cost - have} more ${shardKey} Shards`, economy: state };
+  }
+  state.keyShards[shardKey] = have - cost;
+  state.lootBoxes[tier] = (state.lootBoxes[tier] || 0) + 1;
+  state.points += 35;
+  emitWorldTicker(`⚒️ Forged 1 ${LOOT_BOX_META[tier].label} in the 3D Vault!`);
+  return { ok: true, economy: saveEconomy(state) };
+}
+
+export function convertTokensToShards(tier: LootBoxTier): {
+  ok: boolean;
+  reason?: string;
+  shardsAdded: number;
+  wallet: VibeWallet;
+  economy: ArcadeEconomyState;
+} {
+  const offer = SHARD_PACK_OFFERS[tier];
+  const spent = spendVibeTokens(offer.tokenCost);
+  if (!spent.ok) {
+    return { ok: false, reason: `Need ${offer.tokenCost}T`, shardsAdded: 0, wallet: spent.wallet, economy: readEconomy() };
+  }
+  const state = readEconomy();
+  state.keyShards[offer.shardKind] = (state.keyShards[offer.shardKind] || 0) + offer.shards;
+  return { ok: true, shardsAdded: offer.shards, wallet: spent.wallet, economy: saveEconomy(state) };
+}
+
+export function redeemBossCore(mode: 'rare_crate' | 'holo_shards'): {
+  ok: boolean;
+  reason?: string;
+  economy: ArcadeEconomyState;
+} {
+  const state = readEconomy();
+  if ((state.bossCores || 0) < 1) {
+    return { ok: false, reason: 'Defeat an Apex Siege Boss to earn a Core', economy: state };
+  }
+  state.bossCores -= 1;
+  if (mode === 'rare_crate') {
+    state.lootBoxes.rare = (state.lootBoxes.rare || 0) + 1;
+    emitWorldTicker('👑 Redeemed 1 Boss Trophy Core for a Neon Supply Drop!');
+  } else {
+    state.keyShards.holo = (state.keyShards.holo || 0) + 150;
+    emitWorldTicker('👑 Forged 1 Boss Trophy Core into +150 Holo Key Shards!');
+  }
+  return { ok: true, economy: saveEconomy(state) };
+}
+
+export function salvageDuplicateGear(gearId: string): {
+  ok: boolean;
+  reason?: string;
+  shardKind: KeyShardKind;
+  shardsYielded: number;
+  economy: ArcadeEconomyState;
+} {
+  const state = readEconomy();
+  const item = getGearById(gearId);
+  const count = state.ownedGear[gearId] || 0;
+  if (!item || count <= 1) {
+    return { ok: false, reason: 'No duplicate spare to salvage', shardKind: 'standard', shardsYielded: 0, economy: state };
+  }
+  state.ownedGear[gearId] = count - 1;
+  let shardKind: KeyShardKind = 'standard';
+  let shardsYielded = 40;
+  if (item.rarity === 'holo_gold') {
+    shardKind = 'holo';
+    shardsYielded = 180;
+  } else if (item.rarity === 'epic') {
+    shardKind = 'holo';
+    shardsYielded = 105;
+  } else if (item.rarity === 'rare') {
+    shardKind = 'rare';
+    shardsYielded = 70;
+  }
+  state.keyShards[shardKind] = (state.keyShards[shardKind] || 0) + shardsYielded;
+  return { ok: true, shardKind, shardsYielded, economy: saveEconomy(state) };
+}
+
+export function buyMerchantDeal(
+  kind: 'gear' | 'shards' | 'supplies',
+  gearId?: string
+): {
+  ok: boolean;
+  reason?: string;
+  summary?: string;
+  wallet: VibeWallet;
+  economy: ArcadeEconomyState;
+} {
+  const state = readEconomy();
+  if (kind === 'gear' && gearId) {
+    const item = getGearById(gearId);
+    if (!item) return { ok: false, reason: 'Sold out', wallet: readWallet(), economy: state };
+    const discountedCost = Math.max(18, Math.round(item.shopCost * 0.65));
+    const spent = spendVibeTokens(discountedCost);
+    if (!spent.ok) return { ok: false, reason: `Need ${discountedCost}T`, wallet: spent.wallet, economy: state };
+    state.ownedGear[item.id] = (state.ownedGear[item.id] || 0) + 1;
+    checkAllAwards(state);
+    return {
+      ok: true,
+      summary: `Bought ${item.name} (-35% deal!)`,
+      wallet: spent.wallet,
+      economy: saveEconomy(state),
+    };
+  }
+  if (kind === 'shards') {
+    const spent = spendVibeTokens(40);
+    if (!spent.ok) return { ok: false, reason: 'Need 40T', wallet: spent.wallet, economy: state };
+    state.keyShards.rare += 65;
+    state.keyShards.standard += 30;
+    return {
+      ok: true,
+      summary: '+65 Rare & +30 Standard Key Shards!',
+      wallet: spent.wallet,
+      economy: saveEconomy(state),
+    };
+  }
+  const spent = spendVibeTokens(22);
+  if (!spent.ok) return { ok: false, reason: 'Need 22T', wallet: spent.wallet, economy: state };
+  state.supplies.campfire_kit += 2;
+  state.supplies.medkit += 2;
+  state.supplies.snack_ration += 3;
+  return {
+    ok: true,
+    summary: 'Merchant Survival Bundle claimed!',
+    wallet: spent.wallet,
+    economy: saveEconomy(state),
+  };
 }
 
 export function buyFeaturedGear(gearId: string): {

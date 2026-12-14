@@ -5,7 +5,7 @@ import {
   type SpritePersonalityId,
   type SpriteTrait,
 } from './sprites';
-import { computeSpriteGearStats, type SpriteGearLoadout } from './spriteGear';
+import { GEAR_CATALOG, computeSpriteGearStats, type SpriteGearLoadout } from './spriteGear';
 
 export const WORLD_WIDTH = 2800;
 
@@ -432,13 +432,72 @@ export interface PickupSportEvent {
   celebrateTimer: number;
 }
 
+export interface CampfireStoryEvent {
+  kind: 'campfire_story';
+  id: string;
+  x: number;
+  y: number;
+  hostId: string;
+  listenerIds: string[];
+  elapsed: number;
+  duration: number;
+}
+
+export interface SparringCircleEvent {
+  kind: 'sparring_circle';
+  id: string;
+  x: number;
+  y: number;
+  fighterAId: string;
+  fighterBId: string;
+  elapsed: number;
+  duration: number;
+  clashTimer: number;
+}
+
 export type WorldEvent =
   | TVConsoleEvent
   | BoomboxJamEvent
   | TreePrankEvent
   | SnackShareEvent
   | RPSDuelEvent
-  | PickupSportEvent;
+  | PickupSportEvent
+  | CampfireStoryEvent
+  | SparringCircleEvent;
+
+export type SkyEventKind = 'none' | 'aurora' | 'meteor_shower' | 'nebula_surge';
+export type FloorToyKind = 'target_dummy' | 'bounce_pad' | 'neon_boombox' | 'supply_flare';
+
+export interface OrbitalSupplyPod {
+  id: string;
+  x: number;
+  y: number;
+  dropY: number;
+  landed: boolean;
+  opened: boolean;
+  life: number;
+}
+
+export interface ScrapMerchant {
+  id: string;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  dealGearId: string;
+  dealClaimed: boolean;
+}
+
+export interface WorldFloorToy {
+  id: string;
+  kind: FloorToyKind;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  hitFlash: number;
+  hits: number;
+}
 
 export interface SpriteVitals {
   hunger: number; // 0-100
@@ -518,7 +577,7 @@ export interface EngineCallbacks {
   onTicker: (message: string, icon?: string) => void;
   onBurst: (x: number, y: number, color: string, symbol?: string, confetti?: boolean) => void;
   onChirp: (pitchIndex?: number, type?: OscillatorType, duration?: number) => void;
-  onMilestone?: (kind: 'mine' | 'share' | 'blizzard' | 'animal_repel' | 'ufo_repel') => void;
+  onMilestone?: (kind: 'mine' | 'share' | 'blizzard' | 'animal_repel' | 'ufo_repel' | 'synergy' | 'supply_pod') => void;
   getLoadout?: (spriteId: string) => SpriteGearLoadout | undefined;
 }
 
@@ -529,6 +588,11 @@ export interface WorldSimState {
   timeOfDay: number; // 0..1 gentle Day -> Sunset -> Night -> Dawn cycle
   weather: WeatherKind;
   weatherTimer: number;
+  skyEvent: SkyEventKind;
+  skyEventTimer: number;
+  supplyPods: OrbitalSupplyPod[];
+  merchant: ScrapMerchant | null;
+  floorToys: WorldFloorToy[];
   wildAnimal: WildAnimal | null;
   ufo: UfoVisit | null;
   eventDirectorTimer: number;
@@ -547,12 +611,17 @@ export function createWorldSimState(): WorldSimState {
     campfires: [
       { id: 'camp-starter', x: 1850, y: 0, life: 0, maxLife: 180, byPlayer: false },
     ],
-    timeOfDay: 0.52, // Start at atmospheric golden Sunset transitioning into glowing Night!
+    timeOfDay: 0.52,
     weather: 'clear',
     weatherTimer: 42,
+    skyEvent: 'aurora',
+    skyEventTimer: 52,
+    supplyPods: [],
+    merchant: null,
+    floorToys: [],
     wildAnimal: null,
     ufo: null,
-    eventDirectorTimer: 22,
+    eventDirectorTimer: 20,
     smokePuffs: [],
     fallingLeaves: [],
     treeShake: {},
@@ -560,6 +629,92 @@ export function createWorldSimState(): WorldSimState {
     spectatorTimer: 2.2,
     banterTimer: 3.5,
   };
+}
+
+export function spawnOrbitalSupplyPod(
+  sim: WorldSimState,
+  layout: WorldLayout,
+  x?: number,
+  cb?: EngineCallbacks
+): OrbitalSupplyPod {
+  const px = Math.max(160, Math.min(WORLD_WIDTH - 160, x ?? 360 + Math.random() * (WORLD_WIDTH - 720)));
+  const py = layout.minY + (layout.maxY - layout.minY) * (0.35 + Math.random() * 0.36);
+  const pod: OrbitalSupplyPod = {
+    id: `pod-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+    x: px,
+    y: py,
+    dropY: 360,
+    landed: false,
+    opened: false,
+    life: 52,
+  };
+  sim.supplyPods.push(pod);
+  if (sim.supplyPods.length > 3) sim.supplyPods.shift();
+  cb?.onTicker('🪂 Orbital Supply Pod inbound! Tap the glowing pod to crack it open for Vault Key Shards!', '🪂');
+  cb?.onChirp(5, 'triangle', 0.16);
+  return pod;
+}
+
+export function crackSupplyPod(
+  sim: WorldSimState,
+  worldX: number,
+  worldY: number,
+  cb: EngineCallbacks
+): OrbitalSupplyPod | null {
+  for (let i = sim.supplyPods.length - 1; i >= 0; i--) {
+    const pod = sim.supplyPods[i];
+    if (pod.opened) continue;
+    const hitY = pod.y - pod.dropY - 22;
+    if (Math.hypot(worldX - pod.x, worldY - hitY) <= 56 || (pod.landed && Math.hypot(worldX - pod.x, worldY - pod.y) <= 56)) {
+      pod.opened = true;
+      sim.supplyPods.splice(i, 1);
+      cb.onBurst(pod.x, pod.y - 24, '#22d3ee', '+SHARDS +15T!', true);
+      cb.onMilestone?.('supply_pod');
+      cb.onTicker('💎 Cracked Orbital Supply Pod! +28 Std & +14 Rare Key Shards + 15T!', '💎');
+      cb.onChirp(5, 'triangle', 0.2);
+      return pod;
+    }
+  }
+  return null;
+}
+
+export function dropFloorToyInWorld(
+  sim: WorldSimState,
+  layout: WorldLayout,
+  kind: FloorToyKind,
+  x: number,
+  y: number,
+  cb: EngineCallbacks
+): WorldFloorToy {
+  const tx = Math.max(90, Math.min(WORLD_WIDTH - 90, x));
+  const ty = Math.max(layout.minY + 8, Math.min(layout.maxY - 8, y));
+  const existingIdx = sim.floorToys.findIndex((t) => t.kind === kind);
+  if (existingIdx >= 0) sim.floorToys.splice(existingIdx, 1);
+  const toy: WorldFloorToy = {
+    id: `toy-${kind}-${Date.now()}`,
+    kind,
+    x: tx,
+    y: ty,
+    life: 0,
+    maxLife: kind === 'supply_flare' ? 14 : 48,
+    hitFlash: 0,
+    hits: 0,
+  };
+  sim.floorToys.push(toy);
+  if (kind === 'supply_flare') {
+    cb.onBurst(tx, ty - 28, '#f43f5e', 'FLARE UP!', true);
+    spawnOrbitalSupplyPod(sim, layout, tx + (Math.random() - 0.5) * 44, cb);
+  } else if (kind === 'target_dummy') {
+    cb.onBurst(tx, ty - 22, '#22d3ee', 'HOLO DUMMY!');
+    cb.onTicker('🎯 Dropped a Holo-Target Dummy — Heroes are lining up to test their gear!', '🎯');
+  } else if (kind === 'bounce_pad') {
+    cb.onBurst(tx, ty - 14, '#34d399', 'BOUNCE PAD!');
+    cb.onTicker('🛸 Placed a Gravity Bounce Pad on the Sanctuary floor!', '🛸');
+  } else {
+    cb.onBurst(tx, ty - 20, '#fbbf24', 'NEON BEATS!');
+    cb.onTicker('📻 Dropped a Neon Boombox — Heroes are gathering to groove!', '📻');
+  }
+  return toy;
 }
 
 export function computeWorldLayout(h: number, biome: WorldBiomeId): WorldLayout {
@@ -970,6 +1125,7 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         setCooldown(actor, 'tv_console', 28);
       }
       cb.onTicker(`⚡ ${tvHolder.sprite.name} & ${consoleHolder.sprite.name} plugged a console into a TV in Vibe Town!`, '🎮');
+      cb.onMilestone?.('synergy');
       cb.onChirp(3, 'triangle');
       return true;
     },
@@ -1157,6 +1313,7 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
         setCooldown(d, 'boombox_jam', 26);
       }
       cb.onTicker(`🎵 ${host.sprite.name} started a ${dancers.length + 1}-sprite Boombox Jam!`, '🎵');
+      cb.onMilestone?.('synergy');
       cb.onChirp(5, 'triangle');
       return true;
     },
@@ -1228,6 +1385,96 @@ const INTERACTION_REGISTRY: readonly InteractionRule[] = [
       setThought(b, '✌️!', 2.0);
       setCooldown(a, 'rps_duel', 22);
       setCooldown(b, 'rps_duel', 22);
+      return true;
+    },
+  },
+
+  // 6. CAMPFIRE STORY CIRCLE
+  {
+    id: 'campfire_story',
+    tryStart(actors, _layout, sim, cb) {
+      if (sim.events.some((e) => e.kind === 'campfire_story') || sim.campfires.length === 0) return false;
+      const fire = sim.campfires[0];
+      const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'campfire_story') && Math.abs(a.x - fire.x) < 520);
+      if (idle.length < 2) return false;
+      const host = idle[0];
+      const listeners = idle.slice(1, 4);
+      const ev: CampfireStoryEvent = {
+        kind: 'campfire_story',
+        id: `story-${Date.now()}`,
+        x: fire.x,
+        y: fire.y,
+        hostId: host.sprite.id,
+        listenerIds: listeners.map((l) => l.sprite.id),
+        elapsed: 0,
+        duration: 12,
+      };
+      sim.events.push(ev);
+      host.state = 'event';
+      host.eventId = ev.id;
+      host.stateTimer = 13.5;
+      host.maxStateTimer = 13.5;
+      host.activityText = 'Telling Campfire Legends';
+      setThought(host, '🔥📖', 2.6);
+      setCooldown(host, 'campfire_story', 30);
+      for (const l of listeners) {
+        l.state = 'event';
+        l.eventId = ev.id;
+        l.stateTimer = 13.5;
+        l.maxStateTimer = 13.5;
+        l.activityText = `Listening to ${host.sprite.name}'s story`;
+        setThought(l, '😮', 2.4);
+        setCooldown(l, 'campfire_story', 28);
+      }
+      speak(host, 'Legend says the Apex Brute still lurks...', 2.6, 'happy');
+      cb.onTicker(`🔥 ${host.sprite.name} started a Campfire Story Circle with ${listeners.length} Heroes!`, '📖');
+      cb.onMilestone?.('synergy');
+      return true;
+    },
+  },
+
+  // 7. NEON SPARRING CIRCLE
+  {
+    id: 'sparring_circle',
+    tryStart(actors, _layout, sim, cb) {
+      if (sim.events.some((e) => e.kind === 'sparring_circle')) return false;
+      const idle = actors.filter((a) => isActorIdle(a) && !isOnCooldown(a, 'sparring_circle') && a.vitals.health > 50);
+      if (idle.length < 2) return false;
+      let pair: [SimActor, SimActor] | null = null;
+      for (let i = 0; i < idle.length && !pair; i++) {
+        for (let j = i + 1; j < idle.length; j++) {
+          if (Math.hypot(idle[i].x - idle[j].x, idle[i].y - idle[j].y) < 320) {
+            pair = [idle[i], idle[j]];
+            break;
+          }
+        }
+      }
+      if (!pair) return false;
+      const [a, b] = pair;
+      const ev: SparringCircleEvent = {
+        kind: 'sparring_circle',
+        id: `spar-${Date.now()}`,
+        x: (a.x + b.x) * 0.5,
+        y: (a.y + b.y) * 0.5,
+        fighterAId: a.sprite.id,
+        fighterBId: b.sprite.id,
+        elapsed: 0,
+        duration: 9.5,
+        clashTimer: 1.2,
+      };
+      sim.events.push(ev);
+      for (const [f, opp] of [[a, b], [b, a]] as const) {
+        f.state = 'event';
+        f.eventId = ev.id;
+        f.stateTimer = 10.5;
+        f.maxStateTimer = 10.5;
+        f.activityText = `Sparring with ${opp.sprite.name}`;
+        setThought(f, '⚔️!', 2.4);
+        setCooldown(f, 'sparring_circle', 28);
+      }
+      cb.onTicker(`⚔️ ${a.sprite.name} & ${b.sprite.name} kicked off a Neon Sparring Duel!`, '⚔️');
+      cb.onMilestone?.('synergy');
+      cb.onChirp(4, 'triangle');
       return true;
     },
   },
@@ -1598,11 +1845,72 @@ export function stepWorldSimulation(
       );
   }
 
-  // ---------- UNSCRIPTED EVENT DIRECTOR (WILDLIFE / ROGUE BOT & UFO / PIRATE DRONE!) ----------
+  // ---------- ATMOSPHERIC SKY EVENTS (AURORA / METEOR SHOWER / NEBULA SURGE) ----------
+  sim.skyEventTimer -= dt;
+  if (sim.skyEventTimer <= 0) {
+    const skyPool: SkyEventKind[] = isShip
+      ? ['nebula_surge', 'meteor_shower', 'none', 'aurora']
+      : ['aurora', 'meteor_shower', 'none', 'nebula_surge'];
+    const nextSky = skyPool[Math.floor(Math.random() * skyPool.length)];
+    sim.skyEvent = nextSky;
+    sim.skyEventTimer = nextSky === 'none' ? 35 : 54;
+    if (nextSky === 'aurora') cb.onTicker('🌌 Aurora Borealis curtains shimmer across the Sanctuary sky!', '🌌');
+    else if (nextSky === 'meteor_shower') cb.onTicker('☄️ Meteor Shower streaking overhead — make a wish!', '☄️');
+    else if (nextSky === 'nebula_surge') cb.onTicker('✨ Nebula Surge illuminating the horizon with neon light!', '✨');
+  }
+
+  // ---------- UPDATE ORBITAL SUPPLY PODS, SCRAP MERCHANT & 3D FLOOR TOYS ----------
+  for (let i = sim.supplyPods.length - 1; i >= 0; i--) {
+    const pod = sim.supplyPods[i];
+    if (!pod.landed) {
+      pod.dropY = Math.max(0, pod.dropY - 125 * dt);
+      if (pod.dropY <= 0) {
+        pod.landed = true;
+        cb.onBurst(pod.x, pod.y - 10, '#22d3ee', 'POD LANDED!');
+      }
+    } else {
+      pod.life -= dt;
+      if (pod.life <= 0) sim.supplyPods.splice(i, 1);
+    }
+  }
+
+  if (sim.merchant) {
+    sim.merchant.life += dt;
+    if (sim.merchant.life >= sim.merchant.maxLife) {
+      sim.merchant = null;
+      cb.onTicker('🛒 The Wandering Scrap Merchant packed up and drifted onward.', '🛒');
+    }
+  }
+
+  for (let i = sim.floorToys.length - 1; i >= 0; i--) {
+    const toy = sim.floorToys[i];
+    toy.life += dt;
+    if (toy.hitFlash > 0) toy.hitFlash = Math.max(0, toy.hitFlash - dt * 5);
+    if (toy.life >= toy.maxLife) sim.floorToys.splice(i, 1);
+  }
+
+  // ---------- UNSCRIPTED EVENT DIRECTOR (WILDLIFE, UFO, ORBITAL PODS & SCRAP MERCHANT!) ----------
   sim.eventDirectorTimer -= dt;
   if (sim.eventDirectorTimer <= 0 && !sim.wildAnimal && !sim.ufo && actors.length >= 3) {
-    sim.eventDirectorTimer = 34 + Math.random() * 20;
-    if (Math.random() < 0.62) {
+    sim.eventDirectorTimer = 32 + Math.random() * 18;
+    const roll = Math.random();
+    if (roll < 0.32 && sim.supplyPods.length < 2) {
+      spawnOrbitalSupplyPod(sim, layout, undefined, cb);
+    } else if (roll < 0.54 && !sim.merchant) {
+      const shopPool = GEAR_CATALOG.filter((g) => !g.bossDrop && (g.rarity === 'rare' || g.rarity === 'epic'));
+      const pick = shopPool[Math.floor(Math.random() * shopPool.length)] ?? GEAR_CATALOG[0];
+      sim.merchant = {
+        id: `merch-${Date.now()}`,
+        x: 1180 + Math.random() * 440,
+        y: layout.minY + (layout.maxY - layout.minY) * 0.42,
+        life: 0,
+        maxLife: 65,
+        dealGearId: pick.id,
+        dealClaimed: false,
+      };
+      cb.onTicker(`🛒 Wandering Scrap Merchant arrived with ${pick.name} (-35% OFF)! Click their cart!`, '🛒');
+      cb.onChirp(5, 'triangle', 0.14);
+    } else if (roll < 0.8) {
       const types: ReadonlyArray<{ kind: WildAnimal['kind']; label: string }> = isShip
         ? [
             { kind: 'boar', label: 'Rogue Malfunctioning Bot' },
@@ -1676,7 +1984,71 @@ export function stepWorldSimulation(
     if (a.fleeing) {
       a.vx = -165;
       a.facing = -1;
-      a.x += a.vx * dt;
+      // ---------- GEAR-REACTIVE BEHAVIORS & INTERACTIVE 3D FLOOR TOY REACTIONS ----------
+    const gearLoadout = cb.getLoadout?.(a.sprite.id);
+    if (gearLoadout && a.state === 'wander') {
+      if (gearLoadout.back === 'pixel_jetpack' && a.hopHeight === 0 && !isOnCooldown(a, 'jetpack_boost') && Math.random() < dt * 0.25) {
+        a.hopVel = 285;
+        a.vx = a.facing * 140;
+        setThought(a, '🚀✨', 2.0);
+        setCooldown(a, 'jetpack_boost', 12);
+        cb.onBurst(a.x, a.y - 12, '#38bdf8', 'BOOST!');
+      } else if (gearLoadout.back === 'boombox_pack' && !isOnCooldown(a, 'gear_dance') && Math.random() < dt * 0.16) {
+        a.hopVel = 155;
+        setThought(a, '🎵💃', 2.4);
+        setCooldown(a, 'gear_dance', 18);
+        speak(a, 'Drop the neon beat!! 🎵', 2.2, 'happy');
+        cb.onBurst(a.x, a.y - 24, '#f472b6', '♪ GROOVE ♪');
+        const buddy = actors.find((o) => o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 160);
+        if (buddy) {
+          buddy.hopVel = 150;
+          setThought(buddy, '🎶', 2.2);
+          cb.onMilestone?.('synergy');
+        }
+      } else if (
+        (gearLoadout.wrist === 'ray_wrist_blaster' || gearLoadout.wrist === 'siege_plasma_cannon' || gearLoadout.wrist === 'arcane_rune_gauntlet') &&
+        !isOnCooldown(a, 'gear_drill') &&
+        Math.random() < dt * 0.18
+      ) {
+        setThought(a, '⚡🎯', 2.0);
+        setCooldown(a, 'gear_drill', 14);
+        cb.onBurst(a.x + a.facing * 32, a.y - 28, '#22d3ee', 'ZAP! ⚡');
+        cb.onChirp(5, 'triangle', 0.08);
+      }
+    }
+
+    for (const toy of sim.floorToys) {
+      const dToy = Math.hypot(a.x - toy.x, a.y - toy.y);
+      if (toy.kind === 'bounce_pad' && dToy < 34 && a.hopHeight <= 2) {
+        a.hopVel = 345;
+        toy.hitFlash = 1;
+        toy.hits += 1;
+        speak(a, 'BOING!! 🚀', 1.6, 'happy');
+        cb.onBurst(toy.x, toy.y - 10, '#34d399', 'BOING!');
+        cb.onChirp(5, 'sine', 0.1);
+      } else if (toy.kind === 'target_dummy' && dToy < 220 && a.state === 'wander') {
+        if (dToy > 48) {
+          moveToward(a, toy.x + (a.x < toy.x ? -40 : 40), toy.y, 110 * speedBoost, 12);
+        } else if (!isOnCooldown(a, 'hit_dummy')) {
+          setCooldown(a, 'hit_dummy', 1.35);
+          a.facing = toy.x >= a.x ? 1 : -1;
+          a.hopVel = 115;
+          toy.hitFlash = 1;
+          toy.hits += 1;
+          const dmg = 18 + stats.defense;
+          cb.onBurst(toy.x, toy.y - 28, '#22d3ee', `${dmg}!`);
+          cb.onChirp(4, 'triangle', 0.06);
+        }
+      } else if (toy.kind === 'neon_boombox' && dToy < 190 && a.state === 'wander') {
+        if (dToy > 55) moveToward(a, toy.x + (a.x < toy.x ? -46 : 46), toy.y + 6, 86, 14);
+        else if (a.hopHeight <= 1 && Math.random() < dt * 2.6) {
+          a.hopVel = 135;
+          setThought(a, '🎶', 1.6);
+        }
+      }
+    }
+
+    a.x += a.vx * dt;
       if (a.x < -50) sim.wildAnimal = null;
     } else {
       const target = actors
@@ -1689,7 +2061,71 @@ export function stepWorldSimulation(
         a.vx = (dx / d) * 68;
         a.vy = (dy / d) * 68;
         a.facing = a.vx >= 0 ? 1 : -1;
-        a.x += a.vx * dt;
+        // ---------- GEAR-REACTIVE BEHAVIORS & INTERACTIVE 3D FLOOR TOY REACTIONS ----------
+    const gearLoadout = cb.getLoadout?.(a.sprite.id);
+    if (gearLoadout && a.state === 'wander') {
+      if (gearLoadout.back === 'pixel_jetpack' && a.hopHeight === 0 && !isOnCooldown(a, 'jetpack_boost') && Math.random() < dt * 0.25) {
+        a.hopVel = 285;
+        a.vx = a.facing * 140;
+        setThought(a, '🚀✨', 2.0);
+        setCooldown(a, 'jetpack_boost', 12);
+        cb.onBurst(a.x, a.y - 12, '#38bdf8', 'BOOST!');
+      } else if (gearLoadout.back === 'boombox_pack' && !isOnCooldown(a, 'gear_dance') && Math.random() < dt * 0.16) {
+        a.hopVel = 155;
+        setThought(a, '🎵💃', 2.4);
+        setCooldown(a, 'gear_dance', 18);
+        speak(a, 'Drop the neon beat!! 🎵', 2.2, 'happy');
+        cb.onBurst(a.x, a.y - 24, '#f472b6', '♪ GROOVE ♪');
+        const buddy = actors.find((o) => o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 160);
+        if (buddy) {
+          buddy.hopVel = 150;
+          setThought(buddy, '🎶', 2.2);
+          cb.onMilestone?.('synergy');
+        }
+      } else if (
+        (gearLoadout.wrist === 'ray_wrist_blaster' || gearLoadout.wrist === 'siege_plasma_cannon' || gearLoadout.wrist === 'arcane_rune_gauntlet') &&
+        !isOnCooldown(a, 'gear_drill') &&
+        Math.random() < dt * 0.18
+      ) {
+        setThought(a, '⚡🎯', 2.0);
+        setCooldown(a, 'gear_drill', 14);
+        cb.onBurst(a.x + a.facing * 32, a.y - 28, '#22d3ee', 'ZAP! ⚡');
+        cb.onChirp(5, 'triangle', 0.08);
+      }
+    }
+
+    for (const toy of sim.floorToys) {
+      const dToy = Math.hypot(a.x - toy.x, a.y - toy.y);
+      if (toy.kind === 'bounce_pad' && dToy < 34 && a.hopHeight <= 2) {
+        a.hopVel = 345;
+        toy.hitFlash = 1;
+        toy.hits += 1;
+        speak(a, 'BOING!! 🚀', 1.6, 'happy');
+        cb.onBurst(toy.x, toy.y - 10, '#34d399', 'BOING!');
+        cb.onChirp(5, 'sine', 0.1);
+      } else if (toy.kind === 'target_dummy' && dToy < 220 && a.state === 'wander') {
+        if (dToy > 48) {
+          moveToward(a, toy.x + (a.x < toy.x ? -40 : 40), toy.y, 110 * speedBoost, 12);
+        } else if (!isOnCooldown(a, 'hit_dummy')) {
+          setCooldown(a, 'hit_dummy', 1.35);
+          a.facing = toy.x >= a.x ? 1 : -1;
+          a.hopVel = 115;
+          toy.hitFlash = 1;
+          toy.hits += 1;
+          const dmg = 18 + stats.defense;
+          cb.onBurst(toy.x, toy.y - 28, '#22d3ee', `${dmg}!`);
+          cb.onChirp(4, 'triangle', 0.06);
+        }
+      } else if (toy.kind === 'neon_boombox' && dToy < 190 && a.state === 'wander') {
+        if (dToy > 55) moveToward(a, toy.x + (a.x < toy.x ? -46 : 46), toy.y + 6, 86, 14);
+        else if (a.hopHeight <= 1 && Math.random() < dt * 2.6) {
+          a.hopVel = 135;
+          setThought(a, '🎶', 1.6);
+        }
+      }
+    }
+
+    a.x += a.vx * dt;
         a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y + a.vy * dt));
         if (d < 30 && a.attackCooldown <= 0) {
           a.attackCooldown = 2.6;
@@ -1988,6 +2424,46 @@ export function stepWorldSimulation(
           moveToward(p, ev.cx + (isTeamA ? -1 : 1) * (ev.halfW * 0.42), ev.cy + (idx % 2 === 0 ? -1 : 1) * (ev.halfH * 0.54), 105, 12);
         }
       }
+    } else if (ev.kind === 'campfire_story') {
+      const host = actorMap.get(ev.hostId);
+      const listeners = ev.listenerIds.map((id) => actorMap.get(id)).filter((x): x is SimActor => Boolean(x && x.eventId === ev.id));
+      if (!host || host.eventId !== ev.id || ev.elapsed >= ev.duration) {
+        if (host && host.eventId === ev.id) resetActorToWander(host, layout);
+        for (const l of listeners) resetActorToWander(l, layout);
+        sim.events.splice(eIdx, 1);
+        continue;
+      }
+      moveToward(host, ev.x - 42, ev.y + 8, 86, 12);
+      host.facing = 1;
+      listeners.forEach((l, idx) => {
+        const ang = (idx / Math.max(1, listeners.length)) * Math.PI * 0.9 - 0.3;
+        moveToward(l, ev.x + 34 + Math.cos(ang) * 26, ev.y + 8 + Math.sin(ang) * 14, 86, 12);
+        l.facing = -1;
+        l.vitals.warmth = Math.min(100, l.vitals.warmth + 10 * dt);
+      });
+    } else if (ev.kind === 'sparring_circle') {
+      const a = actorMap.get(ev.fighterAId);
+      const b = actorMap.get(ev.fighterBId);
+      if (!a || !b || a.eventId !== ev.id || b.eventId !== ev.id || ev.elapsed >= ev.duration) {
+        if (a && a.eventId === ev.id) resetActorToWander(a, layout);
+        if (b && b.eventId === ev.id) resetActorToWander(b, layout);
+        sim.events.splice(eIdx, 1);
+        continue;
+      }
+      const okA = moveToward(a, ev.x - 30, ev.y, 108, 10);
+      const okB = moveToward(b, ev.x + 30, ev.y, 108, 10);
+      a.facing = 1;
+      b.facing = -1;
+      if (okA && okB) {
+        ev.clashTimer -= dt;
+        if (ev.clashTimer <= 0) {
+          ev.clashTimer = 1.6;
+          a.hopVel = 155;
+          b.hopVel = 155;
+          cb.onBurst(ev.x, ev.y - 26, '#22d3ee', 'CLASH! ⚡');
+          cb.onChirp(4, 'triangle', 0.08);
+        }
+      }
     }
   }
 
@@ -2097,11 +2573,13 @@ export function stepWorldSimulation(
         a.mineTickTimer -= dt;
         if (a.mineTickTimer <= 0) {
           a.mineTickTimer = 1.65;
-          const coinGain = Math.max(5, Math.round(5 * (1 + stats.miningPct / 100)));
+          const lo = cb.getLoadout?.(a.sprite.id);
+          const hasLamp = lo?.head === 'miners_headlamp';
+          const coinGain = Math.max(5, Math.round(5 * (1 + stats.miningPct / 100) * (hasLamp ? 1.5 : 1)));
           a.coins += coinGain;
           a.hopVel = 95;
-          setThought(a, `⛏️ +${coinGain}🪙`, 1.4);
-          cb.onBurst(a.x + a.facing * 18, a.y - 22, '#38bdf8', `+${coinGain}🪙`);
+          setThought(a, hasLamp ? `🔦💎 +${coinGain}🪙` : `⛏️ +${coinGain}🪙`, 1.4);
+          cb.onBurst(a.x + a.facing * 18, a.y - 22, hasLamp ? '#fbbf24' : '#38bdf8', hasLamp ? `VEIN +${coinGain}🪙` : `+${coinGain}🪙`);
           cb.onChirp(4, 'triangle', 0.08);
           cb.onMilestone?.('mine');
           if (a.coins >= 22) {
@@ -2215,7 +2693,71 @@ export function stepWorldSimulation(
       const perch = tree?.perches.find((p) => p.id === a.perchId);
       if (!tree || !perch || a.stateTimer <= 0) { resetActorToWander(a, layout); continue; }
       const ok = moveToward(a, perch.x, perch.y, 76, 6);
-      a.x += a.vx * dt; a.y += a.vy * dt;
+      // ---------- GEAR-REACTIVE BEHAVIORS & INTERACTIVE 3D FLOOR TOY REACTIONS ----------
+    const gearLoadout = cb.getLoadout?.(a.sprite.id);
+    if (gearLoadout && a.state === 'wander') {
+      if (gearLoadout.back === 'pixel_jetpack' && a.hopHeight === 0 && !isOnCooldown(a, 'jetpack_boost') && Math.random() < dt * 0.25) {
+        a.hopVel = 285;
+        a.vx = a.facing * 140;
+        setThought(a, '🚀✨', 2.0);
+        setCooldown(a, 'jetpack_boost', 12);
+        cb.onBurst(a.x, a.y - 12, '#38bdf8', 'BOOST!');
+      } else if (gearLoadout.back === 'boombox_pack' && !isOnCooldown(a, 'gear_dance') && Math.random() < dt * 0.16) {
+        a.hopVel = 155;
+        setThought(a, '🎵💃', 2.4);
+        setCooldown(a, 'gear_dance', 18);
+        speak(a, 'Drop the neon beat!! 🎵', 2.2, 'happy');
+        cb.onBurst(a.x, a.y - 24, '#f472b6', '♪ GROOVE ♪');
+        const buddy = actors.find((o) => o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 160);
+        if (buddy) {
+          buddy.hopVel = 150;
+          setThought(buddy, '🎶', 2.2);
+          cb.onMilestone?.('synergy');
+        }
+      } else if (
+        (gearLoadout.wrist === 'ray_wrist_blaster' || gearLoadout.wrist === 'siege_plasma_cannon' || gearLoadout.wrist === 'arcane_rune_gauntlet') &&
+        !isOnCooldown(a, 'gear_drill') &&
+        Math.random() < dt * 0.18
+      ) {
+        setThought(a, '⚡🎯', 2.0);
+        setCooldown(a, 'gear_drill', 14);
+        cb.onBurst(a.x + a.facing * 32, a.y - 28, '#22d3ee', 'ZAP! ⚡');
+        cb.onChirp(5, 'triangle', 0.08);
+      }
+    }
+
+    for (const toy of sim.floorToys) {
+      const dToy = Math.hypot(a.x - toy.x, a.y - toy.y);
+      if (toy.kind === 'bounce_pad' && dToy < 34 && a.hopHeight <= 2) {
+        a.hopVel = 345;
+        toy.hitFlash = 1;
+        toy.hits += 1;
+        speak(a, 'BOING!! 🚀', 1.6, 'happy');
+        cb.onBurst(toy.x, toy.y - 10, '#34d399', 'BOING!');
+        cb.onChirp(5, 'sine', 0.1);
+      } else if (toy.kind === 'target_dummy' && dToy < 220 && a.state === 'wander') {
+        if (dToy > 48) {
+          moveToward(a, toy.x + (a.x < toy.x ? -40 : 40), toy.y, 110 * speedBoost, 12);
+        } else if (!isOnCooldown(a, 'hit_dummy')) {
+          setCooldown(a, 'hit_dummy', 1.35);
+          a.facing = toy.x >= a.x ? 1 : -1;
+          a.hopVel = 115;
+          toy.hitFlash = 1;
+          toy.hits += 1;
+          const dmg = 18 + stats.defense;
+          cb.onBurst(toy.x, toy.y - 28, '#22d3ee', `${dmg}!`);
+          cb.onChirp(4, 'triangle', 0.06);
+        }
+      } else if (toy.kind === 'neon_boombox' && dToy < 190 && a.state === 'wander') {
+        if (dToy > 55) moveToward(a, toy.x + (a.x < toy.x ? -46 : 46), toy.y + 6, 86, 14);
+        else if (a.hopHeight <= 1 && Math.random() < dt * 2.6) {
+          a.hopVel = 135;
+          setThought(a, '🎶', 1.6);
+        }
+      }
+    }
+
+    a.x += a.vx * dt; a.y += a.vy * dt;
       if (ok) {
         a.x = perch.x; a.y = perch.y; a.vx = 0; a.vy = 0;
         a.state = 'tree_perch'; a.stateTimer = 6.5 + Math.random() * 3.0; a.maxStateTimer = a.stateTimer;
@@ -2237,7 +2779,71 @@ export function stepWorldSimulation(
       continue;
     } else if (a.state === 'climb_down') {
       const ok = moveToward(a, a.targetX, a.targetY, 130, 10);
-      a.x += a.vx * dt; a.y += a.vy * dt;
+      // ---------- GEAR-REACTIVE BEHAVIORS & INTERACTIVE 3D FLOOR TOY REACTIONS ----------
+    const gearLoadout = cb.getLoadout?.(a.sprite.id);
+    if (gearLoadout && a.state === 'wander') {
+      if (gearLoadout.back === 'pixel_jetpack' && a.hopHeight === 0 && !isOnCooldown(a, 'jetpack_boost') && Math.random() < dt * 0.25) {
+        a.hopVel = 285;
+        a.vx = a.facing * 140;
+        setThought(a, '🚀✨', 2.0);
+        setCooldown(a, 'jetpack_boost', 12);
+        cb.onBurst(a.x, a.y - 12, '#38bdf8', 'BOOST!');
+      } else if (gearLoadout.back === 'boombox_pack' && !isOnCooldown(a, 'gear_dance') && Math.random() < dt * 0.16) {
+        a.hopVel = 155;
+        setThought(a, '🎵💃', 2.4);
+        setCooldown(a, 'gear_dance', 18);
+        speak(a, 'Drop the neon beat!! 🎵', 2.2, 'happy');
+        cb.onBurst(a.x, a.y - 24, '#f472b6', '♪ GROOVE ♪');
+        const buddy = actors.find((o) => o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 160);
+        if (buddy) {
+          buddy.hopVel = 150;
+          setThought(buddy, '🎶', 2.2);
+          cb.onMilestone?.('synergy');
+        }
+      } else if (
+        (gearLoadout.wrist === 'ray_wrist_blaster' || gearLoadout.wrist === 'siege_plasma_cannon' || gearLoadout.wrist === 'arcane_rune_gauntlet') &&
+        !isOnCooldown(a, 'gear_drill') &&
+        Math.random() < dt * 0.18
+      ) {
+        setThought(a, '⚡🎯', 2.0);
+        setCooldown(a, 'gear_drill', 14);
+        cb.onBurst(a.x + a.facing * 32, a.y - 28, '#22d3ee', 'ZAP! ⚡');
+        cb.onChirp(5, 'triangle', 0.08);
+      }
+    }
+
+    for (const toy of sim.floorToys) {
+      const dToy = Math.hypot(a.x - toy.x, a.y - toy.y);
+      if (toy.kind === 'bounce_pad' && dToy < 34 && a.hopHeight <= 2) {
+        a.hopVel = 345;
+        toy.hitFlash = 1;
+        toy.hits += 1;
+        speak(a, 'BOING!! 🚀', 1.6, 'happy');
+        cb.onBurst(toy.x, toy.y - 10, '#34d399', 'BOING!');
+        cb.onChirp(5, 'sine', 0.1);
+      } else if (toy.kind === 'target_dummy' && dToy < 220 && a.state === 'wander') {
+        if (dToy > 48) {
+          moveToward(a, toy.x + (a.x < toy.x ? -40 : 40), toy.y, 110 * speedBoost, 12);
+        } else if (!isOnCooldown(a, 'hit_dummy')) {
+          setCooldown(a, 'hit_dummy', 1.35);
+          a.facing = toy.x >= a.x ? 1 : -1;
+          a.hopVel = 115;
+          toy.hitFlash = 1;
+          toy.hits += 1;
+          const dmg = 18 + stats.defense;
+          cb.onBurst(toy.x, toy.y - 28, '#22d3ee', `${dmg}!`);
+          cb.onChirp(4, 'triangle', 0.06);
+        }
+      } else if (toy.kind === 'neon_boombox' && dToy < 190 && a.state === 'wander') {
+        if (dToy > 55) moveToward(a, toy.x + (a.x < toy.x ? -46 : 46), toy.y + 6, 86, 14);
+        else if (a.hopHeight <= 1 && Math.random() < dt * 2.6) {
+          a.hopVel = 135;
+          setThought(a, '🎶', 1.6);
+        }
+      }
+    }
+
+    a.x += a.vx * dt; a.y += a.vy * dt;
       if (ok || a.stateTimer <= 0) {
         a.y = Math.max(layout.minY, Math.min(layout.maxY, a.y));
         a.hopVel = 95;
@@ -2311,6 +2917,70 @@ export function stepWorldSimulation(
     } else if (a.stateTimer <= 0) {
       if (!pickNextUtilityBehavior(a, actors, layout, sim, cb)) {
         resetActorToWander(a, layout);
+      }
+    }
+
+    // ---------- GEAR-REACTIVE BEHAVIORS & INTERACTIVE 3D FLOOR TOY REACTIONS ----------
+    const gearLoadout = cb.getLoadout?.(a.sprite.id);
+    if (gearLoadout && a.state === 'wander') {
+      if (gearLoadout.back === 'pixel_jetpack' && a.hopHeight === 0 && !isOnCooldown(a, 'jetpack_boost') && Math.random() < dt * 0.25) {
+        a.hopVel = 285;
+        a.vx = a.facing * 140;
+        setThought(a, '🚀✨', 2.0);
+        setCooldown(a, 'jetpack_boost', 12);
+        cb.onBurst(a.x, a.y - 12, '#38bdf8', 'BOOST!');
+      } else if (gearLoadout.back === 'boombox_pack' && !isOnCooldown(a, 'gear_dance') && Math.random() < dt * 0.16) {
+        a.hopVel = 155;
+        setThought(a, '🎵💃', 2.4);
+        setCooldown(a, 'gear_dance', 18);
+        speak(a, 'Drop the neon beat!! 🎵', 2.2, 'happy');
+        cb.onBurst(a.x, a.y - 24, '#f472b6', '♪ GROOVE ♪');
+        const buddy = actors.find((o) => o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 160);
+        if (buddy) {
+          buddy.hopVel = 150;
+          setThought(buddy, '🎶', 2.2);
+          cb.onMilestone?.('synergy');
+        }
+      } else if (
+        (gearLoadout.wrist === 'ray_wrist_blaster' || gearLoadout.wrist === 'siege_plasma_cannon' || gearLoadout.wrist === 'arcane_rune_gauntlet') &&
+        !isOnCooldown(a, 'gear_drill') &&
+        Math.random() < dt * 0.18
+      ) {
+        setThought(a, '⚡🎯', 2.0);
+        setCooldown(a, 'gear_drill', 14);
+        cb.onBurst(a.x + a.facing * 32, a.y - 28, '#22d3ee', 'ZAP! ⚡');
+        cb.onChirp(5, 'triangle', 0.08);
+      }
+    }
+
+    for (const toy of sim.floorToys) {
+      const dToy = Math.hypot(a.x - toy.x, a.y - toy.y);
+      if (toy.kind === 'bounce_pad' && dToy < 34 && a.hopHeight <= 2) {
+        a.hopVel = 345;
+        toy.hitFlash = 1;
+        toy.hits += 1;
+        speak(a, 'BOING!! 🚀', 1.6, 'happy');
+        cb.onBurst(toy.x, toy.y - 10, '#34d399', 'BOING!');
+        cb.onChirp(5, 'sine', 0.1);
+      } else if (toy.kind === 'target_dummy' && dToy < 220 && a.state === 'wander') {
+        if (dToy > 48) {
+          moveToward(a, toy.x + (a.x < toy.x ? -40 : 40), toy.y, 110 * speedBoost, 12);
+        } else if (!isOnCooldown(a, 'hit_dummy')) {
+          setCooldown(a, 'hit_dummy', 1.35);
+          a.facing = toy.x >= a.x ? 1 : -1;
+          a.hopVel = 115;
+          toy.hitFlash = 1;
+          toy.hits += 1;
+          const dmg = 18 + stats.defense;
+          cb.onBurst(toy.x, toy.y - 28, '#22d3ee', `${dmg}!`);
+          cb.onChirp(4, 'triangle', 0.06);
+        }
+      } else if (toy.kind === 'neon_boombox' && dToy < 190 && a.state === 'wander') {
+        if (dToy > 55) moveToward(a, toy.x + (a.x < toy.x ? -46 : 46), toy.y + 6, 86, 14);
+        else if (a.hopHeight <= 1 && Math.random() < dt * 2.6) {
+          a.hopVel = 135;
+          setThought(a, '🎶', 1.6);
+        }
       }
     }
 

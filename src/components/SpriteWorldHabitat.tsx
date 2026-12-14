@@ -26,8 +26,10 @@ import {
   Music,
   PartyPopper,
   Plus,
+  Radio,
   Rocket,
   Shirt,
+  ShoppingBag,
   Snowflake,
   Sparkles,
   Sun,
@@ -60,6 +62,7 @@ import {
   BOUNTY_POOL,
   ECONOMY_EVENT,
   WORLD_TICKER_EVENT,
+  buyMerchantDeal,
   consumeSupply,
   getDailyCheckInStatus,
   getPlayerLevel,
@@ -75,7 +78,9 @@ import {
   WORLD_WIDTH,
   WORLD_ZONES,
   computeWorldLayout,
+  crackSupplyPod,
   createWorldSimState,
+  dropFloorToyInWorld,
   getLowNeedIcon,
   getTimeOfDayInfo,
   getWorldPortals,
@@ -85,6 +90,7 @@ import {
   resetActorToWander,
   speak,
   stepWorldSimulation,
+  type FloorToyKind,
   type SimActor,
   type TimeOfDayPhase,
   type WeatherKind,
@@ -255,6 +261,9 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   const [boomboxOn, setBoomboxOn] = useState(false);
   const [liveTicker, setLiveTicker] = useState('✨ Drag to pan · Click glowing World Portals to play inside Vibe Park!');
   const [tickerCollapsed, setTickerCollapsed] = useState(false);
+  const [merchantOpen, setMerchantOpen] = useState(false);
+  const [merchantMsg, setMerchantMsg] = useState('');
+  const [navigatingAway, setNavigatingAway] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -317,8 +326,8 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
   const elapsedRef = useRef<number>(0);
   const world3dActiveRef = useRef<boolean>(false);
 
-  // Suspend World3D whenever LootBoxModal or Theater opens -> guarantees 1 active WebGL context max!
-  const mount3D = hydrated && webglOk && !lootBoxOpen && !theaterGame;
+  // Suspend World3D whenever LootBoxModal, Theater, or route navigation opens -> strictly <= 1 active WebGL context!
+  const mount3D = hydrated && webglOk && !lootBoxOpen && !theaterGame && !navigatingAway;
   const world3dActive = mount3D && world3dReady;
   world3dActiveRef.current = world3dActive;
 
@@ -422,6 +431,8 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       if (msg) setLiveTicker(msg);
     };
 
+    const onBeforeNav = () => setNavigatingAway(true);
+    document.addEventListener('astro:before-preparation', onBeforeNav);
     window.addEventListener(WALLET_EVENT, syncAll);
     window.addEventListener(ECONOMY_EVENT, syncAll);
     window.addEventListener(AUDIO_EVENT, syncAudio);
@@ -429,13 +440,13 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     window.addEventListener('storage', syncAll);
     window.addEventListener(WORLD_TICKER_EVENT, onWorldTicker);
     return () => {
+      document.removeEventListener('astro:before-preparation', onBeforeNav);
       window.removeEventListener(WALLET_EVENT, syncAll);
       window.removeEventListener(ECONOMY_EVENT, syncAll);
       window.removeEventListener(AUDIO_EVENT, syncAudio);
       window.removeEventListener(GFX_QUALITY_EVENT, syncGfx);
       window.removeEventListener('storage', syncAll);
       window.removeEventListener(WORLD_TICKER_EVENT, onWorldTicker);
-      stopAmbientAudio();
     };
   }, [heroMode]);
 
@@ -873,6 +884,40 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
     for (const a of actorsRef.current) { a.hopVel = 165; speak(a, 'Groove time!', 2.2, 'happy'); }
   }
 
+  function handleDropFloorToy(kind: FloorToyKind) {
+    const viewW = canvasRef.current?.clientWidth || 1040;
+    const viewH = canvasRef.current?.clientHeight || 680;
+    const layout = computeWorldLayout(viewH, biomeRef.current);
+    const dropX = cameraXRef.current + viewW * 0.5 + (Math.random() - 0.5) * 80;
+    const dropY = layout.minY + (layout.maxY - layout.minY) * 0.55;
+    dropFloorToyInWorld(simRef.current, layout, kind, dropX, dropY, {
+      onTicker: (m) => setLiveTicker(m),
+      onBurst: spawnBurst,
+      onChirp: playChirp,
+    });
+    triggerClickRing(dropX, dropY, kind === 'supply_flare' ? '#f43f5e' : kind === 'bounce_pad' ? '#34d399' : '#22d3ee', false);
+    playSfx(kind === 'bounce_pad' ? 'bounce' : kind === 'supply_flare' ? 'portal' : 'build');
+    setToysOpen(false);
+  }
+
+  function handleClaimMerchantDeal(kind: 'gear' | 'shards' | 'supplies') {
+    const merch = simRef.current.merchant;
+    const res = buyMerchantDeal(kind, kind === 'gear' ? merch?.dealGearId : undefined);
+    setWallet(res.wallet);
+    setEconomy(res.economy);
+    economyRef.current = res.economy;
+    if (res.ok) {
+      if (kind === 'gear' && merch) merch.dealClaimed = true;
+      setMerchantMsg(res.summary || 'Deal claimed!');
+      setLiveTicker(`🛒 ${res.summary || 'Scrap Merchant deal claimed!'}`);
+      playSfx('daily_claim');
+    } else {
+      setMerchantMsg(res.reason || 'Need more Tokens');
+      playSfx('hit');
+    }
+    window.setTimeout(() => setMerchantMsg(''), 2500);
+  }
+
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -922,7 +967,36 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       return;
     }
 
-    // 2. Click Wild Animal or UFO/Alien Scout directly to repel!
+    // 2A. Click Parachuting / Landed Orbital Supply Pod -> Crack open for Key Shards + Tokens!
+    const crackedPod = crackSupplyPod(simRef.current, worldX, py, {
+      onTicker: (m) => setLiveTicker(m),
+      onBurst: spawnBurst,
+      onChirp: playChirp,
+      onMilestone: (kind) => {
+        const res = recordWorldMilestone(kind);
+        setEconomy(res.economy);
+        economyRef.current = res.economy;
+        setWallet(readWallet());
+      },
+    });
+    if (crackedPod) {
+      triggerClickRing(crackedPod.x, crackedPod.y, '#22d3ee', true);
+      playSfx('pod_crack');
+      return;
+    }
+
+    // 2B. Click Wandering Scrap Merchant Cart -> Open Discount Deal Popover!
+    if (simRef.current.merchant) {
+      const m = simRef.current.merchant;
+      if (Math.abs(worldX - m.x) <= 58 && Math.abs(py - (m.y - 26)) <= 54) {
+        triggerClickRing(m.x, m.y, '#fbbf24', true);
+        playSfx('select_ring');
+        setMerchantOpen(true);
+        return;
+      }
+    }
+
+    // 2C. Click Wild Animal or UFO/Alien Scout directly to repel!
     if (
       hitWorldThreat(simRef.current, worldX, py, 2, {
         onTicker: (m) => setLiveTicker(m),
@@ -1300,6 +1374,61 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       ctx!.beginPath();
       ctx!.arc(orbX, orbY, tod.phase === 'night' ? 18 : 22, 0, Math.PI * 2);
       ctx!.fill();
+
+      // Phase 5 Atmospheric Sky Spectacle (Aurora Borealis, Meteor Shower, Nebula Surge!)
+      if (sim.skyEvent === 'aurora') {
+        ctx!.save();
+        for (let band = 0; band < 3; band++) {
+          const ag = ctx!.createLinearGradient(0, 12 + band * 26, w, horizonY * 0.65);
+          ag.addColorStop(0, 'rgba(52, 211, 153, 0)');
+          ag.addColorStop(0.32, band % 2 === 0 ? 'rgba(52, 211, 153, 0.28)' : 'rgba(168, 85, 247, 0.24)');
+          ag.addColorStop(0.68, 'rgba(34, 211, 238, 0.26)');
+          ag.addColorStop(1, 'rgba(34, 211, 238, 0)');
+          ctx!.fillStyle = ag;
+          ctx!.beginPath();
+          ctx!.moveTo(0, horizonY * 0.52);
+          for (let sx = 0; sx <= w; sx += 44) {
+            const wave = Math.sin(sx * 0.012 + t * (0.9 + band * 0.35) + band) * 26;
+            ctx!.lineTo(sx, horizonY * (0.2 + band * 0.08) + wave);
+          }
+          ctx!.lineTo(w, horizonY * 0.68);
+          ctx!.lineTo(0, horizonY * 0.68);
+          ctx!.closePath();
+          ctx!.fill();
+        }
+        ctx!.restore();
+      } else if (sim.skyEvent === 'meteor_shower') {
+        ctx!.save();
+        for (let m = 0; m < 4; m++) {
+          const ph = ((t * (0.45 + m * 0.11) + m * 0.29) % 1);
+          if (ph < 0.45) {
+            const f = ph / 0.45;
+            const mx = ((w * (0.2 + m * 0.22) + f * w * 0.42) % (w + 80)) - 40;
+            const my = horizonY * (0.06 + f * 0.58);
+            ctx!.strokeStyle = m % 2 === 0 ? 'rgba(253, 224, 71, 0.82)' : 'rgba(103, 232, 249, 0.8)';
+            ctx!.lineWidth = 2.2;
+            ctx!.beginPath();
+            ctx!.moveTo(mx, my);
+            ctx!.lineTo(mx - 52, my - 24);
+            ctx!.stroke();
+            ctx!.fillStyle = '#ffffff';
+            ctx!.beginPath();
+            ctx!.arc(mx, my, 2.8, 0, Math.PI * 2);
+            ctx!.fill();
+          }
+        }
+        ctx!.restore();
+      } else if (sim.skyEvent === 'nebula_surge') {
+        ctx!.save();
+        const nx = w * (0.5 + Math.sin(t * 0.22) * 0.28);
+        const ng = ctx!.createRadialGradient(nx, horizonY * 0.38, 12, nx, horizonY * 0.38, w * 0.38);
+        ng.addColorStop(0, 'rgba(232, 121, 249, 0.32)');
+        ng.addColorStop(0.5, 'rgba(34, 211, 238, 0.16)');
+        ng.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx!.fillStyle = ng;
+        ctx!.fillRect(0, -140, w, horizonY + 148);
+        ctx!.restore();
+      }
 
       // Drifting Layered Clouds (0.15x parallax)
       ctx!.fillStyle = tod.phase === 'night' ? 'rgba(148, 163, 184, 0.12)' : 'rgba(255, 255, 255, 0.22)';
@@ -1882,6 +2011,37 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
           ctx.restore();
         }
 
+        // Floating Tap Plates for Parachuting Orbital Supply Pods & Wandering Scrap Merchant
+        for (const pod of sim.supplyPods) {
+          const py = pod.y - pod.dropY - 46;
+          ctx.save();
+          ctx.font = '900 10.5px "Plus Jakarta Sans", sans-serif';
+          const lbl = pod.landed ? '🪂 TAP POD · SHARDS!' : '🪂 ORBITAL DROP';
+          const pw = Math.max(98, ctx.measureText(lbl).width + 20);
+          ctx.fillStyle = 'rgba(8, 22, 42, 0.92)';
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(pod.x - pw / 2, py - 11, pw, 22, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#67e8f9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, pod.x, py);
+          ctx.restore();
+        }
+        if (sim.merchant) {
+          const m = sim.merchant;
+          const my = m.y - 82;
+          ctx.save();
+          ctx.font = '900 10.5px "Plus Jakarta Sans", sans-serif';
+          const lbl = '🛒 SCRAP DEAL -35%';
+          const pw = Math.max(114, ctx.measureText(lbl).width + 20);
+          ctx.fillStyle = 'rgba(28, 16, 10, 0.92)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(m.x - pw / 2, my - 11, pw, 22, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fde047'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, m.x, my);
+          ctx.restore();
+        }
+
         // Wild Animal HP Bar above 3D beast
         if (sim.wildAnimal) {
           const wa = sim.wildAnimal;
@@ -2376,7 +2536,7 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
       ref={stageRef}
       className={
         fullViewport
-          ? 'relative h-[100dvh] w-full overflow-hidden bg-[#0b0824] select-none'
+          ? 'relative h-full w-full overflow-hidden bg-[#0b0824] select-none'
           : 'cabinet-frame relative h-[560px] w-full overflow-hidden rounded-3xl select-none sm:h-[620px]'
       }
     >
@@ -3058,27 +3218,22 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 6, scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                className="absolute bottom-12 left-1/2 z-30 flex w-[248px] -translate-x-1/2 flex-wrap justify-center gap-1.5 rounded-2xl border border-cyan-400/30 bg-[#0e0b28]/96 p-2.5 shadow-[0_0_30px_rgba(34,211,238,0.16)] backdrop-blur-xl"
+                className="absolute bottom-12 left-1/2 z-30 flex w-[274px] -translate-x-1/2 flex-wrap justify-center gap-1.5 rounded-2xl border border-cyan-400/30 bg-[#0e0b28]/96 p-2.5 shadow-[0_0_30px_rgba(34,211,238,0.16)] backdrop-blur-xl"
               >
+                <div className="w-full pb-0.5 text-center text-[9.5px] font-extrabold uppercase tracking-wider text-cyan-300/85">
+                  3D Floor Toys
+                </div>
+                <button type="button" onClick={() => handleDropFloorToy('target_dummy')} className="btn-arcade btn-arcade-cyan rounded-xl px-2.5 py-1.5 text-[11px]"><Target className="h-3 w-3" /><span>Holo Dummy</span></button>
+                <button type="button" onClick={() => handleDropFloorToy('bounce_pad')} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px]"><Rocket className="h-3 w-3" /><span>Bounce Pad</span></button>
+                <button type="button" onClick={() => handleDropFloorToy('neon_boombox')} className="btn-arcade btn-arcade-gold rounded-xl px-2.5 py-1.5 text-[11px]"><Radio className="h-3 w-3" /><span>Boombox</span></button>
+                <button type="button" onClick={() => handleDropFloorToy('supply_flare')} className="btn-arcade btn-arcade-pink rounded-xl px-2.5 py-1.5 text-[11px]"><Sparkles className="h-3 w-3" /><span>Supply Flare</span></button>
+                <div className="my-0.5 h-px w-full bg-white/10" />
                 <button type="button" onClick={handleDropTreatsButton} className="btn-arcade btn-arcade-mint rounded-xl px-2.5 py-1.5 text-[11px]"><Cookie className="h-3 w-3" /><span>{feedClaimed ? 'Treats' : 'Feed +15'}</span></button>
                 <button type="button" onClick={handleTossBeachBall} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${ballActive ? 'btn-arcade-cyan' : 'btn-arcade-indigo'}`}><CircleDot className="h-3 w-3" /><span>Ball</span></button>
                 <button type="button" onClick={handleToggleLaser} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${laserMode ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><Crosshair className="h-3 w-3" /><span>Laser</span></button>
-                <button type="button" onClick={handleToggleBoombox} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${boomboxOn ? 'btn-arcade-gold' : 'btn-arcade-indigo'}`}><Music className="h-3 w-3" /><span>Jam</span></button>
                 <button type="button" onClick={handleBlowBubbles} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Wind className="h-3 w-3 text-cyan-300" /><span>Bubbles</span></button>
                 <button type="button" onClick={handleWhistleGather} className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"><Megaphone className="h-3 w-3 text-amber-300" /><span>Call</span></button>
                 <button type="button" onClick={handleDanceParty} className={`btn-arcade rounded-xl px-2.5 py-1.5 text-[11px] ${partyTimer > 0 ? 'btn-arcade-pink' : 'btn-arcade-indigo'}`}><PartyPopper className="h-3 w-3" /><span>Party</span></button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = toggleSfxEnabled();
-                    setAudioPrefs(next);
-                    if (next.sfxEnabled) playSfx('ui_click');
-                  }}
-                  className="btn-arcade btn-arcade-indigo rounded-xl px-2.5 py-1.5 text-[11px]"
-                >
-                  {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3 text-emerald-300" />}
-                  <span>{muted ? 'Muted' : 'SFX'}</span>
-                </button>
               </motion.div>
             )}
           </AnimatePresence>
@@ -3155,6 +3310,91 @@ export default function SpriteWorldHabitat({ heroMode = false, fullViewport = fa
                   setLootBoxOpen(true);
                 }}
               />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* WANDERING SCRAP MERCHANT DISCOUNT DEAL MODAL */}
+      <AnimatePresence>
+        {merchantOpen && simRef.current.merchant && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#060414]/82 p-4 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Wandering Scrap Merchant"
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 14, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 10, opacity: 0 }}
+              className="w-full max-w-md rounded-3xl border-2 border-amber-400/55 bg-[#151138] p-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="h-5 w-5 text-amber-300" />
+                  <h3 className="font-display text-lg font-extrabold text-white">Wandering Scrap Merchant</h3>
+                </div>
+                <button type="button" onClick={() => setMerchantOpen(false)} aria-label="Close" className="rounded-xl bg-white/10 p-1.5 text-slate-200 hover:bg-white/20">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-indigo-200/80">Limited-time pop-up stall in the Sanctuary · Balance: <strong className="text-amber-300">{wallet?.tokens ?? 0}T</strong></p>
+
+              {merchantMsg && (
+                <div className="mt-2.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-center text-xs font-extrabold text-emerald-200">
+                  {merchantMsg}
+                </div>
+              )}
+
+              <div className="mt-3 space-y-2">
+                {(() => {
+                  const gear = getGearById(simRef.current.merchant?.dealGearId);
+                  if (!gear) return null;
+                  const salePrice = Math.max(18, Math.round(gear.shopCost * 0.65));
+                  const claimed = Boolean(simRef.current.merchant?.dealClaimed);
+                  return (
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-300/40 bg-[#0f0c29] p-3">
+                      <div>
+                        <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">-35% FLASH GEAR</span>
+                        <div className="mt-0.5 font-display text-sm font-extrabold text-white">{gear.name}</div>
+                        <div className="text-[10.5px] uppercase text-cyan-300">{gear.slot} · {gear.rarity}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={claimed}
+                        onClick={() => handleClaimMerchantDeal('gear')}
+                        className="btn-arcade btn-arcade-gold shrink-0 rounded-xl px-3.5 py-2 text-xs disabled:opacity-50"
+                      >
+                        {claimed ? 'Claimed' : `${salePrice}T`}
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/35 bg-[#0f0c29] p-3">
+                  <div>
+                    <div className="font-display text-sm font-extrabold text-white">Smuggler&apos;s Shard Cache</div>
+                    <div className="text-[11px] text-cyan-200">+65 Rare &amp; +30 Standard Key Shards</div>
+                  </div>
+                  <button type="button" onClick={() => handleClaimMerchantDeal('shards')} className="btn-arcade btn-arcade-cyan shrink-0 rounded-xl px-3.5 py-2 text-xs">
+                    40T
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-[#0f0c29] p-3">
+                  <div>
+                    <div className="font-display text-sm font-extrabold text-white">Expedition Supply Kit</div>
+                    <div className="text-[11px] text-emerald-200">+2 Campfires · +2 Medkits · +3 Rations</div>
+                  </div>
+                  <button type="button" onClick={() => handleClaimMerchantDeal('supplies')} className="btn-arcade btn-arcade-mint shrink-0 rounded-xl px-3.5 py-2 text-xs">
+                    22T
+                  </button>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         )}

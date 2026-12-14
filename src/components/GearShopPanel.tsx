@@ -9,8 +9,10 @@ import {
   Crown,
   Flame,
   Gift,
+  Hammer,
   Lock,
   Pickaxe,
+  Recycle,
   Share2,
   Shield,
   Shirt,
@@ -24,15 +26,21 @@ import {
 import {
   ECONOMY_EVENT,
   LOOT_BOX_META,
+  SHARD_FORGE_COSTS,
+  SHARD_PACK_OFFERS,
   SUPPLY_META,
   buyFeaturedGear,
-  buyLootBox,
   buySupplyBundle,
+  convertTokensToShards,
+  forgeCrateFromShards,
   getDailyCheckInStatus,
   getFeaturedShopGear,
+  getShardKeyForTier,
   getSpriteLoadout,
   getTotalUnopenedBoxes,
   readEconomy,
+  redeemBossCore,
+  salvageDuplicateGear,
   type ArcadeEconomyState,
   type LootBoxTier,
   type SupplyItemId,
@@ -52,7 +60,7 @@ import {
   getSpriteSvgDataUri,
   type ArcadeSprite,
 } from '../lib/sprites';
-import { playSfx } from '../lib/audioEngine';
+import { playSfx, startAmbientScene } from '../lib/audioEngine';
 import {
   WALLET_EVENT,
   equipSprite,
@@ -180,6 +188,7 @@ export default function GearShopPanel() {
   const [dailyDropOpen, setDailyDropOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareSpriteId, setShareSpriteId] = useState<string | null>(null);
+  const [navigatingAway, setNavigatingAway] = useState(false);
 
   const featuredGear = useMemo(() => getFeaturedShopGear(), []);
   const dailyStatus = useMemo(
@@ -195,14 +204,18 @@ export default function GearShopPanel() {
       setWallet(readWallet());
     };
     sync();
+    startAmbientScene('vault');
     const initialE = readEconomy();
     if (initialE.lootBoxes.holo_gold > 0) setSelectedTier('holo_gold');
     else if (initialE.lootBoxes.rare > 0) setSelectedTier('rare');
 
+    const onBeforeNav = () => setNavigatingAway(true);
+    document.addEventListener('astro:before-preparation', onBeforeNav);
     window.addEventListener(ECONOMY_EVENT, sync);
     window.addEventListener(WALLET_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
+      document.removeEventListener('astro:before-preparation', onBeforeNav);
       window.removeEventListener(ECONOMY_EVENT, sync);
       window.removeEventListener(WALLET_EVENT, sync);
       window.removeEventListener('storage', sync);
@@ -227,17 +240,63 @@ export default function GearShopPanel() {
     window.setTimeout(() => setNotice(''), 2400);
   }
 
-  function handleBuyBox(tier: LootBoxTier) {
-    const res = buyLootBox(tier);
+  function handleForgeCrate(tier: LootBoxTier) {
+    const res = forgeCrateFromShards(tier);
+    setEconomy(res.economy);
+    if (res.ok) {
+      setSelectedTier(tier);
+      playSfx('ui_equip');
+      flash(`⚒️ Forged 1 ${LOOT_BOX_META[tier].label}!`);
+    } else {
+      flash(res.reason || 'Need more Key Shards');
+    }
+  }
+
+  function handleBuyShardPack(tier: LootBoxTier) {
+    const pack = SHARD_PACK_OFFERS[tier];
+    const res = convertTokensToShards(tier);
     setWallet(res.wallet);
     setEconomy(res.economy);
     if (res.ok) {
       setSelectedTier(tier);
-      flash(`+1 ${LOOT_BOX_META[tier].label}`);
+      playSfx('ui_click');
+      flash(`+${res.shardsAdded} ${pack.label}`);
     } else {
-      flash(`Need ${LOOT_BOX_META[tier].cost}T`);
+      flash(res.reason || `Need ${pack.tokenCost}T`);
     }
   }
+
+  function handleRedeemBossCore(mode: 'rare_crate' | 'holo_shards') {
+    const res = redeemBossCore(mode);
+    setEconomy(res.economy);
+    if (res.ok) {
+      if (mode === 'rare_crate') setSelectedTier('rare');
+      playSfx('ui_equip');
+      flash(mode === 'rare_crate' ? '👑 Core → Neon Supply Drop!' : '👑 Core → +150 Holo Shards!');
+    } else {
+      flash(res.reason || 'Need 1 Boss Core');
+    }
+  }
+
+  function handleSalvageDuplicate(gearId: string, name: string) {
+    const res = salvageDuplicateGear(gearId);
+    setEconomy(res.economy);
+    if (res.ok) {
+      playSfx('ui_equip');
+      const lbl = res.shardKind === 'holo' ? 'Holo' : res.shardKind === 'rare' ? 'Rare' : 'Std';
+      flash(`♻️ Salvaged ${name} → +${res.shardsYielded} ${lbl} Shards!`);
+    } else {
+      flash(res.reason || 'No spare copy');
+    }
+  }
+
+  const duplicateGearList = useMemo(() => {
+    if (!economy) return [];
+    return GEAR_CATALOG.filter((g) => (economy.ownedGear[g.id] || 0) > 1).map((g) => ({
+      item: g,
+      spares: (economy.ownedGear[g.id] || 1) - 1,
+    }));
+  }, [economy]);
 
   function handleBuyGear(gearId: string, name: string) {
     const res = buyFeaturedGear(gearId);
@@ -281,43 +340,40 @@ export default function GearShopPanel() {
   );
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0a0720] text-slate-100">
-      {/* ========== MINIMAL GAME-CLIENT TOP BAR (ZERO TEXT WALLS) ========== */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-[#120e32]/92 px-3 py-2.5 backdrop-blur-xl sm:px-5">
-        <div className="flex items-center gap-2">
-          <a
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-extrabold text-white transition hover:border-cyan-300/60 hover:bg-white/15"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-            <span>Back to World</span>
-          </a>
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0a0720] text-slate-100">
+      {/* ========== SLIM VAULT SUB-BAR (Persistent GameClientChrome handles primary nav, tokens & shards) ========== */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#120e32]/88 px-3 py-1.5 backdrop-blur-xl sm:px-5">
+        {/* 3 VISUAL-FIRST SHOWROOM TABS */}
+        <nav aria-label="Armory and Vault Sections" className="flex items-center gap-1 rounded-2xl border border-white/12 bg-[#0b0822] p-1">
+          {[
+            { id: 'vault' as const, label: '3D Vault', icon: Gift },
+            { id: 'armory' as const, label: 'Armory Shop', icon: ShoppingBag },
+            { id: 'heroes' as const, label: 'Hero Roster', icon: Users },
+          ].map((item) => {
+            const IconComp = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  playSfx('ui_tab');
+                  setTab(item.id);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-extrabold transition ${
+                  active
+                    ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md'
+                    : 'text-indigo-200 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <IconComp className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-          <span className="inline-flex items-center gap-1 rounded-xl border border-amber-300/45 bg-amber-400/15 px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-amber-200">
-            <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-            {hydrated && wallet ? wallet.tokens.toLocaleString() : '—'}T
-          </span>
-
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('ui_tab');
-              setTab('vault');
-            }}
-            className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-emerald-200 transition hover:bg-emerald-500/25"
-          >
-            <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{hydrated ? totalBoxes : 0}</span>
-          </button>
-
-          <a
-            href="/play"
-            className="hidden items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-500/25 md:inline-flex"
-          >
-            <Swords className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Play Outpost</span>
-          </a>
-
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -329,7 +385,7 @@ export default function GearShopPanel() {
             className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs font-extrabold text-slate-200 transition hover:border-emerald-300/60 hover:text-white"
           >
             <Cloud className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-            <span className="hidden lg:inline">Cloud Save</span>
+            <span className="hidden sm:inline">Cloud Save</span>
           </button>
 
           {dailyStatus && (
@@ -354,43 +410,13 @@ export default function GearShopPanel() {
                 </span>
               )}
               <Calendar className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-              <span className="hidden md:inline">
+              <span className="hidden sm:inline">
                 {dailyStatus.canClaim ? `Day ${dailyStatus.nextDayNum}` : `${dailyStatus.currentStreak}d`}
               </span>
             </button>
           )}
         </div>
-
-        {/* 3 VISUAL-FIRST SHOWROOM TABS */}
-        <nav aria-label="Armory and Vault Sections" className="flex items-center gap-1 rounded-2xl border border-white/12 bg-[#0b0822] p-1">
-          {[
-            { id: 'vault' as const, label: '3D Vault', icon: Gift },
-            { id: 'armory' as const, label: 'Armory Shop', icon: ShoppingBag },
-            { id: 'heroes' as const, label: 'Hero Roster', icon: Users },
-          ].map((item) => {
-            const IconComp = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  playSfx('ui_tab');
-                  setTab(item.id);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                  active
-                    ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-md'
-                    : 'text-indigo-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <IconComp className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </header>
+      </div>
 
       {/* Subtle Floating Toast Pill */}
       {notice && (
@@ -412,52 +438,124 @@ export default function GearShopPanel() {
             className="mx-auto flex h-full max-w-5xl flex-col justify-between p-3 sm:p-5"
           >
             <div className="overflow-hidden rounded-3xl border border-cyan-300/30 bg-[#110d2e] shadow-[0_0_60px_rgba(34,211,238,0.14)]">
-              <Suspense fallback={<Stage3DSkeleton label="Powering 3D Loot Vault..." />}>
-                <VaultCrate3D selectedTier={selectedTier} onSelectTier={setSelectedTier} />
-              </Suspense>
+              {!navigatingAway && (
+                <Suspense fallback={<Stage3DSkeleton label="Powering 3D Loot Vault..." />}>
+                  <VaultCrate3D selectedTier={selectedTier} onSelectTier={setSelectedTier} />
+                </Suspense>
+              )}
             </div>
 
-            {/* Sleek Docked Crate Selector & Quick-Buy Cards */}
-            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {BOX_TIERS.map((tier) => {
-                const m = LOOT_BOX_META[tier];
-                const owned = economy.lootBoxes[tier] || 0;
-                const active = selectedTier === tier;
-                return (
-                  <div
-                    key={tier}
-                    onClick={() => setSelectedTier(tier)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') setSelectedTier(tier);
-                    }}
-                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 bg-gradient-to-r ${m.cardGradient} px-3.5 py-3 transition ${
-                      active
-                        ? 'border-white/75 shadow-[0_0_24px_rgba(56,189,248,0.28)]'
-                        : 'border-white/12 hover:border-cyan-300/50'
-                    }`}
+            {/* Docked Vault Key Shard Forge & Crate Cards */}
+            <div className="mt-3 space-y-2.5">
+              {/* Boss Trophy Core Exchange Banner (always visible when > 0, or compact goal pill) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-400/35 bg-gradient-to-r from-rose-500/15 via-[#17123c] to-amber-500/12 px-3.5 py-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold">
+                  <Crown className="h-4 w-4 text-amber-300" />
+                  <span className="text-white">
+                    Boss Trophy Cores: <span className="tabular-nums text-amber-300">{economy.bossCores || 0}</span>
+                  </span>
+                  <span className="hidden text-[11px] font-semibold text-indigo-200/75 sm:inline">
+                    Slay Outpost Apex Siege Bosses to earn Cores
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={(economy.bossCores || 0) < 1}
+                    onClick={() => handleRedeemBossCore('rare_crate')}
+                    className="rounded-xl border border-cyan-300/50 bg-cyan-500/20 px-2.5 py-1 text-[11px] font-extrabold text-cyan-100 transition hover:bg-cyan-500/30 disabled:opacity-40"
                   >
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-sm font-extrabold text-white">{m.label}</div>
-                      <span className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${m.badgeClass}`}>
-                        ×{owned} Ready
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBuyBox(tier);
+                    1 Core → Rare Crate
+                  </button>
+                  <button
+                    type="button"
+                    disabled={(economy.bossCores || 0) < 1}
+                    onClick={() => handleRedeemBossCore('holo_shards')}
+                    className="rounded-xl border border-amber-300/55 bg-amber-500/20 px-2.5 py-1 text-[11px] font-extrabold text-amber-100 transition hover:bg-amber-500/30 disabled:opacity-40"
+                  >
+                    1 Core → +150 Holo Shards
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {BOX_TIERS.map((tier) => {
+                  const m = LOOT_BOX_META[tier];
+                  const owned = economy.lootBoxes[tier] || 0;
+                  const shardKey = getShardKeyForTier(tier);
+                  const haveShards = economy.keyShards[shardKey] || 0;
+                  const needShards = SHARD_FORGE_COSTS[tier];
+                  const pct = Math.min(100, Math.round((haveShards / needShards) * 100));
+                  const canForge = haveShards >= needShards;
+                  const pack = SHARD_PACK_OFFERS[tier];
+                  const active = selectedTier === tier;
+                  return (
+                    <div
+                      key={tier}
+                      onClick={() => setSelectedTier(tier)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') setSelectedTier(tier);
                       }}
-                      className="btn-arcade btn-arcade-cyan shrink-0 rounded-xl px-3 py-2 text-xs"
+                      className={`flex cursor-pointer flex-col justify-between gap-2 rounded-2xl border-2 bg-gradient-to-r ${m.cardGradient} px-3.5 py-2.5 transition ${
+                        active
+                          ? 'border-white/75 shadow-[0_0_24px_rgba(56,189,248,0.28)]'
+                          : 'border-white/12 hover:border-cyan-300/50'
+                      }`}
                     >
-                      <Coins className="h-3 w-3" />
-                      <span>{m.cost}T</span>
-                    </button>
-                  </div>
-                );
-              })}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-display text-sm font-extrabold text-white">{m.label}</div>
+                          <span className={`mt-0.5 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${m.badgeClass}`}>
+                            ×{owned} Ready
+                          </span>
+                        </div>
+                        {canForge ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleForgeCrate(tier);
+                            }}
+                            className="btn-arcade btn-arcade-mint shrink-0 rounded-xl px-3 py-1.5 text-xs"
+                          >
+                            <Hammer className="h-3.5 w-3.5" />
+                            <span>Forge!</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleBuyShardPack(tier);
+                            }}
+                            className="btn-arcade btn-arcade-cyan shrink-0 rounded-xl px-2.5 py-1.5 text-[11px]"
+                            title={`Convert ${pack.tokenCost} Tokens into +${pack.shards} ${pack.label}`}
+                          >
+                            <Coins className="h-3 w-3" />
+                            <span>+{pack.shards} · {pack.tokenCost}T</span>
+                          </button>
+                        )}
+                      </div>
+                      <div>
+                        <div className="mb-1 flex items-center justify-between text-[10px] font-extrabold">
+                          <span className="text-indigo-200/80">{pack.label}</span>
+                          <span className="tabular-nums text-white">
+                            {haveShards} / {needShards}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                          <div
+                            className={`h-full rounded-full transition-all ${canForge ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-400 to-amber-300'}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </motion.div>
         )}
@@ -471,6 +569,53 @@ export default function GearShopPanel() {
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
             className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5"
           >
+            {/* Armory Salvage Forge (Melt duplicate gear or excess Tokens into targeted Key Shards) */}
+            <div className="rounded-2xl border border-fuchsia-400/30 bg-gradient-to-r from-[#17123d] via-[#130f33] to-cyan-950/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Recycle className="h-4 w-4 text-fuchsia-300" />
+                  <span>Armory Salvage Forge</span>
+                  <span className="rounded-full border border-cyan-300/35 bg-cyan-500/15 px-2 py-0.5 text-[10px] tabular-nums text-cyan-200">
+                    Std {economy.keyShards.standard} · Rare {economy.keyShards.rare} · Holo {economy.keyShards.holo}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleBuyShardPack('rare')}
+                    className="rounded-xl border border-cyan-400/45 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-extrabold text-cyan-200 transition hover:bg-cyan-500/25"
+                  >
+                    +65 Rare Shards · 65T
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBuyShardPack('holo_gold')}
+                    className="rounded-xl border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 transition hover:bg-amber-500/25"
+                  >
+                    +100 Holo Shards · 110T
+                  </button>
+                </div>
+              </div>
+              {duplicateGearList.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2">
+                  <span className="text-[10.5px] font-bold text-fuchsia-200/85">Duplicate Spares:</span>
+                  {duplicateGearList.map(({ item, spares }) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSalvageDuplicate(item.id, item.name)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-fuchsia-400/45 bg-fuchsia-500/18 px-2.5 py-1 text-[10.5px] font-extrabold text-fuchsia-100 transition hover:bg-fuchsia-500/30"
+                    >
+                      <Recycle className="h-3 w-3 text-fuchsia-300" />
+                      <span>
+                        {item.name} (×{spares}) → Salvage
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Compact Slot Filter Pills + Wardrobe Shortcut */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -646,16 +791,18 @@ export default function GearShopPanel() {
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
             className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5"
           >
-            <Suspense fallback={<Stage3DSkeleton label="Loading HD-2D 3D Hero Stage..." />}>
-              <HeroPedestalShowcase3D
-                sprite={activeHero}
-                loadout={activeHeroLoadout}
-                onDeckOut={() => {
-                  setWardrobeSpriteId(activeHero.id);
-                  setWardrobeOpen(true);
-                }}
-              />
-            </Suspense>
+            {!navigatingAway && (
+              <Suspense fallback={<Stage3DSkeleton label="Loading HD-2D 3D Hero Stage..." />}>
+                <HeroPedestalShowcase3D
+                  sprite={activeHero}
+                  loadout={activeHeroLoadout}
+                  onDeckOut={() => {
+                    setWardrobeSpriteId(activeHero.id);
+                    setWardrobeOpen(true);
+                  }}
+                />
+              </Suspense>
+            )}
 
             {/* Active Hero Flex Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#120e32]/90 px-4 py-2.5">

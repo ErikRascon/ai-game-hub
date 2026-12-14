@@ -5,6 +5,7 @@ import {
   Coins,
   Crown,
   Flame,
+  Hammer,
   Pickaxe,
   Shield,
   Sparkles,
@@ -15,9 +16,13 @@ import {
 import {
   ECONOMY_EVENT,
   LOOT_BOX_META,
+  SHARD_FORGE_COSTS,
+  SHARD_PACK_OFFERS,
   SUPPLY_META,
-  buyLootBox,
+  convertTokensToShards,
   equipGearOnSprite,
+  forgeCrateFromShards,
+  getShardKeyForTier,
   getSpriteLoadout,
   openLootBox,
   readEconomy,
@@ -160,7 +165,7 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
       openingLockRef.current = false;
       stageRef.current = 'idle';
       setStage('idle');
-      setStatusMsg(`Buy a ${LOOT_BOX_META[tierRef.current].label} below to crack it open!`);
+      setStatusMsg(`Forge a ${LOOT_BOX_META[tierRef.current].label} with Key Shards to crack it open!`);
       return;
     }
 
@@ -680,16 +685,30 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
     }
   }
 
-  function handleQuickBuy(tier: LootBoxTier) {
-    const res = buyLootBox(tier);
+  function handleForgeOrTopUp(tier: LootBoxTier) {
+    const econ = readEconomy();
+    const shardKey = getShardKeyForTier(tier);
+    const have = econ.keyShards[shardKey] || 0;
+    const need = SHARD_FORGE_COSTS[tier];
+    if (have >= need) {
+      const res = forgeCrateFromShards(tier);
+      setEconomy(res.economy);
+      if (res.ok) {
+        onSelectTier?.(tier);
+        setStatusMsg(`Forged 1 ${LOOT_BOX_META[tier].label}!`);
+        playSfx('ui_equip');
+      }
+      return;
+    }
+    const pack = SHARD_PACK_OFFERS[tier];
+    const res = convertTokensToShards(tier);
     setWallet(res.wallet);
     setEconomy(res.economy);
     if (res.ok) {
-      onSelectTier?.(tier);
-      setStatusMsg('');
+      setStatusMsg(`+${res.shardsAdded} ${pack.label} forged!`);
       playSfx('ui_click');
     } else {
-      setStatusMsg(`Need ${LOOT_BOX_META[tier].cost}T`);
+      setStatusMsg(res.reason || `Need ${pack.tokenCost}T`);
     }
   }
 
@@ -857,16 +876,55 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
                       : `Open ${meta.label} (${ownedOfTier})`}
                 </span>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleQuickBuy(selectedTier)}
-                className="btn-arcade btn-arcade-cyan rounded-2xl px-6 py-3 text-sm shadow-xl"
-              >
-                <Coins className="h-4 w-4" aria-hidden="true" />
-                <span>Buy {meta.label} · {meta.cost}T</span>
-              </button>
-            )}
+            ) : (() => {
+              const shardKey = getShardKeyForTier(selectedTier);
+              const haveShards = economy?.keyShards[shardKey] ?? 0;
+              const needShards = SHARD_FORGE_COSTS[selectedTier];
+              const canForge = haveShards >= needShards;
+              const pack = SHARD_PACK_OFFERS[selectedTier];
+              return (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="flex items-center gap-2 rounded-full border border-white/15 bg-[#0c0922]/85 px-3 py-1 text-[11px] font-extrabold text-cyan-200 backdrop-blur-md">
+                    <span className="tabular-nums">
+                      Key Shards: {haveShards} / {needShards}
+                    </span>
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/15">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-all"
+                        style={{ width: `${Math.min(100, Math.round((haveShards / needShards) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleForgeOrTopUp(selectedTier)}
+                      className={`btn-arcade rounded-2xl px-5 py-2.5 text-xs shadow-xl sm:text-sm ${
+                        canForge ? 'btn-arcade-mint' : 'btn-arcade-cyan'
+                      }`}
+                    >
+                      {canForge ? (
+                        <>
+                          <Hammer className="h-4 w-4" aria-hidden="true" />
+                          <span>Forge {meta.label} ({needShards} Shards)!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Coins className="h-4 w-4" aria-hidden="true" />
+                          <span>+{pack.shards} Shards · {pack.tokenCost}T</span>
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href="/play"
+                      className="inline-flex items-center gap-1 rounded-2xl border border-amber-300/45 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-100 backdrop-blur-md transition hover:bg-amber-500/25"
+                    >
+                      <span>Earn in Outpost</span>
+                    </a>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -930,6 +988,11 @@ export default function VaultCrate3D({ selectedTier, onSelectTier, compact = fal
                   <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-400/15 px-2 py-0.5 text-amber-200">
                     +{drop.bonusTokens + (drop.dupeRefundTokens ?? 0)}T
                   </span>
+                  {drop.isDuplicateGear && (
+                    <span className="rounded-lg border border-fuchsia-400/45 bg-fuchsia-500/15 px-2 py-0.5 text-fuchsia-200">
+                      +1 Spare (Salvage in Armory)
+                    </span>
+                  )}
                   {drop.supplies.map((s) => (
                     <span key={s.id} className="rounded-lg bg-white/10 px-2 py-0.5 text-indigo-100">
                       {SUPPLY_META[s.id].icon}+{s.qty}
