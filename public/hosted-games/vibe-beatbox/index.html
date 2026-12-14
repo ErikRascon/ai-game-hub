@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Vibe Beatbox — Interactive Sprite Music Studio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  .wrap { display: flex; flex-direction: column; height: 100%; padding: 12px; gap: 10px; max-width: 960px; margin: 0 auto; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+  .title span { color: #34d399; }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 150ms; }
+  button:hover { border-color: #34d399; color: #fff; }
+  button.primary { background: #10b981; color: #052e16; border: none; }
+  .pill { background: #0e1628; border: 1px solid rgba(255,255,255,0.1); border-radius: 9px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  .pill strong { color: #fbbf24; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .viz { height: 54px; background: #0b1121; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; }
+  .viz canvas { display: block; width: 100%; height: 100%; }
+  .stage { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; min-height: 0; }
+  @media (max-width: 600px) { .stage { grid-template-columns: repeat(2, 1fr); } }
+  .pad { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; border: 1.5px solid rgba(255,255,255,0.09); background: #0e1526; cursor: pointer; transition: transform 150ms, border-color 180ms, box-shadow 180ms; padding: 8px; }
+  .pad:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.25); }
+  .pad.on { background: #121d35; }
+  .avatar { width: 58px; height: 58px; transition: transform 110ms; }
+  .pad.beat .avatar { transform: translateY(-8px) scale(1.1); }
+  .pname { font-size: 13px; font-weight: 800; color: #fff; }
+  .prole { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
+  .key { position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 800; color: #64748b; background: #070b14; border-radius: 5px; padding: 2px 6px; }
+  .hint { font-size: 11px; color: #64748b; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="title">VIBE <span>BEATBOX</span></div>
+    <div class="controls">
+      <div class="pill">Jam Score<strong id="scoreEl">0</strong></div>
+      <button id="playBtn" class="primary" type="button">Play Mix</button>
+      <button id="presetBtn" type="button">Random Groove</button>
+      <button id="clearBtn" type="button">Mute All</button>
+    </div>
+  </div>
+  <div class="viz"><canvas id="viz"></canvas></div>
+  <div class="stage" id="stage"></div>
+  <div class="hint">Click any Sprite DJ (or press keys 1&ndash;8) to layer beats, bass, synth arps &amp; melodies in real time!</div>
+</div>
+<script>
+(() => {
+  const TRACKS = [
+    { id: 0, name: 'Boom Bot', role: 'Kick & Snare', color: '#34d399', eyes: '#34d399', pat: [1,0,0,0, 2,0,0,0, 1,0,1,0, 2,0,0,1] },
+    { id: 1, name: 'Hi-Hat Cat', role: 'Hi-Hats', color: '#22d3ee', eyes: '#22d3ee', pat: [1,1,2,1, 1,1,2,1, 1,1,2,1, 1,2,1,2] },
+    { id: 2, name: 'Sub Rex', role: 'Neon Bass', color: '#f97316', eyes: '#fde047', notes: [55,0,55,0, 65.4,0,0,55, 73.4,0,73.4,0, 65.4,0,82.4,0] },
+    { id: 3, name: 'Chord Owl', role: 'Synth Pad', color: '#a855f7', eyes: '#e9d5ff', notes: [220,0,0,0, 261.6,0,0,0, 293.7,0,0,0, 329.6,0,0,0] },
+    { id: 4, name: 'Arp Alien', role: 'Laser Arp', color: '#f472b6', eyes: '#38bdf8', notes: [440,523,659,523, 440,523,659,784, 587,659,880,659, 523,659,784,659] },
+    { id: 5, name: 'Chip Dog', role: '8-Bit Lead', color: '#fbbf24', eyes: '#fbbf24', notes: [659,0,784,0, 880,0,784,659, 523,0,587,0, 659,0,0,0] },
+    { id: 6, name: 'Bell Axo', role: 'Star Bells', color: '#38bdf8', eyes: '#fde047', notes: [1046,0,0,880, 0,0,784,0, 880,0,0,659, 0,784,0,0] },
+    { id: 7, name: 'Zap Ghost', role: 'Arcade FX', color: '#f43f5e', eyes: '#f43f5e', pat: [0,0,0,1, 0,0,0,0, 0,0,1,0, 0,0,0,2] },
+  ];
+
+  const active = new Array(8).fill(false);
+  active[0] = true; active[2] = true; active[4] = true;
+  let playing = false, step = 0, jamScore = 0, bars = 0, timer = null, audioCtx = null;
+  let barLevels = new Array(24).fill(0.1);
+
+  const stage = document.getElementById('stage');
+  const scoreEl = document.getElementById('scoreEl');
+  const playBtn = document.getElementById('playBtn');
+  const vizCanvas = document.getElementById('viz');
+  const vctx = vizCanvas.getContext('2d');
+
+  function avatarSvg(t) {
+    return `<svg viewBox="0 0 64 64" class="avatar" aria-hidden="true">
+      <circle cx="32" cy="34" r="22" fill="${t.color}" stroke="#070b14" stroke-width="2.4"/>
+      <path d="M16 28 C16 14 48 14 48 28" stroke="#e2e8f0" stroke-width="3.5" fill="none"/>
+      <rect x="12" y="23" width="6" height="12" rx="3" fill="#070b14" stroke="${t.color}" stroke-width="1.5"/>
+      <rect x="46" y="23" width="6" height="12" rx="3" fill="#070b14" stroke="${t.color}" stroke-width="1.5"/>
+      <circle cx="25" cy="33" r="3.4" fill="#070b14"/><circle cx="39" cy="33" r="3.4" fill="#070b14"/>
+      <circle cx="24" cy="32" r="1.2" fill="#fff"/><circle cx="38" cy="32" r="1.2" fill="#fff"/>
+      <path d="M26 42 Q32 47 38 42" stroke="#070b14" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+    </svg>`;
+  }
+
+  const pads = TRACKS.map((t, idx) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'pad' + (active[idx] ? ' on' : '');
+    el.innerHTML = `<span class="key">${idx + 1}</span>${avatarSvg(t)}<div class="pname">${t.name}</div><div class="prole">${t.role}</div>`;
+    el.addEventListener('click', () => toggleTrack(idx));
+    stage.appendChild(el);
+    return el;
+  });
+
+  function syncPadStyles() {
+    pads.forEach((el, i) => {
+      el.classList.toggle('on', active[i]);
+      el.style.borderColor = active[i] ? TRACKS[i].color : 'rgba(255,255,255,0.09)';
+      el.style.boxShadow = active[i] ? `0 0 22px ${TRACKS[i].color}33` : 'none';
+      el.style.opacity = active[i] ? '1' : '0.58';
+    });
+  }
+
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playNote(freq, type, vol, dur) {
+    const now = audioCtx.currentTime;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(now); o.stop(now + dur + 0.02);
+  }
+
+  function playDrum(kind) {
+    const now = audioCtx.currentTime;
+    if (kind === 1) { // Kick
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.setValueAtTime(150, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+      g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.13);
+    } else { // Snare/Clap noise burst
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+      src.buffer = buf; g.gain.value = 0.09;
+      src.connect(g); g.connect(audioCtx.destination); src.start(now);
+    }
+  }
+
+  function tick() {
+    ensureAudio();
+    const s = step % 16;
+    let activeCount = 0;
+    TRACKS.forEach((t, idx) => {
+      if (!active[idx]) return;
+      activeCount++;
+      let hit = false;
+      if (idx === 0 && t.pat[s]) { playDrum(t.pat[s]); hit = true; }
+      else if (idx === 1 && t.pat[s]) { playNote(t.pat[s] === 2 ? 4200 : 2800, 'square', 0.015, 0.03); hit = true; }
+      else if (idx === 2 && t.notes[s]) { playNote(t.notes[s], 'sawtooth', 0.08, 0.14); hit = true; }
+      else if (idx === 3 && t.notes[s]) { playNote(t.notes[s], 'triangle', 0.055, 0.42); playNote(t.notes[s] * 1.25, 'triangle', 0.04, 0.42); hit = true; }
+      else if (idx === 4 && t.notes[s]) { playNote(t.notes[s], 'triangle', 0.045, 0.09); hit = true; }
+      else if (idx === 5 && t.notes[s]) { playNote(t.notes[s], 'square', 0.035, 0.12); hit = true; }
+      else if (idx === 6 && t.notes[s]) { playNote(t.notes[s], 'sine', 0.055, 0.22); hit = true; }
+      else if (idx === 7 && t.pat[s]) { playNote(t.pat[s] === 2 ? 960 : 540, 'sawtooth', 0.04, 0.09); hit = true; }
+
+      if (hit) {
+        pads[idx].classList.add('beat');
+        setTimeout(() => pads[idx].classList.remove('beat'), 110);
+        barLevels[(idx * 3) % barLevels.length] = 0.85 + Math.random() * 0.15;
+        barLevels[(idx * 3 + 1) % barLevels.length] = 0.7 + Math.random() * 0.25;
+      }
+    });
+
+    if (activeCount >= 2) {
+      jamScore += activeCount * 5;
+      scoreEl.textContent = jamScore.toLocaleString();
+    }
+    step++;
+    if (step % 16 === 0 && activeCount >= 3) {
+      bars++;
+      if (bars === 4 || bars % 8 === 0) {
+        try {
+          window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: 10, source: 'vibe-beatbox' }, window.location.origin);
+          window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'vibe-beatbox', score: jamScore }, window.location.origin);
+        } catch {}
+      }
+    }
+  }
+
+  function startStop() {
+    ensureAudio();
+    playing = !playing;
+    playBtn.textContent = playing ? 'Pause Mix' : 'Play Mix';
+    if (playing) {
+      tick();
+      timer = setInterval(tick, 125); // 120 BPM 16th notes
+    } else {
+      clearInterval(timer);
+    }
+  }
+
+  function toggleTrack(idx) {
+    active[idx] = !active[idx];
+    syncPadStyles();
+    if (!playing && active[idx]) startStop();
+  }
+
+  playBtn.addEventListener('click', startStop);
+  document.getElementById('presetBtn').addEventListener('click', () => {
+    for (let i = 0; i < 8; i++) active[i] = Math.random() < 0.55;
+    active[0] = true;
+    syncPadStyles();
+    if (!playing) startStop();
+  });
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    active.fill(false); syncPadStyles();
+  });
+  window.addEventListener('keydown', (e) => {
+    const n = Number(e.key);
+    if (n >= 1 && n <= 8) toggleTrack(n - 1);
+    else if (e.code === 'Space') { e.preventDefault(); startStop(); }
+  });
+
+  function drawViz() {
+    const r = vizCanvas.parentElement.getBoundingClientRect();
+    const w = Math.floor(r.width), h = Math.floor(r.height);
+    if (vizCanvas.width !== w || vizCanvas.height !== h) { vizCanvas.width = w; vizCanvas.height = h; }
+    vctx.clearRect(0, 0, w, h);
+    const bw = w / barLevels.length;
+    for (let i = 0; i < barLevels.length; i++) {
+      barLevels[i] = Math.max(0.08, barLevels[i] * 0.9);
+      const bh = barLevels[i] * (h - 10);
+      vctx.fillStyle = TRACKS[i % TRACKS.length].color;
+      vctx.beginPath();
+      vctx.roundRect(i * bw + 3, h - bh - 4, bw - 6, bh, 4);
+      vctx.fill();
+    }
+    requestAnimationFrame(drawViz);
+  }
+
+  syncPadStyles();
+  requestAnimationFrame(drawViz);
+})();
+</script>
+</body>
+</html>

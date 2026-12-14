@@ -186,8 +186,8 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
       };
     }
 
-    // "My Collection" mode: up to 36 unlocked sprites (if < 12 unlocked, invite friendly guests so the world is always lively!)
-    const mine = ownedSprites.slice(0, 36).map((sprite) => ({ sprite, owned: true }));
+  // "My Collection" mode: up to 60 unlocked sprites for free (if < 14 unlocked, invite friendly guests so the world is always lively!)
+    const mine = ownedSprites.slice(0, 60).map((sprite) => ({ sprite, owned: true }));
     const neededGuests = Math.max(0, 14 - mine.length);
     const guestPool = pool.filter((s) => !ownedSprites.some((o) => o.id === s.id));
     const guests = sampleRandomSprites(guestPool, neededGuests).map((sprite) => ({
@@ -1168,15 +1168,6 @@ export default function SpriteWorldHabitat({ clubUrl = '/sponsor#sprite-club' }:
                     <span>Hunt in {getSeriesMeta(selectedActor.sprite.series).shortName} Capsule</span>
                   </a>
                 )}
-                <a
-                  href={clubUrl}
-                  target={clubUrl.startsWith('http') ? '_blank' : '_self'}
-                  rel={clubUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950"
-                >
-                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>100-Sprite Club</span>
-                </a>
               </div>
             </div>
           )}

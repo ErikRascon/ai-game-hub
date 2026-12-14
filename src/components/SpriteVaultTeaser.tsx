@@ -11,17 +11,17 @@ import {
 import { WALLET_EVENT, readWallet, type VibeWallet } from '../lib/vibeTokens';
 import SpriteAvatar from './SpriteAvatar';
 
-// Pick 8 showcase sprites from each 300-sprite series (15 characters x 20 editions)
-// showcasing diverse species + cool wearable gear (Classic, Neon Visor, Lo-Fi Beats, Shades, Wizard, Jet Wings, Gold Crown, Holo Prism)
+// Pick 8 showcase sprites from each interleaved 300-sprite series (20 waves x 15 distinct species)
+// [waveIdx, charIdx] -> 8 completely different species, palettes, accessories & held props!
 const SHOWCASE_PICKS: Array<[number, number]> = [
-  [0, 0],   // Char 1 - Classic
-  [1, 6],   // Char 2 - Neon Cyber (Visor)
-  [2, 10],  // Char 3 - Lo-Fi Beats (Headphones)
-  [4, 11],  // Char 5 - Cool Shades
-  [6, 13],  // Char 7 - Arcane Mage (Wizard Hat)
-  [8, 15],  // Char 9 - Mecha Jet (Jet Wings)
-  [10, 16], // Char 11 - Golden Royal (Gold Crown)
-  [12, 18], // Char 13 - Holo Prism (Mythic)
+  [0, 0],   // Species 1 - Classic
+  [6, 1],   // Species 2 - Cyber Visor
+  [10, 2],  // Species 3 - Lo-Fi Headphones
+  [11, 4],  // Species 5 - Cool Shades
+  [13, 6],  // Species 7 - Arcane Wizard
+  [15, 8],  // Species 9 - Studio Beret
+  [16, 10], // Species 11 - Golden Royal Crown
+  [18, 12], // Species 13 - Holo Prism
 ];
 
 function formatNum(n: number): string {
@@ -47,7 +47,7 @@ export default function SpriteVaultTeaser() {
 
   const sampleSprites = useMemo(() => {
     const allInSeries = getSpritesBySeries(activeSeries);
-    return SHOWCASE_PICKS.map(([charIdx, edIdx]) => allInSeries[charIdx * 20 + edIdx]).filter(
+    return SHOWCASE_PICKS.map(([edIdx, charIdx]) => allInSeries[edIdx * 15 + charIdx]).filter(
       Boolean
     );
   }, [activeSeries]);

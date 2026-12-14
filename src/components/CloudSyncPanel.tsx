@@ -115,9 +115,9 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
   }
 
   return (
-    <section className="mt-6 grid gap-5 lg:grid-cols-12">
+    <section className="mt-6">
       {/* Free Cross-Device Cloud Save */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-5 lg:col-span-7">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="h-4 w-4 text-emerald-400" aria-hidden="true" />
@@ -125,13 +125,13 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
               Cloud Save Sync
             </h2>
             <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-              Free &middot; Zero Login
+              100% Free &middot; Zero Login
             </span>
           </div>
           {isSupporter && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
               <Crown className="h-3 w-3 text-amber-300" aria-hidden="true" />
-              <span>Vibe Club Gold</span>
+              <span>Founding Player</span>
             </span>
           )}
         </div>
@@ -205,34 +205,6 @@ export default function CloudSyncPanel({ vibeClubUrl = '/sponsor' }: Props) {
             {status.text}
           </p>
         )}
-      </div>
-
-      {/* Vibe Sprite Club Membership */}
-      <div className="flex flex-col justify-between rounded-2xl border border-amber-400/30 bg-[#0e1422]/95 p-5 lg:col-span-5">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
-              <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Vibe Sprite Club</span>
-            </span>
-            <span className="rounded bg-amber-400/15 px-2 py-0.5 text-xs font-bold tabular-nums text-amber-200">
-              $4.99/mo
-            </span>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">
-            Auto-claim every Friday&apos;s Club Mythic Sprite, unlock 100-sprite Mega Sanctuaries in Sprite World, earn 2&times; Daily Tokens, and wear a Gold Crown on leaderboards.
-          </p>
-        </div>
-
-        <a
-          href={vibeClubUrl}
-          target={vibeClubUrl.startsWith('http') ? '_blank' : '_self'}
-          rel={vibeClubUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
-        >
-          <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Join Sprite Club</span>
-        </a>
       </div>
     </section>
   );

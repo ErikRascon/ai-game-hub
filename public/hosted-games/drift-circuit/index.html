@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Drift Circuit — VibeArcade Original</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  .wrap { position: relative; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hud { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .pills { display: flex; gap: 6px; }
+  .pill { background: rgba(11,17,32,0.88); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  .pill strong { color: #34d399; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .pill.gold strong { color: #fbbf24; }
+  button { pointer-events: auto; background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button.primary { background: #10b981; color: #052e16; border: none; padding: 10px 22px; font-size: 14px; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(7,11,20,0.82); backdrop-filter: blur(5px); text-align: center; padding: 20px; }
+  .overlay.hide { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="c"></canvas>
+  <div class="hud">
+    <div class="pills">
+      <div class="pill">Score<strong id="scoreEl">0</strong></div>
+      <div class="pill gold">Best<strong id="bestEl">0</strong></div>
+      <div class="pill">Gems<strong id="gemsEl">0</strong></div>
+    </div>
+    <button id="muteBtn" type="button">SFX On</button>
+  </div>
+  <div class="overlay" id="overlay">
+    <h1 id="ovTitle" style="font-size:30px;font-weight:900">DRIFT CIRCUIT</h1>
+    <p id="ovSub" style="font-size:13px;color:#94a3b8;max-width:320px">HOLD Click, Touch, or Space to drift RIGHT. RELEASE to steer UP-LEFT across the neon sky-track!</p>
+    <button id="startBtn" class="primary" type="button">Start Drifting</button>
+  </div>
+</div>
+<script>
+(() => {
+  const TILE = 52;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('scoreEl');
+  const bestEl = document.getElementById('bestEl');
+  const gemsEl = document.getElementById('gemsEl');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovSub = document.getElementById('ovSub');
+  const muteBtn = document.getElementById('muteBtn');
+
+  let W = 800, H = 500, running = false, holding = false, muted = false;
+  let score = 0, best = 0, gems = 0, speed = 3.5;
+  let car = { gx: 0, gy: 0, dir: 0 }, tiles = [], sparks = [], skids = [], tileMap = new Set(), audioCtx = null;
+  let tailGx = 0, tailGy = 0, lastRunDir = 0;
+
+  try { best = Number(localStorage.getItem('vibearcade_drift_best') || 0); } catch {}
+  bestEl.textContent = best;
+
+  function sfx(f, dur = 0.07) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+    } catch {}
+  }
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function iso(gx, gy) {
+    return { x: (gx - gy) * (TILE * 0.72), y: (gx + gy) * (TILE * 0.42) };
+  }
+
+  function addTile(gx, gy, hasGem = false) {
+    const key = gx + ',' + gy;
+    if (tileMap.has(key)) return;
+    tileMap.add(key);
+    tiles.push({ gx, gy, gem: hasGem });
+  }
+
+  function extendTrack() {
+    while (tiles.length < 48) {
+      const segLen = 2 + Math.floor(Math.random() * 4);
+      const dir = lastRunDir === 0 ? 1 : 0; // alternate right (+gx) and forward (+gy)
+      lastRunDir = dir;
+      for (let i = 0; i < segLen; i++) {
+        if (dir === 0) tailGx++;
+        else tailGy++;
+        addTile(tailGx, tailGy, i === Math.floor(segLen / 2) && Math.random() < 0.45);
+      }
+    }
+  }
+
+  function start() {
+    tiles = []; tileMap = new Set(); sparks = []; skids = [];
+    score = 0; gems = 0; speed = 3.5; holding = false;
+    car = { gx: 0, gy: 0 };
+    tailGx = 0; tailGy = 0; lastRunDir = 1;
+    for (let i = 0; i <= 5; i++) { addTile(i, 0, false); tailGx = i; }
+    extendTrack();
+    running = true;
+    overlay.classList.add('hide');
+    scoreEl.textContent = '0'; gemsEl.textContent = '0';
+  }
+
+  function onTile(gx, gy) {
+    const rx = Math.round(gx), ry = Math.round(gy);
+    return tileMap.has(rx + ',' + ry);
+  }
+
+  function crash() {
+    running = false;
+    sfx(140, 0.22);
+    ovTitle.textContent = 'OFF THE EDGE!';
+    ovSub.textContent = 'Score: ' + score.toLocaleString() + ' · Gems: ' + gems + (score >= best ? ' (New Best!)' : '');
+    overlay.classList.remove('hide');
+    try {
+      window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'drift-circuit', score }, window.location.origin);
+      if (score >= 120) window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: Math.min(25, 5 + Math.floor(score / 180) * 5), source: 'drift-circuit' }, window.location.origin);
+    } catch {}
+  }
+
+  canvas.addEventListener('pointerdown', () => { holding = true; });
+  window.addEventListener('pointerup', () => { holding = false; });
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); holding = true; } });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') holding = false; });
+  muteBtn.addEventListener('click', () => { muted = !muted; muteBtn.textContent = muted ? 'Muted' : 'SFX On'; });
+  document.getElementById('startBtn').addEventListener('click', start);
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.04, (now - last) / 1000);
+    last = now;
+
+    if (running) {
+      speed = Math.min(6.4, 3.5 + score * 0.0025);
+      // Release = +gx (down-right), Hold = +gy (down-left) — classic crisp Drift Boss feel!
+      if (holding) car.gy += speed * dt;
+      else car.gx += speed * dt;
+
+      score = Math.max(score, Math.floor((car.gx + car.gy) * 12) + gems * 40);
+      scoreEl.textContent = score.toLocaleString();
+      if (score > best) {
+        best = score; bestEl.textContent = best.toLocaleString();
+        try { localStorage.setItem('vibearcade_drift_best', String(best)); } catch {}
+      }
+
+      skids.push({ gx: car.gx, gy: car.gy, a: 0.7 });
+      if (skids.length > 26) skids.shift();
+      skids.forEach(s => s.a *= 0.94);
+
+      if (Math.random() < dt * 28) {
+        sparks.push({ gx: car.gx, gy: car.gy, vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 1.4, life: 0 });
+      }
+
+      // Check gem pickup
+      for (const t of tiles) {
+        if (t.gem && Math.hypot(t.gx - car.gx, t.gy - car.gy) < 0.65) {
+          t.gem = false; gems++; gemsEl.textContent = String(gems); sfx(820, 0.07);
+        }
+      }
+
+      // Prune passed tiles & extend track
+      while (tiles.length > 10 && (tiles[0].gx + tiles[0].gy) < (car.gx + car.gy - 8)) {
+        const old = tiles.shift();
+        tileMap.delete(old.gx + ',' + old.gy);
+      }
+      extendTrack();
+
+      if (!onTile(car.gx, car.gy)) crash();
+    }
+
+    ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, W, H);
+    const cam = iso(car.gx, car.gy);
+    ctx.save();
+    ctx.translate(W / 2 - cam.x, H * 0.45 - cam.y);
+
+    // Draw isometric sky-track tiles
+    const hw = TILE * 0.72, hh = TILE * 0.42;
+    for (const t of tiles) {
+      const p = iso(t.gx, t.gy);
+      // 3D depth side
+      ctx.fillStyle = '#0d1930';
+      ctx.beginPath();
+      ctx.moveTo(p.x - hw, p.y);
+      ctx.lineTo(p.x, p.y + hh);
+      ctx.lineTo(p.x, p.y + hh + 16);
+      ctx.lineTo(p.x - hw, p.y + 16);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#091124';
+      ctx.beginPath();
+      ctx.moveTo(p.x + hw, p.y);
+      ctx.lineTo(p.x, p.y + hh);
+      ctx.lineTo(p.x, p.y + hh + 16);
+      ctx.lineTo(p.x + hw, p.y + 16);
+      ctx.closePath(); ctx.fill();
+
+      // Top neon deck
+      ctx.fillStyle = '#15233d';
+      ctx.strokeStyle = 'rgba(52,211,153,0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - hh);
+      ctx.lineTo(p.x + hw, p.y);
+      ctx.lineTo(p.x, p.y + hh);
+      ctx.lineTo(p.x - hw, p.y);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      if (t.gem) {
+        const bob = Math.sin(now * 0.007 + t.gx) * 3;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 12 + bob);
+        ctx.lineTo(p.x + 8, p.y - 4 + bob);
+        ctx.lineTo(p.x, p.y + 4 + bob);
+        ctx.lineTo(p.x - 8, p.y - 4 + bob);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // Skid trail
+    for (const s of skids) {
+      const p = iso(s.gx, s.gy);
+      ctx.fillStyle = `rgba(52,211,153,${(s.a * 0.6).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Car
+    const cp = iso(car.gx, car.gy);
+    ctx.save();
+    ctx.translate(cp.x, cp.y - 6);
+    ctx.rotate(holding ? 2.55 : 0.55);
+    ctx.fillStyle = '#34d399';
+    ctx.shadowColor = '#34d399'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.roundRect(-14, -8, 28, 16, 5); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#070b14'; ctx.fillRect(-3, -6, 10, 12);
+    ctx.fillStyle = '#fde047'; ctx.fillRect(11, -6, 3, 4); ctx.fillRect(11, 2, 3, 4);
+    ctx.restore();
+
+    // Sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i]; sp.life += dt;
+      if (sp.life > 0.35) { sparks.splice(i, 1); continue; }
+      sp.gx += sp.vx * dt; sp.gy += sp.vy * dt;
+      const p = iso(sp.gx, sp.gy);
+      ctx.fillStyle = '#fde047'; ctx.globalAlpha = 1 - sp.life / 0.35;
+      ctx.fillRect(p.x, p.y, 3.5, 3.5);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  start();
+  running = false;
+  overlay.classList.remove('hide');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

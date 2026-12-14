@@ -1,8 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import SponsorSlot from '../../components/SponsorSlot.astro';
-import AdSlot from '../../components/AdSlot.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
@@ -10,7 +8,19 @@ import { GENRE_META, genreToSlug } from '../../lib/genres';
 
 const rawGames = await getCollection('games');
 
-const PINNED_ORDER = ['vibe-jokers', 'neon-survivors', 'neon-drop-merge', 'azeroth-royale', 'neon-dodge'];
+const PINNED_ORDER = [
+  'vibe-jokers',
+  'prism-blocks',
+  'neon-turf',
+  'pulse-dash',
+  'ricochet-swarm',
+  'viper-orbit',
+  'vibe-beatbox',
+  'neon-survivors',
+  'vibe-defense',
+  'drift-circuit',
+  'azeroth-royale',
+];
 
 const games = rawGames.sort((a, b) => {
   const pa = PINNED_ORDER.indexOf(a.id);
@@ -233,8 +243,6 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
     })}
   </section>
 
-  <AdSlot placement="catalog_bottom" />
-
   <!-- Compact Genre Hub Links -->
   <section class="mt-10 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-6 text-xs">
     <span class="font-semibold uppercase tracking-wider text-slate-500">Genres</span>
@@ -248,8 +256,7 @@ const allGamePaths = games.map((g) => `/games/${g.id}`);
     ))}
   </section>
 
-  <div class="mt-8 space-y-5">
-    <SponsorSlot placement="catalog_bottom" />
+  <div class="mt-8">
     <NewsletterSignup client:visible compact source="games_catalog" />
   </div>
 

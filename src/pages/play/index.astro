@@ -2,7 +2,6 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
-import SponsorSlot from '../../components/SponsorSlot.astro';
 import Icon from '../../components/Icon.astro';
 
 const games = await getCollection('games');
@@ -67,8 +66,4 @@ const playableGames = games
       </article>
     ))}
   </section>
-
-  <div class="mt-8">
-    <SponsorSlot placement="arcade_bottom" />
-  </div>
 </BaseLayout>

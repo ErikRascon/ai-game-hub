@@ -1,7 +1,6 @@
 ﻿---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import SponsorSlot from '../components/SponsorSlot.astro';
 import GameThumbnail from '../components/GameThumbnail.astro';
 import Icon from '../components/Icon.astro';
 import MyArcadeDock from '../components/MyArcadeDock';
@@ -15,8 +14,8 @@ const rawGames = await getCollection('games');
 const totalGames = rawGames.length;
 const allOriginals = rawGames.filter((g) => g.data.hostingType === 'self-hosted');
 
-// Top 3 Originals for the live playable homepage switcher
-const STAGE_SLUGS = ['vibe-jokers', 'neon-survivors', 'neon-drop-merge'];
+// Top 5 Originals for the live playable homepage switcher
+const STAGE_SLUGS = ['vibe-jokers', 'prism-blocks', 'neon-turf', 'pulse-dash', 'vibe-beatbox'];
 const stageGames = STAGE_SLUGS.map((slug) => {
   const g = rawGames.find((item) => item.id === slug);
   if (!g) return null;
@@ -41,7 +40,7 @@ const spotlightCover = spotlightGame
   ? getGameCoverImage(spotlightGame.id, spotlightGame.data.genre, spotlightGame.data.coverImage)
   : '/images/hero-arcade.jpg';
 
-const RUNNER_UP_SLUGS = ['pokerogue', 'worldguessr', 'smash-karts'];
+const RUNNER_UP_SLUGS = ['ricochet-swarm', 'viper-orbit', 'pokerogue'];
 const runnerUps = RUNNER_UP_SLUGS
   .map((slug) => rawGames.find((g) => g.id === slug))
   .filter((g): g is NonNullable<typeof g> => Boolean(g));
@@ -332,11 +331,10 @@ const runnerUps = RUNNER_UP_SLUGS
     <SpriteVaultTeaser client:idle />
   </div>
 
-  <!-- 4. MY ARCADE DOCK + SPONSOR + NEWSLETTER -->
+  <!-- 4. MY ARCADE DOCK + NEWSLETTER -->
   <MyArcadeDock client:visible />
 
-  <div class="mt-7 space-y-5">
-    <SponsorSlot placement="homepage_bottom" />
+  <div class="mt-7">
     <NewsletterSignup client:visible compact source="homepage" />
   </div>
 

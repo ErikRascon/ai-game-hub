@@ -16,24 +16,12 @@ export interface WeeklyDropWave {
   featuredIds: readonly string[];
 }
 
-export const SPRITE_CLUB_PRICE_MONTHLY = '$4.99/mo';
-export const SPRITE_CLUB_PRICE_YEARLY = '$39/yr';
-
-export const SPRITE_CLUB_PERKS = [
-  'Instant claim of every Friday’s Weekly Club Mythic Sprite',
-  '100-Sprite Mega Sanctuary capacity in Sprite World (vs 30 free)',
-  '2× Daily Vibe Token Check-In + 150 Bonus Tokens every Friday',
-  'Gold Crown badge on all leaderboards, Ad-Free Play & Cloud Save Sync',
-] as const;
-
-// Rotating Friday Weekly Release Schedule — append new waves here every week
-// or run `node scripts/add-weekly-drop.mjs` to scaffold the next drop wave.
 export const WEEKLY_DROPS: readonly WeeklyDropWave[] = [
   {
     waveNumber: 1,
     code: 'DROP #01',
     title: 'Neon Genesis',
-    subtitle: 'Founding Sprite Club launch wave featuring Holo Prism & Diamond VIP originals.',
+    subtitle: 'Founding weekly showcase wave featuring Holo Prism & Starburst originals.',
     accent: '#34d399',
     focusSeries: 'club',
     clubExclusiveId: 'club-genesis-star-club',

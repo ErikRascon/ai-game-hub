@@ -1,17 +1,12 @@
 ﻿# VibeArcade.gg (`ai-game-hub`) Agent Instructions & Autonomous Playbook
 
 ## Product North Star
-- **Positioning:** Poki × CrazyGames × Tamagotchi Sanctuary reimagined with a sleek, zero-clutter dark studio aesthetic — faster, cleaner, no pop-up junk, instant play in one click. Brand proudly around **VibeArcade Originals**, **3,600 Living Animated Sprites**, **Sprite World (`/world`)**, and the **Vibe Sprite Club** weekly-drop membership — with zero front-facing "AI" badge clutter.
-- **Curated Play-First Architecture (VibeArcade 4.0):**
-  1. **Playable Homepage (`/`):** Live playable VibeArcade Original framed 100% above the fold (with quick switcher between top Originals), followed by a bold **Fresh Drop Spotlight**, an interactive **3,600 Living Sprites Vault Preview** (`SpriteVaultTeaser.tsx`) across 12 themed series, and direct links to `/world` and `/games`.
-  2. **Sprite World Sanctuary (`/world`):** 60fps interactive HTML5 Canvas habitat across 4 animated biomes (`Arcade Lounge`, `Coral Lagoon`, `Starlight Station`, `Cozy Meadow`) where unlocked sprites walk, hop, swim, chat, emote, chase dropped Vibe Treats (`+15` daily bonus), and dance.
-  3. **3,600 Living Sprites & Weekly Drop Club (`/prizes`):** 12 themed capsule series (`Ocean & Reef`, `Cats & Dogs`, `Cosmic Aliens`, `Toon Chaos`, `Arcade Legends`, `Pop Archetypes`, `Cyber Bots`, `Mythic Beasts`, `Snack Squad`, `Dino & Kaiju`, `Pocket Guild`, `Weekly Drops`), 180 multi-layered animated chibi characters × 20 wearable-gear editions = 3,600 sprites (`#0001–#3600`), lazy SVG caching, Friday weekly release calendar (`src/lib/weeklyDrops.ts` + `scripts/add-weekly-drop.mjs`), and D1 Cloud Save Sync (4,000-sprite cap).
-  4. **Monetization Core — Vibe Sprite Club ($4.99/mo):** Weekly Club Exclusive Mythic drops, 100-sprite Mega Sanctuary capacity in Sprite World, 2× daily Vibe Tokens, Gold Crown leaderboard badge, and Ad-Free play (`PUBLIC_SPRITE_CLUB_URL`).
-- **Monetization Rails:**
-  - Self-serve creator promotions (`PUBLIC_BOOSTED_LAUNCH_URL` for $29 Boosted Launch, `PUBLIC_WEEKLY_SPONSOR_URL` for $149 Weekly Sponsor) + exclusive `SponsorSlot.astro`.
-  - Clean optional AdSense / H5 ad architecture (`AdSlot.astro`, activated only via `PUBLIC_ADSENSE_CLIENT` + `PUBLIC_ADSENSE_SLOT` once connected to a custom domain).
-  - Creator tool & gaming affiliate catalog in `src/lib/affiliates.ts` (`PUBLIC_AFFILIATE_*` overrides).
-  - Creator on-site embed opt-in on `/submit`.
+- **Positioning:** Pure-fun, zero-clutter dark-studio indie game & living-sprite sanctuary — 100% free, zero ads, zero paywalls, zero upsells, zero front-facing "AI" badge clutter. Build things people genuinely love spending time in first; traffic and community come from quality.
+- **Play-First Architecture (VibeArcade 5.0):**
+  1. **Playable Homepage (`/`):** Live playable VibeArcade Original framed 100% above the fold (with 1-click switcher across 5 flagship Originals: *Vibe Jokers*, *Prism Blocks*, *Neon Turf*, *Pulse Dash*, *Vibe Beatbox*, plus `All 16 →`), followed by a bold **Fresh Drop Spotlight**, an interactive **3,600 Unique Living Sprites Preview** (`SpriteVaultTeaser.tsx`), and direct links to `/world` and `/games`.
+  2. **16 VibeArcade Originals (`/play`) & Full Catalog (`/games`):** 16 zero-dependency HTML5 Canvas / Web Audio originals covering Poki & CrazyGames' top-played genres (*Balatro*-style poker roguelike, *Block Blast* 8×8 puzzle, *Paper.io* turf arena, *Geometry Dash* rhythm runner, *Ballz* ricochet swarm, *Slither.io* serpent arena, *Incredibox*-style beat mixer, *Drift Boss* isometric drifter, Tower Defense, Bullet Heaven, Suika Merge, Daily Puzzle, Idle, Deckbuilder) — all wired to free Vibe Tokens and live D1 Leaderboards.
+  3. **3,600 Individually Unique Living Sprites (`/prizes`) & Sprite World (`/world`):** 12 themed series with **8-layer combinatorial uniqueness** (65+ distinct species silhouettes, per-sprite HSL color harmony, 12 eye styles, 10 expressions, 11 body patterns, 10 wings/capes/tails, 16 held props, 20 headgear waves, interleaved ordering so zero consecutive cards repeat a silhouette — 3,600/3,600 unique SVGs), free Friday Weekly Drops (`src/lib/weeklyDrops.ts`), free 60-sprite Sprite World sanctuary across 4 animated biomes, and free D1 Cloud Save Sync.
+- **No Premature Monetization Clutter:** Do not render AdSense banners, sponsor slots, affiliate cards, or paid club upsells until the user explicitly asks to re-enable them.
 
 ## Architecture & Hosting
 - **Framework:** Astro static site (`output: "static"`) with React, MDX, Tailwind CSS v4 (`@tailwindcss/vite`), self-hosted Plus Jakarta Sans + Inter variable fonts (`@fontsource-variable/*`), `lucide-react`, and `@astrojs/sitemap`.

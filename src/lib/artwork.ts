@@ -2,6 +2,14 @@ import { genreToSlug } from './genres';
 
 const GAME_COVERS: Record<string, string> = {
   'vibe-jokers': '/images/games/vibe-jokers.svg',
+  'prism-blocks': '/images/games/prism-blocks.svg',
+  'neon-turf': '/images/games/neon-turf.svg',
+  'pulse-dash': '/images/games/pulse-dash.svg',
+  'ricochet-swarm': '/images/games/ricochet-swarm.svg',
+  'viper-orbit': '/images/games/viper-orbit.svg',
+  'vibe-defense': '/images/games/vibe-defense.svg',
+  'drift-circuit': '/images/games/drift-circuit.svg',
+  'vibe-beatbox': '/images/games/vibe-beatbox.svg',
   'neon-survivors': '/images/games/neon-survivors.svg',
   'neon-drop-merge': '/images/games/neon-drop-merge.svg',
   'neon-dodge': '/images/games/neon-dodge.svg',

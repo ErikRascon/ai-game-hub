@@ -1,7 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import SponsorSlot from '../../components/SponsorSlot.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
@@ -115,10 +114,6 @@ const collectionJsonLd = {
       </p>
     </div>
   </section>
-
-  <div class="mb-7">
-    <SponsorSlot placement={`genre_${meta.slug}`} />
-  </div>
 
   {genreGames.length > 0 ? (
     <section class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

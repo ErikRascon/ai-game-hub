@@ -4,7 +4,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import GameLeaderboard from '../../components/GameLeaderboard';
 import GameThumbnail from '../../components/GameThumbnail.astro';
-import SponsorSlot from '../../components/SponsorSlot.astro';
 import Icon from '../../components/Icon.astro';
 import { genreToSlug } from '../../lib/genres';
 import {
@@ -119,10 +118,6 @@ const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() |
     tournamentSponsorUrl={tournamentSponsorUrl}
     tournamentPrize={tournamentPrize}
   />
-
-  <div class="mt-6">
-    <SponsorSlot placement={`play_${game.id}`} />
-  </div>
 
   {otherPlayables.length > 0 && (
     <section class="mt-8">

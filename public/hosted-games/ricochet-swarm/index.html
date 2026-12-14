@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Ricochet Swarm — VibeArcade Original</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  .wrap { display: flex; flex-direction: column; align-items: center; height: 100%; padding: 10px; gap: 8px; }
+  .hud { width: 100%; max-width: 480px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .pills { display: flex; gap: 6px; }
+  .pill { background: #0e1628; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  .pill strong { color: #34d399; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  button { background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button.primary { background: #10b981; color: #052e16; border: none; padding: 9px 18px; }
+  .stage { position: relative; flex: 1; width: 100%; max-width: 480px; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: #0b1121; touch-action: none; }
+  .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(7,11,20,0.88); border-radius: 14px; text-align: center; padding: 20px; }
+  .overlay.show { display: flex; }
+  .hint { font-size: 11px; color: #64748b; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="pills">
+      <div class="pill">Wave<strong id="waveEl">1</strong></div>
+      <div class="pill">Orbs<strong id="ballsEl">3</strong></div>
+      <div class="pill">Score<strong id="scoreEl">0</strong></div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button id="fastBtn" type="button">2x</button>
+      <button id="muteBtn" type="button">SFX</button>
+      <button id="resetBtn" type="button">New</button>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="c"></canvas>
+    <div class="overlay" id="over">
+      <h2 style="font-size:26px;font-weight:900">Swarm Overwhelmed!</h2>
+      <p id="finalTxt" style="font-size:13px;color:#94a3b8"></p>
+      <button id="againBtn" class="primary" type="button">Play Again</button>
+    </div>
+  </div>
+  <div class="hint">Drag &amp; release to aim your neon orb volley. Grab glowing +1 Orbs &amp; Laser Bolts!</div>
+</div>
+<script>
+(() => {
+  const COLS = 7, ROWS = 9;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const waveEl = document.getElementById('waveEl');
+  const ballsEl = document.getElementById('ballsEl');
+  const scoreEl = document.getElementById('scoreEl');
+  const over = document.getElementById('over');
+  const finalTxt = document.getElementById('finalTxt');
+  const fastBtn = document.getElementById('fastBtn');
+  const muteBtn = document.getElementById('muteBtn');
+
+  let W = 420, H = 500, cw = 60, ch = 46;
+  let wave = 1, ballCount = 3, score = 0, speedMult = 1, muted = false, gameOver = false;
+  let launcherX = 210, nextLauncherX = null, aiming = false, aimAngle = -Math.PI / 2;
+  let firing = false, toFire = 0, fireTimer = 0, fireAngle = -Math.PI / 2;
+  let bricks = [], balls = [], pickups = [], particles = [], audioCtx = null;
+
+  function beep(f) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.055);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.06);
+    } catch {}
+  }
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    W = Math.floor(r.width); H = Math.floor(r.height);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cw = W / COLS;
+    ch = Math.floor((H - 56) / ROWS);
+    launcherX = Math.max(24, Math.min(W - 24, launcherX));
+  }
+
+  function brickColor(hp) {
+    if (hp > 25) return '#f43f5e';
+    if (hp > 14) return '#a855f7';
+    if (hp > 7) return '#38bdf8';
+    return '#34d399';
+  }
+
+  function spawnRow() {
+    for (const b of bricks) b.row++;
+    for (const p of pickups) p.row++;
+    pickups = pickups.filter(p => p.row < ROWS - 1);
+
+    if (bricks.some(b => b.row >= ROWS - 1)) {
+      gameOver = true;
+      finalTxt.textContent = 'Reached Wave ' + wave + ' — Score: ' + score.toLocaleString();
+      over.classList.add('show');
+      try {
+        window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'ricochet-swarm', score }, window.location.origin);
+        if (wave >= 4) window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: Math.min(30, wave * 2), source: 'ricochet-swarm' }, window.location.origin);
+      } catch {}
+      return;
+    }
+
+    const plusCol = Math.floor(Math.random() * COLS);
+    pickups.push({ col: plusCol, row: 1, type: Math.random() < 0.25 && wave >= 3 ? 'laser' : 'ball' });
+
+    for (let c = 0; c < COLS; c++) {
+      if (c === plusCol) continue;
+      if (Math.random() < Math.min(0.75, 0.45 + wave * 0.02)) {
+        const hp = Math.random() < 0.18 ? wave * 2 : wave;
+        bricks.push({ col: c, row: 1, hp, maxHp: hp });
+      }
+    }
+  }
+
+  function init() {
+    wave = 1; ballCount = 3; score = 0; gameOver = false;
+    bricks = []; balls = []; pickups = []; particles = [];
+    firing = false; toFire = 0; launcherX = W / 2; nextLauncherX = null;
+    over.classList.remove('show');
+    spawnRow();
+    updateHud();
+  }
+
+  function updateHud() {
+    waveEl.textContent = wave;
+    ballsEl.textContent = ballCount;
+    scoreEl.textContent = score.toLocaleString();
+  }
+
+  function getPt(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameOver || firing || balls.length > 0) return;
+    aiming = true;
+    const pt = getPt(e);
+    aimAngle = Math.atan2(pt.y - (H - 22), pt.x - launcherX);
+    aimAngle = Math.max(-Math.PI + 0.16, Math.min(-0.16, aimAngle));
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!aiming) return;
+    const pt = getPt(e);
+    aimAngle = Math.atan2(pt.y - (H - 22), pt.x - launcherX);
+    aimAngle = Math.max(-Math.PI + 0.16, Math.min(-0.16, aimAngle));
+  });
+
+  canvas.addEventListener('pointerup', () => {
+    if (!aiming) return;
+    aiming = false;
+    firing = true;
+    toFire = ballCount;
+    fireTimer = 0;
+    fireAngle = aimAngle;
+    nextLauncherX = null;
+  });
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.03, (now - last) / 1000) * speedMult;
+    last = now;
+
+    if (firing) {
+      fireTimer -= dt;
+      if (fireTimer <= 0 && toFire > 0) {
+        balls.push({ x: launcherX, y: H - 22, vx: Math.cos(fireAngle) * 560, vy: Math.sin(fireAngle) * 560 });
+        toFire--;
+        fireTimer = 0.055;
+      }
+      if (toFire === 0) firing = false;
+    }
+
+    const r = 6.5;
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); }
+      if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx); }
+      if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy); }
+      if (b.y > H - 16) {
+        if (nextLauncherX === null) nextLauncherX = Math.max(24, Math.min(W - 24, b.x));
+        balls.splice(i, 1);
+        continue;
+      }
+
+      // Pickup collision
+      for (let pIdx = pickups.length - 1; pIdx >= 0; pIdx--) {
+        const pk = pickups[pIdx];
+        const px = pk.col * cw + cw / 2, py = pk.row * ch + ch / 2;
+        if (Math.hypot(b.x - px, b.y - py) < 16) {
+          if (pk.type === 'ball') { ballCount++; beep(880); }
+          else {
+            // Laser hits every brick in this row!
+            for (let k = bricks.length - 1; k >= 0; k--) {
+              if (bricks[k].row === pk.row) {
+                bricks[k].hp -= Math.max(2, Math.ceil(wave * 0.5));
+                score += 15;
+                if (bricks[k].hp <= 0) bricks.splice(k, 1);
+              }
+            }
+            beep(1040);
+          }
+          pickups.splice(pIdx, 1);
+          updateHud();
+        }
+      }
+
+      // Brick collision
+      for (let k = bricks.length - 1; k >= 0; k--) {
+        const br = bricks[k];
+        const bx = br.col * cw + 3, by = br.row * ch + 3, bw = cw - 6, bh = ch - 6;
+        const cx = Math.max(bx, Math.min(b.x, bx + bw));
+        const cy = Math.max(by, Math.min(b.y, by + bh));
+        const dx = b.x - cx, dy = b.y - cy;
+        if (dx * dx + dy * dy <= r * r) {
+          if (Math.abs(dx) > Math.abs(dy)) b.vx = -b.vx;
+          else b.vy = -b.vy;
+          br.hp--;
+          score += 10;
+          beep(360 + Math.min(480, (wave * 15) % 440));
+          if (br.hp <= 0) {
+            for (let q = 0; q < 6; q++) {
+              particles.push({ x: bx + bw / 2, y: by + bh / 2, vx: (Math.random() - 0.5) * 180, vy: (Math.random() - 0.5) * 180, color: brickColor(br.maxHp), life: 0 });
+            }
+            bricks.splice(k, 1);
+          }
+          updateHud();
+          break;
+        }
+      }
+    }
+
+    if (!firing && balls.length === 0 && nextLauncherX !== null && !gameOver) {
+      launcherX = nextLauncherX;
+      nextLauncherX = null;
+      wave++;
+      if (wave % 5 === 0) {
+        try { window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: 10, source: 'ricochet-swarm' }, window.location.origin); } catch {}
+      }
+      spawnRow();
+      updateHud();
+    }
+
+    // Draw
+    ctx.clearRect(0, 0, W, H);
+
+    // Danger line
+    ctx.strokeStyle = 'rgba(244,63,94,0.35)';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(0, (ROWS - 1) * ch); ctx.lineTo(W, (ROWS - 1) * ch); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Bricks
+    for (const br of bricks) {
+      const bx = br.col * cw + 3, by = br.row * ch + 3, bw = cw - 6, bh = ch - 6;
+      const col = brickColor(br.hp);
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill();
+      ctx.fillStyle = '#070b14';
+      ctx.font = '900 14px Inter, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(br.hp), bx + bw / 2, by + bh / 2 + 1);
+    }
+
+    // Pickups
+    for (const pk of pickups) {
+      const px = pk.col * cw + cw / 2, py = pk.row * ch + ch / 2;
+      ctx.strokeStyle = pk.type === 'ball' ? '#fde047' : '#22d3ee';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px, py, 10 + Math.sin(now * 0.008) * 1.8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = pk.type === 'ball' ? '#fde047' : '#22d3ee';
+      ctx.font = '900 11px Inter, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pk.type === 'ball' ? '+1' : '⚡', px, py + 0.5);
+    }
+
+    // Aim dotted sightline
+    if (aiming) {
+      ctx.strokeStyle = 'rgba(52,211,153,0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 7]);
+      ctx.beginPath();
+      ctx.moveTo(launcherX, H - 22);
+      ctx.lineTo(launcherX + Math.cos(aimAngle) * 260, H - 22 + Math.sin(aimAngle) * 260);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Launcher dot
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath(); ctx.arc(launcherX, H - 22, 9, 0, Math.PI * 2); ctx.fill();
+
+    // Balls
+    ctx.fillStyle = '#f8fafc';
+    for (const b of balls) {
+      ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i]; pt.life += dt;
+      if (pt.life > 0.4) { particles.splice(i, 1); continue; }
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      ctx.globalAlpha = 1 - pt.life / 0.4;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x, pt.y, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(loop);
+  }
+
+  fastBtn.addEventListener('click', () => { speedMult = speedMult === 1 ? 2 : 1; fastBtn.textContent = speedMult + 'x'; });
+  muteBtn.addEventListener('click', () => { muted = !muted; muteBtn.textContent = muted ? 'Muted' : 'SFX'; });
+  document.getElementById('resetBtn').addEventListener('click', init);
+  document.getElementById('againBtn').addEventListener('click', init);
+  window.addEventListener('resize', resize);
+  resize();
+  init();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

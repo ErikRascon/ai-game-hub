@@ -207,40 +207,18 @@ export default function VibePrizeMachine({
   function handleRewardedBoost() {
     if (boostClaimed) return;
     const todayKey = new Date().toISOString().slice(0, 10);
-    const grant = () => {
-      const updated = awardVibeTokens(50);
-      setWallet(updated);
-      setBoostClaimed(true);
-      try {
-        localStorage.setItem('vibearcade_token_boost_day', todayKey);
-      } catch {}
-      playNotes([
-        [523.25, 0, 0.09],
-        [659.25, 0.08, 0.1],
-        [880, 0.16, 0.2],
-      ]);
-      setStatusMsg('+50 Bonus Vibe Tokens unlocked — ready for a free capsule spin!');
-    };
-
-    const adBreakFn = (window as unknown as { adBreak?: (cfg: unknown) => void }).adBreak;
-    if (typeof adBreakFn === 'function') {
-      try {
-        adBreakFn({
-          type: 'reward',
-          name: 'prizes-token-boost',
-          beforeReward: (showAd: () => void) => showAd(),
-          adViewed: grant,
-          adDismissed: () => setStatusMsg('Ad dismissed before completion.'),
-          adBreakDone: (info: { breakStatus?: string }) => {
-            if (info && info.breakStatus !== 'viewed' && info.breakStatus !== 'dismissed') {
-              grant();
-            }
-          },
-        });
-        return;
-      } catch {}
-    }
-    grant();
+    const updated = awardVibeTokens(50);
+    setWallet(updated);
+    setBoostClaimed(true);
+    try {
+      localStorage.setItem('vibearcade_token_boost_day', todayKey);
+    } catch {}
+    playNotes([
+      [523.25, 0, 0.09],
+      [659.25, 0.08, 0.1],
+      [880, 0.16, 0.2],
+    ]);
+    setStatusMsg('+50 Free Bonus Tokens claimed — ready for a free capsule spin!');
   }
 
   function handleSpin(overrideSeries?: SpriteSeriesId | 'all') {
@@ -369,9 +347,8 @@ export default function VibePrizeMachine({
 
   return (
     <div className="space-y-6">
-      {/* Weekly Drop Countdown & Sprite Club Banner */}
+      {/* Free Weekly Drop Countdown Banner */}
       <WeeklyDropBanner
-        clubUrl={clubUrl}
         onSpinWeekly={() => handleSelectMachineSeries('club')}
       />
 

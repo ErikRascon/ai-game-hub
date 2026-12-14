@@ -140,29 +140,18 @@ export default function GameLeaderboard({
       aria-label={`${gameTitle} Leaderboard`}
       className="mt-6 rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-5"
     >
-      {/* Weekly Sponsored Tournament Ribbon */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-3.5 py-2.5 text-xs">
+      {/* Weekly Community Challenge Ribbon */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
-            <Flame className="h-3 w-3 text-amber-300" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+            <Flame className="h-3 w-3 text-emerald-400" aria-hidden="true" />
             <span>Weekly Challenge</span>
           </span>
           <span className="font-medium text-slate-200">{tournamentPrize}</span>
         </div>
-        {tournamentSponsorName && tournamentSponsorUrl ? (
-          <a
-            href={tournamentSponsorUrl}
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            className="text-[11px] font-semibold text-amber-300 hover:underline"
-          >
-            Presented by {tournamentSponsorName}
-          </a>
-        ) : (
-          <a href="/sponsor" className="text-[11px] font-semibold text-amber-300/90 hover:underline">
-            Sponsor a Tournament &rarr;
-          </a>
-        )}
+        <a href="/prizes" className="text-[11px] font-semibold text-amber-300/90 hover:underline">
+          Equip a Sprite Avatar &rarr;
+        </a>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -333,11 +322,11 @@ export default function GameLeaderboard({
       </div>
 
       <p className="mt-3 text-[11px] text-slate-500">
-        Play a run above to unlock 1-click score posting. Equipped{' '}
+        Play a run above to unlock 1-click score posting. Your equipped{' '}
         <a href="/prizes" className="text-amber-300/90 hover:underline">
-          Prize Machine sprites
+          Sprite Avatar
         </a>{' '}
-        &amp; Vibe Club crowns appear beside your initials.
+        appears right beside your 3-letter tag.
       </p>
     </section>
   );

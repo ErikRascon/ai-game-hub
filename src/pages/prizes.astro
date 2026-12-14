@@ -9,11 +9,8 @@ const games = await getCollection('games');
 const earnGames = games
   .filter((g) => g.data.hostingType === 'self-hosted')
   .sort((a, b) => b.data.editorScore - a.data.editorScore)
+  .slice(0, 8)
   .map((g) => ({ id: g.id, title: g.data.title }));
-
-const spriteClubUrl =
-  (import.meta.env.PUBLIC_SPRITE_CLUB_URL || import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() ||
-  '/sponsor#sprite-club';
 ---
 
 <BaseLayout
@@ -40,7 +37,7 @@ const spriteClubUrl =
     </a>
   </section>
 
-  <VibePrizeMachine client:load earnGames={earnGames} clubUrl={spriteClubUrl} />
+  <VibePrizeMachine client:load earnGames={earnGames} />
 
-  <CloudSyncPanel client:load vibeClubUrl={spriteClubUrl} />
+  <CloudSyncPanel client:load />
 </BaseLayout>

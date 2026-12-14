@@ -3,10 +3,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SpriteWorldHabitat from '../components/SpriteWorldHabitat';
 import WeeklyDropBanner from '../components/WeeklyDropBanner';
 import Icon from '../components/Icon.astro';
-
-const spriteClubUrl =
-  (import.meta.env.PUBLIC_SPRITE_CLUB_URL || import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() ||
-  '/sponsor#sprite-club';
 ---
 
 <BaseLayout
@@ -45,9 +41,9 @@ const spriteClubUrl =
     </div>
   </section>
 
-  <SpriteWorldHabitat client:load clubUrl={spriteClubUrl} />
+  <SpriteWorldHabitat client:load />
 
   <div class="mt-6">
-    <WeeklyDropBanner client:load clubUrl={spriteClubUrl} />
+    <WeeklyDropBanner client:load />
   </div>
 </BaseLayout>

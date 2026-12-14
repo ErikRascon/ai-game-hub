@@ -5,12 +5,9 @@ import WebGPUCheck from '../../components/WebGPUCheck';
 import TrackedPlayButton from '../../components/TrackedPlayButton';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import SaveGameButton from '../../components/SaveGameButton';
-import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
-import InspiredByGames from '../../components/InspiredByGames.astro';
 import EmbedBadge from '../../components/EmbedBadge.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import GameLeaderboard from '../../components/GameLeaderboard';
-import AdSlot from '../../components/AdSlot.astro';
 import Icon from '../../components/Icon.astro';
 import NewsletterSignup from '../../components/NewsletterSignup';
 import { genreToSlug } from '../../lib/genres';
@@ -293,8 +290,6 @@ const gameJsonLd = {
       <Content />
     </div>
 
-    <AdSlot placement={`game_${game.id}`} />
-
     <!-- Play Next Recommendations -->
     {playNextGames.length > 0 && (
       <section class="mt-8">
@@ -336,19 +331,6 @@ const gameJsonLd = {
         </div>
       </section>
     )}
-
-    <InspiredByGames
-      gameId={game.id}
-      gameTitle={game.data.title}
-      genre={game.data.genre}
-    />
-
-    <BuildStackAffiliates
-      gameTitle={game.data.title}
-      aiStack={game.data.aiStack}
-      engine={game.data.engine}
-      requiresWebGPU={game.data.requiresWebGPU}
-    />
 
     <EmbedBadge
       gameId={game.id}

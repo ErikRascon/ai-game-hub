@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Neon Turf — VibeArcade Original</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+  .wrap { position: relative; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { background: rgba(11,17,32,0.88); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 700; backdrop-filter: blur(6px); }
+  .pill strong { color: #34d399; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .board { background: rgba(11,17,32,0.84); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 7px 10px; font-size: 11px; min-width: 126px; }
+  .board-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .controls { position: absolute; bottom: 10px; right: 10px; display: flex; gap: 6px; }
+  button { background: #131d33; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button.primary { background: #10b981; color: #052e16; border: none; padding: 10px 22px; font-size: 14px; }
+  button.primary:hover { background: #34d399; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(7,11,20,0.82); backdrop-filter: blur(5px); text-align: center; padding: 20px; }
+  .overlay.hide { display: none; }
+  .overlay h1 { font-size: 30px; font-weight: 900; color: #fff; }
+  .overlay p { font-size: 13px; color: #94a3b8; max-width: 340px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="c"></canvas>
+  <div class="hud">
+    <div class="pills">
+      <div class="pill">Turf<strong id="pctEl">0%</strong></div>
+      <div class="pill">KOs<strong id="koEl">0</strong></div>
+      <div class="pill">Score<strong id="scoreEl">0</strong></div>
+    </div>
+    <div class="board" id="lbEl"></div>
+  </div>
+  <div class="controls">
+    <button id="muteBtn" type="button">SFX On</button>
+    <button id="resetBtn" type="button">Restart</button>
+  </div>
+  <div class="overlay" id="overlay">
+    <h1 id="ovTitle">NEON TURF</h1>
+    <p id="ovSub">Draw glowing loops outside your base to capture territory. Slice rival trails to knock them out — guard your own tail!</p>
+    <button id="startBtn" class="primary" type="button">Claim Territory</button>
+    <p style="font-size:11px;color:#64748b">WASD / Arrow Keys or Swipe / Drag anywhere</p>
+  </div>
+</div>
+<script>
+(() => {
+  const COLS = 44, ROWS = 34, TILE = 22;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const pctEl = document.getElementById('pctEl');
+  const koEl = document.getElementById('koEl');
+  const scoreEl = document.getElementById('scoreEl');
+  const lbEl = document.getElementById('lbEl');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovSub = document.getElementById('ovSub');
+  const muteBtn = document.getElementById('muteBtn');
+
+  let grid = [], trail = [], actors = [], running = false, muted = false, kos = 0, score = 0;
+  let tickAcc = 0, STEP = 0.088, audioCtx = null, particles = [];
+  const BOT_DEFS = [
+    { id: 2, name: 'CYBER', color: '#38bdf8', dark: '#0c4a6e' },
+    { id: 3, name: 'BLAZE', color: '#f97316', dark: '#7c2d12' },
+    { id: 4, name: 'PRISM', color: '#ec4899', dark: '#831843' },
+    { id: 5, name: 'VOLT', color: '#facc15', dark: '#713f12' },
+  ];
+
+  function sfx(freq, dur = 0.09) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.07, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+    } catch {}
+  }
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function spawnActor(def, sx, sy, isPlayer) {
+    for (let y = sy - 1; y <= sy + 1; y++) {
+      for (let x = sx - 1; x <= sx + 1; x++) {
+        if (y >= 0 && y < ROWS && x >= 0 && x < COLS) {
+          grid[y][x] = def.id;
+          if (trail[y][x] === def.id) trail[y][x] = 0;
+        }
+      }
+    }
+    return {
+      ...def, isPlayer, x: sx, y: sy, dx: 1, dy: 0, nextDx: 1, nextDy: 0,
+      alive: true, outSteps: 0, maxOut: 4 + Math.floor(Math.random() * 5)
+    };
+  }
+
+  function clearActor(id) {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (grid[y][x] === id) grid[y][x] = 0;
+        if (trail[y][x] === id) trail[y][x] = 0;
+      }
+    }
+  }
+
+  // Flood fill from map boundary to capture enclosed territory cleanly
+  function captureTerritory(id) {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (trail[y][x] === id) { grid[y][x] = id; trail[y][x] = 0; }
+      }
+    }
+    const vis = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+    const q = [];
+    for (let x = 0; x < COLS; x++) {
+      if (grid[0][x] !== id) { vis[0][x] = 1; q.push([x, 0]); }
+      if (grid[ROWS - 1][x] !== id) { vis[ROWS - 1][x] = 1; q.push([x, ROWS - 1]); }
+    }
+    for (let y = 0; y < ROWS; y++) {
+      if (grid[y][0] !== id && !vis[y][0]) { vis[y][0] = 1; q.push([0, y]); }
+      if (grid[y][COLS - 1] !== id && !vis[y][COLS - 1]) { vis[y][COLS - 1] = 1; q.push([COLS - 1, y]); }
+    }
+    let head = 0;
+    while (head < q.length) {
+      const [cx, cy] = q[head++];
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (const [dx, dy] of dirs) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !vis[ny][nx] && grid[ny][nx] !== id) {
+          vis[ny][nx] = 1;
+          q.push([nx, ny]);
+        }
+      }
+    }
+    let gained = 0;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (!vis[y][x] && grid[y][x] !== id) {
+          grid[y][x] = id;
+          gained++;
+        }
+      }
+    }
+    return gained;
+  }
+
+  function startGame() {
+    grid = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+    trail = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+    kos = 0; score = 0; particles = [];
+    actors = [
+      spawnActor({ id: 1, name: 'YOU', color: '#34d399', dark: '#065f46' }, Math.floor(COLS / 2), Math.floor(ROWS / 2), true),
+      spawnActor(BOT_DEFS[0], 7, 7, false),
+      spawnActor(BOT_DEFS[1], COLS - 8, 7, false),
+      spawnActor(BOT_DEFS[2], 7, ROWS - 8, false),
+      spawnActor(BOT_DEFS[3], COLS - 8, ROWS - 8, false),
+    ];
+    running = true;
+    overlay.classList.add('hide');
+    updateStats();
+  }
+
+  function respawnBot(a) {
+    const sx = 4 + Math.floor(Math.random() * (COLS - 8));
+    const sy = 4 + Math.floor(Math.random() * (ROWS - 8));
+    Object.assign(a, spawnActor(a, sx, sy, false));
+  }
+
+  function botThink(a) {
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => !(dx === -a.dx && dy === -a.dy));
+    const safe = dirs.filter(([dx, dy]) => {
+      const nx = a.x + dx, ny = a.y + dy;
+      return nx >= 1 && nx < COLS - 1 && ny >= 1 && ny < ROWS - 1 && trail[ny][nx] !== a.id;
+    });
+    if (!safe.length) return;
+    // If out too long, steer back toward own turf
+    if (a.outSteps >= a.maxOut) {
+      let bestDir = safe[0], bestDist = 9999;
+      for (const [dx, dy] of safe) {
+        const nx = a.x + dx, ny = a.y + dy;
+        if (grid[ny][nx] === a.id) { bestDir = [dx, dy]; break; }
+        let d = 999;
+        for (let r = 0; r < ROWS; r += 3) for (let c = 0; c < COLS; c += 3) {
+          if (grid[r][c] === a.id) d = Math.min(d, Math.abs(c - nx) + Math.abs(r - ny));
+        }
+        if (d < bestDist) { bestDist = d; bestDir = [dx, dy]; }
+      }
+      a.nextDx = bestDir[0]; a.nextDy = bestDir[1];
+    } else if (Math.random() < 0.22 || !safe.some(([dx, dy]) => dx === a.dx && dy === a.dy)) {
+      const pick = safe[Math.floor(Math.random() * safe.length)];
+      a.nextDx = pick[0]; a.nextDy = pick[1];
+    }
+  }
+
+  function endRun(title, msg) {
+    running = false;
+    ovTitle.textContent = title;
+    ovSub.textContent = msg;
+    overlay.classList.remove('hide');
+    try {
+      window.parent.postMessage({ type: 'VIBEARCADE_SCORE', gameId: 'neon-turf', score }, window.location.origin);
+      if (score >= 150) window.parent.postMessage({ type: 'VIBEARCADE_REWARD', amount: Math.min(30, 10 + Math.floor(score / 300) * 5), source: 'neon-turf' }, window.location.origin);
+    } catch {}
+  }
+
+  function updateStats() {
+    const counts = new Map();
+    for (const a of actors) counts.set(a.id, 0);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const v = grid[y][x];
+      if (v) counts.set(v, (counts.get(v) || 0) + 1);
+    }
+    const total = COLS * ROWS;
+    const myCells = counts.get(1) || 0;
+    const pct = ((myCells / total) * 100);
+    score = Math.max(score, myCells * 5 + kos * 250);
+    pctEl.textContent = pct.toFixed(1) + '%';
+    koEl.textContent = String(kos);
+    scoreEl.textContent = score.toLocaleString();
+
+    const ranked = [...actors].sort((a, b) => (counts.get(b.id) || 0) - (counts.get(a.id) || 0));
+    lbEl.innerHTML = '<div style="font-weight:800;color:#94a3b8;font-size:10px;text-transform:uppercase;margin-bottom:3px">Leaderboard</div>' +
+      ranked.map(a => `<div class="board-row"><span style="color:${a.color};font-weight:700">${a.name}</span><span>${(((counts.get(a.id)||0)/total)*100).toFixed(1)}%</span></div>`).join('');
+
+    if (pct >= 85) endRun('TURF KING!', 'You conquered ' + pct.toFixed(1) + '% of the arena! Score: ' + score.toLocaleString());
+  }
+
+  function step() {
+    for (const a of actors) {
+      if (!a.alive) continue;
+      if (!a.isPlayer) botThink(a);
+      if (!(a.nextDx === -a.dx && a.nextDy === -a.dy)) { a.dx = a.nextDx; a.dy = a.nextDy; }
+      const nx = a.x + a.dx, ny = a.y + a.dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+        if (a.isPlayer) { sfx(160, 0.2); endRun('OUT OF BOUNDS', 'Score: ' + score.toLocaleString() + ' — KOs: ' + kos); return; }
+        clearActor(a.id); respawnBot(a); continue;
+      }
+      const hitTrail = trail[ny][nx];
+      if (hitTrail > 0) {
+        if (hitTrail === a.id) {
+          if (a.isPlayer) { sfx(160, 0.2); endRun('TANGLED TRAIL', 'You crossed your own trail! Score: ' + score.toLocaleString()); return; }
+          clearActor(a.id); respawnBot(a); continue;
+        } else {
+          const victim = actors.find(v => v.id === hitTrail);
+          if (victim) {
+            clearActor(victim.id);
+            if (victim.isPlayer) { sfx(150, 0.25); endRun('ELIMINATED!', a.name + ' sliced your trail! Score: ' + score.toLocaleString()); return; }
+            if (a.isPlayer) { kos++; sfx(780, 0.14); }
+            respawnBot(victim);
+          }
+        }
+      }
+      a.x = nx; a.y = ny;
+      if (grid[ny][nx] === a.id) {
+        if (a.outSteps > 0) {
+          const gained = captureTerritory(a.id);
+          a.outSteps = 0;
+          a.maxOut = 4 + Math.floor(Math.random() * 6);
+          if (a.isPlayer && gained > 0) sfx(520 + Math.min(360, gained * 8), 0.12);
+        }
+      } else {
+        trail[ny][nx] = a.id;
+        a.outSteps++;
+      }
+    }
+    updateStats();
+  }
+
+  function setDir(dx, dy) {
+    const p = actors[0];
+    if (!p || !running) return;
+    if (dx === -p.dx && dy === -p.dy) return;
+    p.nextDx = dx; p.nextDy = dy;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); setDir(0, -1); }
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); setDir(0, 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); setDir(-1, 0); }
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); setDir(1, 0); }
+  });
+
+  let dragStart = null;
+  canvas.addEventListener('pointerdown', (e) => { dragStart = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragStart || !running) return;
+    const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    if (Math.hypot(dx, dy) > 16) {
+      if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0);
+      else setDir(0, dy > 0 ? 1 : -1);
+      dragStart = { x: e.clientX, y: e.clientY };
+    }
+  });
+  canvas.addEventListener('pointerup', () => { dragStart = null; });
+
+  let last = performance.now();
+  function draw(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (running) {
+      tickAcc += dt;
+      while (tickAcc >= STEP) { tickAcc -= STEP; step(); if (!running) break; }
+    }
+
+    const w = window.innerWidth, h = window.innerHeight;
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, w, h);
+
+    const p = actors[0] || { x: COLS / 2, y: ROWS / 2 };
+    const camX = p.x * TILE + TILE / 2 - w / 2;
+    const camY = p.y * TILE + TILE / 2 - h / 2;
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // Arena bg + border
+    ctx.fillStyle = '#0c1324';
+    ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-2, -2, COLS * TILE + 4, ROWS * TILE + 4);
+
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * TILE, 0); ctx.lineTo(x * TILE, ROWS * TILE); ctx.stroke(); }
+    for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * TILE); ctx.lineTo(COLS * TILE, y * TILE); ctx.stroke(); }
+
+    const colorMap = new Map(actors.map(a => [a.id, a]));
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const g = grid[y]?.[x] || 0;
+        if (g) {
+          const a = colorMap.get(g);
+          ctx.fillStyle = a ? a.dark : '#1e293b';
+          ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+          ctx.fillStyle = a ? a.color : '#34d399';
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+          ctx.globalAlpha = 1;
+        }
+        const tr = trail[y]?.[x] || 0;
+        if (tr) {
+          const a = colorMap.get(tr);
+          ctx.fillStyle = a ? a.color : '#fff';
+          ctx.globalAlpha = 0.55;
+          ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    // Draw heads
+    for (const a of actors) {
+      if (!a.alive) continue;
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.roundRect(a.x * TILE + 1, a.y * TILE + 1, TILE - 2, TILE - 2, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.name, a.x * TILE + TILE / 2, a.y * TILE - 5);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(draw);
+  }
+
+  muteBtn.addEventListener('click', () => { muted = !muted; muteBtn.textContent = muted ? 'Muted' : 'SFX On'; });
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('resetBtn').addEventListener('click', startGame);
+  window.addEventListener('resize', resize);
+  resize();
+  startGame();
+  running = false;
+  overlay.classList.remove('hide');
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

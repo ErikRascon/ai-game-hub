@@ -26,7 +26,6 @@ const siteBase = Astro.site ?? new URL('https://ai-game-hub.pages.dev');
 const canonicalUrl = new URL(Astro.url.pathname, siteBase).toString();
 const resolvedOgImage = new URL(ogImage, siteBase).toString();
 const cfAnalyticsToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN || '').trim();
-const adsenseClient = (import.meta.env.PUBLIC_ADSENSE_CLIENT || '').trim();
 
 const path = Astro.url.pathname;
 const navItems = [
@@ -60,13 +59,6 @@ const navItems = [
     <title>{title} | VibeArcade</title>
     {jsonLd && (
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    )}
-    {adsenseClient && (
-      <script
-        async
-        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
-        crossorigin="anonymous"
-      ></script>
     )}
   </head>
   <body class="min-h-screen bg-[#080c14] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
@@ -197,7 +189,7 @@ const navItems = [
               <li><a href="/games" class="text-slate-400 transition hover:text-emerald-300">All Browser Games</a></li>
               <li><a href="/play" class="text-slate-400 transition hover:text-emerald-300">VibeArcade Originals</a></li>
               <li><a href="/prizes" class="text-slate-400 transition hover:text-amber-200">3,600 Sprite Vault</a> &middot; <a href="/world" class="text-slate-400 transition hover:text-emerald-300">Sprite World</a></li>
-              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-300">Submit</a> &middot; <a href="/sponsor#sprite-club" class="text-slate-400 transition hover:text-amber-200">Sprite Club</a></li>
+              <li><a href="/submit" class="text-slate-400 transition hover:text-emerald-300">Submit a Game</a> &middot; <a href="/genres" class="text-slate-400 transition hover:text-emerald-300">Genres</a></li>
               <li><a href="/about" class="text-slate-400 transition hover:text-emerald-300">About</a> &middot; <a href="/privacy" class="text-slate-400 transition hover:text-emerald-300">Privacy</a></li>
             </ul>
           </div>
