@@ -30,6 +30,9 @@ export async function getStaticPaths() {
 const { game, otherPlayables } = Astro.props;
 const safeIframeSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
 const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
+const tournamentSponsorName = (import.meta.env.PUBLIC_TOURNAMENT_SPONSOR_NAME || '').trim();
+const tournamentSponsorUrl = (import.meta.env.PUBLIC_TOURNAMENT_SPONSOR_URL || '').trim();
+const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() || 'Top 3 Featured Every Monday';
 ---
 
 <BaseLayout
@@ -108,7 +111,14 @@ const sandboxAttr = getIframeSandboxPolicy(safeIframeSrc);
     </div>
   </section>
 
-  <GameLeaderboard client:load gameId={game.id} gameTitle={game.data.title} />
+  <GameLeaderboard
+    client:load
+    gameId={game.id}
+    gameTitle={game.data.title}
+    tournamentSponsorName={tournamentSponsorName}
+    tournamentSponsorUrl={tournamentSponsorUrl}
+    tournamentPrize={tournamentPrize}
+  />
 
   <div class="mt-6">
     <SponsorSlot placement={`play_${game.id}`} />

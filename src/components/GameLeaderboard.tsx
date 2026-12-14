@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Calendar, Check, Medal, Send, Trophy } from 'lucide-react';
+import { Calendar, Check, Crown, Flame, Medal, Send, Trophy } from 'lucide-react';
 import { getSpriteById } from '../lib/sprites';
 import { readWallet } from '../lib/vibeTokens';
 
@@ -8,18 +8,29 @@ interface ScoreEntry {
   initials: string;
   score: number;
   spriteId: string;
+  isSupporter?: boolean;
   createdAt: string;
 }
 
 interface Props {
   gameId: string;
   gameTitle: string;
+  tournamentSponsorName?: string;
+  tournamentSponsorUrl?: string;
+  tournamentPrize?: string;
 }
 
 const INITIALS_STORAGE_KEY = 'vibearcade_arcade_initials_v1';
+const SYNC_CODE_KEY = 'vibearcade_cloud_sync_code_v1';
 
-export default function GameLeaderboard({ gameId, gameTitle }: Props) {
-  const [scope, setScope] = useState<'all' | 'daily'>('all');
+export default function GameLeaderboard({
+  gameId,
+  gameTitle,
+  tournamentSponsorName = '',
+  tournamentSponsorUrl = '',
+  tournamentPrize = 'Top 3 Featured Every Monday',
+}: Props) {
+  const [scope, setScope] = useState<'weekly' | 'all' | 'daily'>('weekly');
   const [entries, setEntries] = useState<ScoreEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [initials, setInitials] = useState('');
@@ -34,7 +45,7 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
     } catch {}
   }, []);
 
-  async function loadBoard(nextScope: 'all' | 'daily') {
+  async function loadBoard(nextScope: 'weekly' | 'all' | 'daily') {
     setLoading(true);
     try {
       const res = await fetch(
@@ -89,8 +100,10 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
     setSubmitting(true);
     setFeedback(null);
     try {
+      let syncCode = '';
       try {
         localStorage.setItem(INITIALS_STORAGE_KEY, clean);
+        syncCode = localStorage.getItem(SYNC_CODE_KEY) || '';
       } catch {}
       const wallet = readWallet();
       const res = await fetch('/api/scores', {
@@ -101,6 +114,7 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
           initials: clean,
           score: pendingScore,
           spriteId: wallet.equippedSpriteId || '',
+          syncCode,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -126,6 +140,31 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
       aria-label={`${gameTitle} Leaderboard`}
       className="mt-6 rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-5"
     >
+      {/* Weekly Sponsored Tournament Ribbon */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+            <Flame className="h-3 w-3 text-amber-300" aria-hidden="true" />
+            <span>Weekly Challenge</span>
+          </span>
+          <span className="font-medium text-slate-200">{tournamentPrize}</span>
+        </div>
+        {tournamentSponsorName && tournamentSponsorUrl ? (
+          <a
+            href={tournamentSponsorUrl}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className="text-[11px] font-semibold text-amber-300 hover:underline"
+          >
+            Presented by {tournamentSponsorName}
+          </a>
+        ) : (
+          <a href="/sponsor" className="text-[11px] font-semibold text-amber-300/90 hover:underline">
+            Sponsor a Tournament &rarr;
+          </a>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Trophy className="h-4 w-4 text-amber-300" aria-hidden="true" />
@@ -135,6 +174,18 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
         </div>
 
         <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#080c14] p-0.5 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setScope('weekly')}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+              scope === 'weekly'
+                ? 'bg-emerald-500 text-slate-950'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Flame className="h-3 w-3" aria-hidden="true" />
+            <span>This Week</span>
+          </button>
           <button
             type="button"
             onClick={() => setScope('all')}
@@ -162,7 +213,6 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
         </div>
       </div>
 
-      {/* Live Run Score Capture Bar */}
       {pendingScore !== null && (
         <form
           onSubmit={handleSubmitScore}
@@ -211,7 +261,6 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
         </p>
       )}
 
-      {/* Top 10 List */}
       <div className="mt-4">
         {loading ? (
           <div className="py-5 text-center text-xs text-slate-500">
@@ -219,7 +268,7 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
           </div>
         ) : entries.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#080c14]/60 px-4 py-5 text-center text-xs text-slate-400">
-            No {scope === 'daily' ? "today's " : ''}scores yet. Finish a run above to claim{' '}
+            No scores in this bracket yet. Finish a run above to claim{' '}
             <strong className="text-amber-300">#1</strong> with your 3-letter arcade tag!
           </div>
         ) : (
@@ -260,9 +309,17 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
                       </span>
                     )}
 
-                    <span className="font-mono text-sm font-bold tracking-wider text-white">
+                    <span
+                      className={`font-mono text-sm font-bold tracking-wider ${
+                        entry.isSupporter ? 'text-amber-300' : 'text-white'
+                      }`}
+                    >
                       {entry.initials}
                     </span>
+
+                    {entry.isSupporter && (
+                      <Crown className="h-3.5 w-3.5 text-amber-300" aria-label="Vibe Club Supporter" />
+                    )}
                   </div>
 
                   <span className="font-mono text-sm font-bold tabular-nums text-emerald-300">
@@ -280,7 +337,7 @@ export default function GameLeaderboard({ gameId, gameTitle }: Props) {
         <a href="/prizes" className="text-amber-300/90 hover:underline">
           Prize Machine sprites
         </a>{' '}
-        appear beside your initials.
+        &amp; Vibe Club crowns appear beside your initials.
       </p>
     </section>
   );

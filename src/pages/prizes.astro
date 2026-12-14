@@ -2,17 +2,20 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import VibePrizeMachine from '../components/VibePrizeMachine';
+import CloudSyncPanel from '../components/CloudSyncPanel';
 
 const games = await getCollection('games');
 const earnGames = games
   .filter((g) => g.data.hostingType === 'self-hosted')
   .sort((a, b) => b.data.editorScore - a.data.editorScore)
   .map((g) => ({ id: g.id, title: g.data.title }));
+
+const vibeClubUrl = (import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() || '/sponsor#vibe-club';
 ---
 
 <BaseLayout
   title="Vibe Capsule Prize Machine & Collectible Sprites"
-  description="Earn free Vibe Tokens by playing games on VibeArcade.gg, spin the arcade capsule machine, and collect 20 pixel & neon sprites."
+  description="Earn free Vibe Tokens by playing games on VibeArcade.gg, spin the arcade capsule machine, sync progress across devices, and collect 20 arcade sprites."
 >
   <section class="mb-7">
     <h1 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
@@ -24,4 +27,6 @@ const earnGames = games
   </section>
 
   <VibePrizeMachine client:load earnGames={earnGames} />
+
+  <CloudSyncPanel client:load vibeClubUrl={vibeClubUrl} />
 </BaseLayout>

@@ -26,6 +26,7 @@ const BLOCKED_INITIALS = new Set([
 
 const INITIALS_RE = /^[A-Z0-9]{2,3}$/;
 const SPRITE_RE = /^[a-z0-9-]{0,40}$/;
+const SYNC_CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -37,8 +38,8 @@ function json(data, status = 200) {
   });
 }
 
-function getUtcDayKey() {
-  return new Date().toISOString().slice(0, 10);
+function getUtcDayKey(offsetDays = 0) {
+  return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
 }
 
 export async function onRequestGet({ env, request }) {
@@ -48,30 +49,42 @@ export async function onRequestGet({ env, request }) {
 
   const url = new URL(request.url);
   const gameId = (url.searchParams.get('gameId') || '').trim();
-  const scope = url.searchParams.get('scope') === 'daily' ? 'daily' : 'all';
+  const rawScope = url.searchParams.get('scope');
+  const scope = rawScope === 'daily' ? 'daily' : rawScope === 'weekly' ? 'weekly' : 'all';
 
   if (!ALLOWED_GAMES.has(gameId)) {
     return json({ error: 'Invalid or unsupported gameId' }, 400);
   }
 
-  const dayKey = getUtcDayKey();
+  const dayKey = getUtcDayKey(0);
+  const weekStartKey = getUtcDayKey(-6);
 
-  const query =
-    scope === 'daily'
-      ? env.DB.prepare(
-          `SELECT id, initials, score, sprite_id AS spriteId, created_at AS createdAt
-           FROM game_scores
-           WHERE game_id = ? AND day_key = ?
-           ORDER BY score DESC, created_at ASC
-           LIMIT 10`
-        ).bind(gameId, dayKey)
-      : env.DB.prepare(
-          `SELECT id, initials, score, sprite_id AS spriteId, created_at AS createdAt
-           FROM game_scores
-           WHERE game_id = ?
-           ORDER BY score DESC, created_at ASC
-           LIMIT 10`
-        ).bind(gameId);
+  let query;
+  if (scope === 'daily') {
+    query = env.DB.prepare(
+      `SELECT id, initials, score, sprite_id AS spriteId, is_supporter AS isSupporter, created_at AS createdAt
+       FROM game_scores
+       WHERE game_id = ? AND day_key = ?
+       ORDER BY score DESC, created_at ASC
+       LIMIT 10`
+    ).bind(gameId, dayKey);
+  } else if (scope === 'weekly') {
+    query = env.DB.prepare(
+      `SELECT id, initials, score, sprite_id AS spriteId, is_supporter AS isSupporter, created_at AS createdAt
+       FROM game_scores
+       WHERE game_id = ? AND day_key >= ?
+       ORDER BY score DESC, created_at ASC
+       LIMIT 10`
+    ).bind(gameId, weekStartKey);
+  } else {
+    query = env.DB.prepare(
+      `SELECT id, initials, score, sprite_id AS spriteId, is_supporter AS isSupporter, created_at AS createdAt
+       FROM game_scores
+       WHERE game_id = ?
+       ORDER BY score DESC, created_at ASC
+       LIMIT 10`
+    ).bind(gameId);
+  }
 
   const { results } = await query.all();
 
@@ -79,11 +92,13 @@ export async function onRequestGet({ env, request }) {
     gameId,
     scope,
     dayKey,
+    weekStartKey,
     entries: (results || []).map((r) => ({
       id: Number(r.id),
       initials: String(r.initials || 'PLY'),
       score: Number(r.score || 0),
       spriteId: String(r.spriteId || ''),
+      isSupporter: Boolean(r.isSupporter),
       createdAt: String(r.createdAt || ''),
     })),
   });
@@ -125,13 +140,25 @@ export async function onRequestPost({ env, request }) {
 
   const spriteId = String(body?.spriteId || '').trim().toLowerCase();
   const safeSpriteId = SPRITE_RE.test(spriteId) ? spriteId : '';
-  const dayKey = getUtcDayKey();
+  const syncCode = String(body?.syncCode || '').trim().toUpperCase();
+  const dayKey = getUtcDayKey(0);
+
+  let isSupporter = 0;
+  if (SYNC_CODE_RE.test(syncCode)) {
+    const prof = await env.DB.prepare(
+      'SELECT is_supporter FROM player_profiles WHERE sync_code = ?'
+    )
+      .bind(syncCode)
+      .first()
+      .catch(() => null);
+    if (prof?.is_supporter) isSupporter = 1;
+  }
 
   await env.DB.prepare(
-    `INSERT INTO game_scores (game_id, initials, score, sprite_id, day_key)
-     VALUES (?, ?, ?, ?, ?)`
+    `INSERT INTO game_scores (game_id, initials, score, sprite_id, day_key, is_supporter)
+     VALUES (?, ?, ?, ?, ?, ?)`
   )
-    .bind(gameId, initials, score, safeSpriteId, dayKey)
+    .bind(gameId, initials, score, safeSpriteId, dayKey, isSupporter)
     .run();
 
   const rankRow = await env.DB.prepare(
@@ -148,6 +175,7 @@ export async function onRequestPost({ env, request }) {
     initials,
     score,
     rank: Number(rankRow?.rank || 1),
+    isSupporter: Boolean(isSupporter),
     dayKey,
   });
 }

@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Neon Drop Merge | VibeArcade</title>
+    <script src="/hosted-games/vibearcade-sdk.js"></script>
     <style>
       * {
         box-sizing: border-box;
@@ -232,6 +233,7 @@
           <button id="muteBtn" class="mini-btn" type="button">SFX On</button>
           <button id="restartBtn" class="mini-btn" type="button">Reset</button>
         </div>
+        <button id="clearBoostBtn" class="mini-btn" type="button" style="border-color:rgba(251,191,36,0.45);color:#fde68a;">Clear 3 Small (1/Run)</button>
       </aside>
 
       <!-- Mobile Compact Bar -->
@@ -372,6 +374,7 @@
       let dangerTimer = 0;
       let gameOver = false;
       let bestRewardedThisRun = false;
+      let clearBoostUsed = false;
       let nextId = 1;
 
       function randDropTier() {
@@ -399,6 +402,9 @@
         dangerTimer = 0;
         gameOver = false;
         bestRewardedThisRun = false;
+        clearBoostUsed = false;
+        const boostBtn = document.getElementById('clearBoostBtn');
+        if (boostBtn) { boostBtn.disabled = false; boostBtn.textContent = 'Clear 3 Small (1/Run)'; }
         scoreEl.textContent = '0';
         mScoreEl.textContent = '0';
         shareMsg.textContent = '';
@@ -482,6 +488,27 @@
       document.getElementById('mMuteBtn').addEventListener('click', toggleMute);
       document.getElementById('restartBtn').addEventListener('click', resetGame);
       document.getElementById('playAgainBtn').addEventListener('click', resetGame);
+      document.getElementById('clearBoostBtn').addEventListener('click', () => {
+        if (gameOver || clearBoostUsed || orbs.length === 0) return;
+        const doClear = () => {
+          clearBoostUsed = true;
+          const smallest = [...orbs].sort((a, b) => a.tier - b.tier).slice(0, 3);
+          const removeIds = new Set(smallest.map((o) => o.id));
+          smallest.forEach((o) => spawnParticles(o.x, o.y, TIERS[o.tier].color, 12));
+          orbs = orbs.filter((o) => !removeIds.has(o.id));
+          const btn = document.getElementById('clearBoostBtn');
+          if (btn) { btn.disabled = true; btn.textContent = 'Boost Used'; }
+          tokenPop.textContent = 'Cleared 3 Small Orbs!';
+          tokenPop.classList.add('show');
+          setTimeout(() => tokenPop.classList.remove('show'), 1800);
+          popSound(4);
+        };
+        if (window.VibeArcadeSDK) {
+          window.VibeArcadeSDK.requestReward({ name: 'neon-merge-clear3', onGrant: doClear });
+        } else {
+          doClear();
+        }
+      });
 
       document.getElementById('shareBtn').addEventListener('click', async () => {
         const text = `🔮 Neon Drop Merge on VibeArcade.gg\nScore: ${score.toLocaleString()} | Best: ${bestScore.toLocaleString()}\nPlay free: https://ai-game-hub.pages.dev/games/neon-drop-merge`;

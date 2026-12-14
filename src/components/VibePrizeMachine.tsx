@@ -23,6 +23,7 @@ import {
   WALLET_EVENT,
   canClaimDailyBonus,
   claimDailyBonus,
+  awardVibeTokens,
   equipSprite,
   readWallet,
   spinCapsule,
@@ -84,10 +85,15 @@ export default function VibePrizeMachine({ earnGames = [] }: Props) {
   const [filter, setFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [statusMsg, setStatusMsg] = useState('');
   const [copied, setCopied] = useState(false);
+  const [boostClaimed, setBoostClaimed] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     setWallet(readWallet());
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      setBoostClaimed(localStorage.getItem('vibearcade_token_boost_day') === todayKey);
+    } catch {}
     const sync = () => setWallet(readWallet());
     window.addEventListener(WALLET_EVENT, sync);
     window.addEventListener('storage', sync);
@@ -140,6 +146,45 @@ export default function VibePrizeMachine({ earnGames = [] }: Props) {
     } else {
       setStatusMsg('Daily bonus already claimed today — come back tomorrow!');
     }
+  }
+
+  function handleRewardedBoost() {
+    if (boostClaimed) return;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const grant = () => {
+      const updated = awardVibeTokens(50);
+      setWallet(updated);
+      setBoostClaimed(true);
+      try {
+        localStorage.setItem('vibearcade_token_boost_day', todayKey);
+      } catch {}
+      playNotes([
+        [523.25, 0, 0.09],
+        [659.25, 0.08, 0.1],
+        [880, 0.16, 0.2],
+      ]);
+      setStatusMsg('+50 Bonus Vibe Tokens unlocked — ready for a free capsule spin!');
+    };
+
+    const adBreakFn = (window as unknown as { adBreak?: (cfg: unknown) => void }).adBreak;
+    if (typeof adBreakFn === 'function') {
+      try {
+        adBreakFn({
+          type: 'reward',
+          name: 'prizes-token-boost',
+          beforeReward: (showAd: () => void) => showAd(),
+          adViewed: grant,
+          adDismissed: () => setStatusMsg('Ad dismissed before completion.'),
+          adBreakDone: (info: { breakStatus?: string }) => {
+            if (info && info.breakStatus !== 'viewed' && info.breakStatus !== 'dismissed') {
+              grant();
+            }
+          },
+        });
+        return;
+      } catch {}
+    }
+    grant();
   }
 
   function handleSpin() {
@@ -345,6 +390,22 @@ export default function VibePrizeMachine({ earnGames = [] }: Props) {
                   <span>Daily Check-In Claimed Today</span>
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRewardedBoost}
+              disabled={boostClaimed}
+              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+                !boostClaimed
+                  ? 'border-cyan-400/35 bg-cyan-400/10 text-cyan-200 hover:border-cyan-300 hover:bg-cyan-400/20'
+                  : 'border-white/[0.06] bg-[#080c14] text-slate-500'
+              }`}
+            >
+              <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {boostClaimed ? 'Daily Spin Boost Claimed' : 'Bonus Spin Boost (+50 Tokens)'}
+              </span>
             </button>
           </div>
 

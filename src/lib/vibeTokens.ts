@@ -54,7 +54,7 @@ export function readWallet(): VibeWallet {
   }
 }
 
-function saveWallet(wallet: VibeWallet): VibeWallet {
+export function saveWallet(wallet: VibeWallet): VibeWallet {
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(WALLET_KEY, JSON.stringify(wallet));

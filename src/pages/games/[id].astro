@@ -6,6 +6,7 @@ import TrackedPlayButton from '../../components/TrackedPlayButton';
 import GameUpvoteButton from '../../components/GameUpvoteButton';
 import SaveGameButton from '../../components/SaveGameButton';
 import BuildStackAffiliates from '../../components/BuildStackAffiliates.astro';
+import InspiredByGames from '../../components/InspiredByGames.astro';
 import EmbedBadge from '../../components/EmbedBadge.astro';
 import GameThumbnail from '../../components/GameThumbnail.astro';
 import GameLeaderboard from '../../components/GameLeaderboard';
@@ -54,6 +55,9 @@ const safeEmbedSrc = sanitizeLaunchUrl(game.data.embedUrl || game.data.playUrl);
 const sandboxAttr = getIframeSandboxPolicy(safeEmbedSrc);
 const ogImagePath = `/og/${game.id}.svg`;
 const siteOrigin = (Astro.site?.toString() || 'https://ai-game-hub.pages.dev').replace(/\/$/, '');
+const tournamentSponsorName = (import.meta.env.PUBLIC_TOURNAMENT_SPONSOR_NAME || '').trim();
+const tournamentSponsorUrl = (import.meta.env.PUBLIC_TOURNAMENT_SPONSOR_URL || '').trim();
+const tournamentPrize = (import.meta.env.PUBLIC_TOURNAMENT_PRIZE || '').trim() || 'Top 3 Featured Every Monday';
 
 const controlsSummary = isSelfHosted
   ? 'Keyboard, Mouse & Touch'
@@ -273,9 +277,16 @@ const gameJsonLd = {
       </div>
     </div>
 
-    <!-- Live Global & Daily Leaderboard for On-Site Arcade Games -->
+    <!-- Live Global, Weekly Tournament & Daily Leaderboard for On-Site Arcade Games -->
     {isSelfHosted && (
-      <GameLeaderboard client:load gameId={game.id} gameTitle={game.data.title} />
+      <GameLeaderboard
+        client:load
+        gameId={game.id}
+        gameTitle={game.data.title}
+        tournamentSponsorName={tournamentSponsorName}
+        tournamentSponsorUrl={tournamentSponsorUrl}
+        tournamentPrize={tournamentPrize}
+      />
     )}
 
     <!-- Concise Quick Notes & Tips -->
@@ -326,6 +337,12 @@ const gameJsonLd = {
         </div>
       </section>
     )}
+
+    <InspiredByGames
+      gameId={game.id}
+      gameTitle={game.data.title}
+      genre={game.data.genre}
+    />
 
     <BuildStackAffiliates
       gameTitle={game.data.title}

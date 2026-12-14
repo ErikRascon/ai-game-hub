@@ -15,7 +15,11 @@ const weeklySponsorUrl =
   'mailto:sponsors@vibearcade.gg?subject=Weekly%20Sponsor%20Slot%20Inquiry&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20are%20interested%20in%20booking%20a%20Weekly%20Sponsor%20Slot%20on%20VibeArcade.gg.%0A%0ACompany%20%2F%20Product%3A%0ATarget%20URL%3A%0APreferred%20Week%3A';
 
 const gameJamMailto =
-  'mailto:sponsors@vibearcade.gg?subject=VibeArcade%20Game%20Jam%20Sponsorship&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20would%20like%20to%20discuss%20sponsoring%20a%20monthly%20VibeArcade%20Browser%20Game%20Jam.%0A%0ACompany%3A%0ABudget%20%2F%20Prize%20Pool%3A';
+  'mailto:sponsors@vibearcade.gg?subject=VibeArcade%20Tournament%20%2F%20Hosting%20Sponsorship&body=Hi%20VibeArcade%20Team%2C%0A%0AWe%20would%20like%20to%20sponsor%20a%20Weekly%20Leaderboard%20Tournament%20or%20license%20a%20VibeArcade%20Original.%0A%0ACompany%3A%0ABudget%20%2F%20Goal%3A';
+
+const vibeClubUrl =
+  (import.meta.env.PUBLIC_VIBE_CLUB_URL || '').trim() ||
+  'mailto:sponsors@vibearcade.gg?subject=Vibe%20Club%20Supporter%20Pass%20(%244.99)&body=Hi%20VibeArcade%20Team%2C%0A%0AI%20would%20like%20to%20join%20Vibe%20Club.%0A%0AMy%20Cloud%20Sync%20Code%3A';
 ---
 
 <BaseLayout
@@ -142,25 +146,26 @@ const gameJamMailto =
     <article class="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0e1422]/90 p-6">
       <div>
         <span class="inline-flex rounded bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-          Custom
+          High Engagement
         </span>
-        <h2 class="mt-3 font-display text-2xl font-bold text-white">Arcade Hosting</h2>
+        <h2 class="mt-3 font-display text-2xl font-bold text-white">Sponsored Tournament</h2>
         <div class="mt-2 flex items-baseline gap-1.5">
-          <span class="font-display text-4xl font-extrabold text-white">Custom</span>
+          <span class="font-display text-4xl font-extrabold tabular-nums text-white">$299</span>
+          <span class="text-sm text-slate-400">/ week</span>
         </div>
 
         <ul class="mt-5 space-y-2.5 text-sm text-slate-300">
           <li class="flex items-start gap-2.5">
             <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-            <span>Host your HTML5 / WebGPU build on <code>/play</code></span>
+            <span>&ldquo;Presented by [Your Brand]&rdquo; banner above live D1 leaderboards</span>
           </li>
           <li class="flex items-start gap-2.5">
             <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-            <span>Co-hosted browser game jams</span>
+            <span>Players compete all week across all 8 instant-play originals</span>
           </li>
           <li class="flex items-start gap-2.5">
             <Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-            <span>Creator credit, store links &amp; rev-share options</span>
+            <span>Includes non-exclusive HTML5 licensing &amp; custom jam options</span>
           </li>
         </ul>
       </div>
@@ -170,10 +175,37 @@ const gameJamMailto =
           href={gameJamMailto}
           class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#080c14] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/45 hover:text-emerald-300"
         >
-          <span>Get in Touch</span>
+          <span>Sponsor a Tournament</span>
           <Icon name="arrow-up-right" class="h-4 w-4" />
         </a>
       </div>
     </article>
+  </section>
+
+  <!-- Player Supporter Tier: Vibe Club -->
+  <section id="vibe-club" class="mt-8 rounded-2xl border border-amber-400/30 bg-[#0e1422]/95 p-6">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <span class="inline-flex rounded bg-amber-400/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-200">
+          For Players &middot; Optional
+        </span>
+        <h2 class="mt-2 font-display text-2xl font-bold text-white">
+          Vibe Club Supporter Pass <span class="text-amber-300">$4.99</span>
+        </h2>
+        <p class="mt-1.5 max-w-2xl text-sm text-slate-300">
+          Keep VibeArcade fast and indie. Includes an ad-free arcade, a Gold Crown badge next to your 3-letter tag on every leaderboard, and priority Cloud Save Sync. Zero pay-to-win.
+        </p>
+      </div>
+
+      <a
+        href={vibeClubUrl}
+        target={vibeClubUrl.startsWith('http') ? '_blank' : '_self'}
+        rel={vibeClubUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+        class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300"
+      >
+        <span>Join Vibe Club</span>
+        <Icon name="arrow-up-right" class="h-4 w-4" />
+      </a>
+    </div>
   </section>
 </BaseLayout>

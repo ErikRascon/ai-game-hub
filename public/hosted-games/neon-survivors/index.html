@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Neon Survivors | VibeArcade</title>
+    <script src="/hosted-games/vibearcade-sdk.js"></script>
     <style>
       * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
       html, body {
@@ -127,7 +128,10 @@
       <div class="kicker" style="color:#fbbf24;">Swarm Overwhelmed</div>
       <h2 id="overScore">Score: 0</h2>
       <p id="overStats"></p>
-      <button id="retryBtn" class="cta" type="button">Play Again</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <button id="reviveBtn" class="cta" type="button" style="background:#fbbf24;color:#090d16;">Revive + Nova (1/Run)</button>
+        <button id="retryBtn" class="cta" type="button">Play Again</button>
+      </div>
     </div>
 
     <script>
@@ -202,6 +206,7 @@
           novaTimer: 1.5,
           bladeAngle: 0,
           shake: 0,
+          revivedOnce: false,
           player: {
             x: 0, y: 0, r: 14, hp: 100, maxHp: 100, speed: 195,
             dmg: 22, fireDelay: 0.42, projectiles: 1, pierce: 0,
@@ -324,6 +329,8 @@
         emitScore(finalScore);
         document.getElementById('overScore').textContent = `Score: ${finalScore.toLocaleString()}`;
         document.getElementById('overStats').textContent = `Survived ${formatTime(state.time)} • Level ${state.player.level} • ${state.kills} Eliminations • Best: ${bestScore.toLocaleString()}`;
+        const revBtn = document.getElementById('reviveBtn');
+        if (revBtn) revBtn.style.display = state.revivedOnce ? 'none' : 'inline-block';
         document.getElementById('overModal').classList.remove('hidden');
         sfx(190, 0.3, 'sawtooth', 0.08);
       }
@@ -690,6 +697,28 @@
 
       document.getElementById('startBtn').addEventListener('click', resetRun);
       document.getElementById('retryBtn').addEventListener('click', resetRun);
+      document.getElementById('reviveBtn').addEventListener('click', () => {
+        if (!state || state.revivedOnce) return;
+        const doRevive = () => {
+          state.revivedOnce = true;
+          state.running = true;
+          state.paused = false;
+          state.player.hp = Math.round(state.player.maxHp * 0.7);
+          state.player.invuln = 2.5;
+          // Clear nearby threats with a massive revival shockwave
+          state.eBullets = [];
+          state.novas.push({ x: state.player.x, y: state.player.y, r: 20, maxR: 280, life: 0.35 });
+          state.enemies = state.enemies.filter((e) => Math.hypot(e.x - state.player.x, e.y - state.player.y) > 260);
+          document.getElementById('overModal').classList.add('hidden');
+          sfx(640, 0.22);
+          updateHud();
+        };
+        if (window.VibeArcadeSDK) {
+          window.VibeArcadeSDK.requestReward({ name: 'neon-survivors-revive', onGrant: doRevive });
+        } else {
+          doRevive();
+        }
+      });
       document.getElementById('muteBtn').addEventListener('click', () => {
         muted = !muted;
         document.getElementById('muteBtn').textContent = muted ? 'Muted' : 'SFX On';

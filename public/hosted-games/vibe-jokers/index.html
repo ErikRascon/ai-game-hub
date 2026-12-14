@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vibe Jokers | VibeArcade</title>
+    <script src="/hosted-games/vibearcade-sdk.js"></script>
     <style>
       * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
       html, body {
@@ -239,6 +240,7 @@
           <button id="sortSuitBtn" class="btn btn-sec" type="button">Sort Suit</button>
           <button id="playBtn" class="btn btn-play" type="button" disabled>Play Hand</button>
           <button id="discardBtn" class="btn btn-discard" type="button" disabled>Discard</button>
+          <button id="boostHandBtn" class="btn btn-sec" type="button" style="border-color:rgba(251,191,36,0.45);color:#fde68a;">+1 Hand Boost</button>
         </div>
 
         <!-- Relic Shop Modal -->
@@ -359,6 +361,7 @@
         shopItems: [],
         sortBy: 'rank',
         busy: false,
+        boostUsedThisAnte: false,
       };
 
       function getTarget(ante) {
@@ -507,6 +510,11 @@
 
         document.getElementById('playBtn').disabled = state.busy || selectedCards.length === 0 || state.handsLeft <= 0;
         document.getElementById('discardBtn').disabled = state.busy || selectedCards.length === 0 || state.discardsLeft <= 0;
+        const boostBtn = document.getElementById('boostHandBtn');
+        if (boostBtn) {
+          boostBtn.disabled = state.busy || state.boostUsedThisAnte;
+          boostBtn.textContent = state.boostUsedThisAnte ? 'Boost Used' : '+1 Hand Boost';
+        }
 
         renderRelics();
         renderHand();
@@ -647,6 +655,7 @@
         state.ante = anteNum;
         state.handsLeft = 4;
         state.discardsLeft = 3;
+        state.boostUsedThisAnte = false;
         state.roundScore = 0;
         state.deck = buildDeck();
         state.hand = [];
@@ -667,6 +676,19 @@
 
       document.getElementById('playBtn').addEventListener('click', playSelectedHand);
       document.getElementById('discardBtn').addEventListener('click', discardSelected);
+      document.getElementById('boostHandBtn').addEventListener('click', () => {
+        if (state.busy || state.boostUsedThisAnte) return;
+        const sdk = window.VibeArcadeSDK;
+        const grant = () => {
+          state.boostUsedThisAnte = true;
+          state.handsLeft += 1;
+          tone(700, 0.14);
+          showToast('+1 Bonus Hand Activated!');
+          renderAll();
+        };
+        if (sdk) sdk.requestReward({ name: 'vibe-jokers-extra-hand', onGrant: grant });
+        else grant();
+      });
       document.getElementById('sortRankBtn').addEventListener('click', () => { state.sortBy = 'rank'; sortHand(); renderAll(); });
       document.getElementById('sortSuitBtn').addEventListener('click', () => { state.sortBy = 'suit'; sortHand(); renderAll(); });
       document.getElementById('rerollBtn').addEventListener('click', () => {
