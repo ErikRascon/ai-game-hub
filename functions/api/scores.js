@@ -1,4 +1,6 @@
 const ALLOWED_GAMES = new Set([
+  'crt-overload',
+  'turf-blitz',
   'stacker-tower',
   'neon-claw',
   'coin-dozer',
@@ -21,6 +23,8 @@ const ALLOWED_GAMES = new Set([
 ]);
 
 const MAX_SCORE_BY_GAME = {
+  'crt-overload': 5000000,
+  'turf-blitz': 5000000,
   'stacker-tower': 500000,
   'neon-claw': 500000,
   'coin-dozer': 5000000,
