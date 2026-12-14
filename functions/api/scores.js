@@ -1,5 +1,13 @@
 const ALLOWED_GAMES = new Set([
   'vibe-jokers',
+  'prism-blocks',
+  'neon-turf',
+  'pulse-dash',
+  'ricochet-swarm',
+  'viper-orbit',
+  'vibe-defense',
+  'drift-circuit',
+  'vibe-beatbox',
   'neon-survivors',
   'neon-drop-merge',
   'neon-dodge',
@@ -11,6 +19,14 @@ const ALLOWED_GAMES = new Set([
 
 const MAX_SCORE_BY_GAME = {
   'vibe-jokers': 50000000,
+  'prism-blocks': 10000000,
+  'neon-turf': 500000,
+  'pulse-dash': 500000,
+  'ricochet-swarm': 10000000,
+  'viper-orbit': 5000000,
+  'vibe-defense': 5000000,
+  'drift-circuit': 1000000,
+  'vibe-beatbox': 1000000,
   'neon-survivors': 5000000,
   'neon-drop-merge': 500000,
   'neon-dodge': 500000,
