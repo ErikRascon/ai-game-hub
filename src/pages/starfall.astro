@@ -1,0 +1,7 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Game from '../components/StarfallBlitzGame';
+---
+<BaseLayout title="Starfall Blitz | VibeArcade" gameClientMode>
+  <div class="h-full overflow-auto"><Game client:only="react" /></div>
+</BaseLayout>

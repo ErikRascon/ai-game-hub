@@ -10,7 +10,8 @@
 /about /privacy/ 301
 /rss.xml / 301
 /play/deadblock-outpost /play/ 301
-/play/crypt-of-sparks /play/ 301
+/play/crypt-of-sparks /crypt/ 301
+/play/starfall-blitz /starfall/ 301
 /play/crt-overload /play/ 301
 /play/turf-blitz /play/ 301
 /play/coin-dozer /play/ 301

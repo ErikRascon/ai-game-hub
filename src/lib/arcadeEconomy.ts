@@ -298,6 +298,38 @@ export const AWARDS_CATALOG: readonly AwardDef[] = [
     rewardGearId: 'knight_visor',
     rewardBox: 'holo_gold',
   },
+  {
+    id: 'crypt_delver',
+    title: 'Reactor Delver',
+    description: 'Clear Floor 1 and defeat a Floor Boss in Crypt of Sparks 3D.',
+    icon: '⚡',
+    rewardGearId: 'dungeon_torch_cape',
+    rewardTokens: 45,
+  },
+  {
+    id: 'crypt_sovereign',
+    title: 'Void Breaker',
+    description: 'Clear Floor 3 (Void Sovereign) in Crypt of Sparks 3D.',
+    icon: '🌌',
+    rewardGearId: 'arcane_rune_gauntlet',
+    rewardBox: 'rare',
+  },
+  {
+    id: 'starfall_hattrick',
+    title: 'Starfall Hat-Trick',
+    description: 'Score 3+ goals in a single Starfall Blitz 3D match.',
+    icon: '⚽',
+    rewardGearId: 'track_pants',
+    rewardTokens: 40,
+  },
+  {
+    id: 'starfall_champion',
+    title: 'Apex Blitz Champion',
+    description: 'Win Tier 3 (Apex Final) in the Starfall Blitz 3D Gauntlet.',
+    icon: '🏆',
+    rewardGearId: 'neon_visor',
+    rewardBox: 'holo_gold',
+  },
 ];
 
 export type BountyMetric =
@@ -312,7 +344,11 @@ export type BountyMetric =
   | 'deadblock_rescue'
   | 'deadblock_build'
   | 'deadblock_barrels'
-  | 'deadblock_no_breach';
+  | 'deadblock_no_breach'
+  | 'crypt_floor'
+  | 'crypt_boss'
+  | 'starfall_goals'
+  | 'starfall_wins';
 
 export interface BountyDef {
   id: string;
@@ -456,12 +492,65 @@ export const BOUNTY_POOL: readonly BountyDef[] = [
     description: 'Push through Night 3 & defeat the Apex Siege Boss.',
     metric: 'deadblock_night',
     target: 3,
-    jumpHref: '/play',
+    jumpHref: '/play?game=deadblock-outpost',
     jumpLabel: 'Deploy Outpost',
     rewardTokens: 90,
     rewardShards: 145,
     rewardShardTier: 'holo',
     rewardBox: 'rare',
+  },
+  {
+    id: 'b_crypt_floor1',
+    category: 'arcade',
+    title: 'Reactor Crypt Breach',
+    description: 'Clear Floor 1 & extract from Crypt of Sparks 3D.',
+    metric: 'crypt_floor',
+    target: 1,
+    jumpHref: '/play?game=crypt-of-sparks',
+    jumpLabel: 'Enter Crypt 3D',
+    rewardTokens: 60,
+    rewardShards: 95,
+    rewardShardTier: 'rare',
+  },
+  {
+    id: 'b_crypt_boss',
+    category: 'arcade',
+    title: 'Spark Core Slayer',
+    description: 'Defeat 2 Reactor Floor Bosses in Crypt of Sparks 3D.',
+    metric: 'crypt_boss',
+    target: 2,
+    jumpHref: '/play?game=crypt-of-sparks',
+    jumpLabel: 'Enter Crypt 3D',
+    rewardTokens: 85,
+    rewardShards: 135,
+    rewardShardTier: 'holo',
+    rewardBox: 'rare',
+  },
+  {
+    id: 'b_starfall_goals',
+    category: 'arcade',
+    title: 'Plasma Striker',
+    description: 'Score 4 goals across Starfall Blitz 3D matches.',
+    metric: 'starfall_goals',
+    target: 4,
+    jumpHref: '/play?game=starfall-blitz',
+    jumpLabel: 'Play Starfall 3D',
+    rewardTokens: 55,
+    rewardShards: 85,
+    rewardShardTier: 'standard',
+  },
+  {
+    id: 'b_starfall_win2',
+    category: 'arcade',
+    title: 'Gauntlet Contender',
+    description: 'Win 2 Championship matches in Starfall Blitz 3D.',
+    metric: 'starfall_wins',
+    target: 2,
+    jumpHref: '/play?game=starfall-blitz',
+    jumpLabel: 'Play Starfall 3D',
+    rewardTokens: 75,
+    rewardShards: 120,
+    rewardShardTier: 'rare',
   },
 ];
 
@@ -531,6 +620,9 @@ export interface ArcadeEconomyState {
     deadblockRescues: number;
     deadblockBuilds: number;
     deadblockBossesDefeated: number;
+    starfallGoals?: number;
+    starfallWins?: number;
+    starfallMaxTier?: number;
   };
   dailyCheckIn?: {
     streak: number;
@@ -614,6 +706,9 @@ function defaultEconomy(): ArcadeEconomyState {
       deadblockRescues: 0,
       deadblockBuilds: 0,
       deadblockBossesDefeated: 0,
+      starfallGoals: 0,
+      starfallWins: 0,
+      starfallMaxTier: 0,
     },
     dailyCheckIn: {
       streak: 0,
@@ -940,7 +1035,7 @@ export function recordWorldMilestone(
   return { economy: saveEconomy(state), unlockedAwards, grantedBox, grantedGear, shardsEarned };
 }
 
-export type EmbeddedGameId = 'deadblock-outpost';
+export type EmbeddedGameId = 'deadblock-outpost' | 'crypt-of-sparks' | 'starfall-blitz';
 
 export interface GameRunSummary {
   gameId: EmbeddedGameId;
@@ -1036,7 +1131,7 @@ export interface BossLootResult {
 }
 
 export function grantBossEncounterLoot(
-  gameId: 'deadblock-outpost',
+  gameId: EmbeddedGameId,
   bossName: string,
   tierLevel: number,
   luckRank = 0,
@@ -1048,8 +1143,17 @@ export function grantBossEncounterLoot(
   const rareShardsEarned = 70 + tierLevel * 20;
   const holoShardsEarned = 40 + tierLevel * 20;
   awardVibeTokens(tokensEarned);
-  state.outpostScrap += currencyEarned;
-  state.stats.deadblockBossesDefeated += 1;
+  if (gameId === 'crypt-of-sparks') {
+    state.dungeonSparks += currencyEarned;
+    state.stats.cryptBossesDefeated += 1;
+    bumpBountyMetric(state, 'crypt_boss', 1, 'add');
+  } else if (gameId === 'starfall-blitz') {
+    state.outpostScrap += Math.round(currencyEarned * 0.5);
+    state.dungeonSparks += Math.round(currencyEarned * 0.5);
+  } else {
+    state.outpostScrap += currencyEarned;
+    state.stats.deadblockBossesDefeated += 1;
+  }
   state.bossCores = (state.bossCores || 0) + 1;
   state.keyShards.rare += rareShardsEarned;
   state.keyShards.holo += holoShardsEarned;
@@ -1061,7 +1165,7 @@ export function grantBossEncounterLoot(
     state.lootBoxes[crateTier] = (state.lootBoxes[crateTier] || 0) + 1;
   }
 
-  // Roll exclusive Boss-Only Gear (preferring unowned drops; dupes add salvageable spare!)
+  // Roll exclusive Boss-Only / Champion Gear (preferring unowned drops; dupes add salvageable spare!)
   let bossGear: GearItem | null = null;
   let isDuplicateBossGear = false;
   const bossPool = getBossGearBySource(gameId);
@@ -1083,8 +1187,8 @@ export function grantBossEncounterLoot(
   const saved = saveEconomy(state);
   emitWorldTicker(
     bossGear && !isDuplicateBossGear
-      ? `👑 BOSS DROP! Slayed ${bossName} & claimed ${bossGear.name} + 1 Boss Core!`
-      : `🔥 Slayed ${bossName} for +1 Boss Trophy Core & +${rareShardsEarned} Rare / +${holoShardsEarned} Holo Shards!`
+      ? `👑 BOSS DROP! Defeated ${bossName} & claimed ${bossGear.name} + 1 Boss Core!`
+      : `🔥 Defeated ${bossName} for +1 Boss Trophy Core & +${rareShardsEarned} Rare / +${holoShardsEarned} Holo Shards!`
   );
 
   return {
@@ -1119,6 +1223,8 @@ export function recordArcadeRun(input: {
   zeroBreachNight?: boolean;
   riskMultiplier?: number;
   unbankedCrates?: LootBoxTier[];
+  matchesWon?: number;
+  championshipTier?: number;
 }): GameRunSummary {
   const state = readEconomy();
   const prevBest = state.bestScores[input.gameId] || 0;
@@ -1242,6 +1348,106 @@ export function recordArcadeRun(input: {
     } else {
       emitWorldTicker(`🗼 Outpost Run complete · +${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} Vault Key Shards recovered!`);
     }
+  } else if (input.gameId === 'crypt-of-sparks') {
+    const floors = input.floorsCleared || 0;
+    const bosses = input.bossesDefeated || 0;
+    sparksEarned = Math.max(14, Math.floor((16 + floors * 20 + bosses * 16 + input.score / 50) * (extracted ? 1.15 : 0.85)));
+    state.dungeonSparks += sparksEarned;
+    if (floors > state.stats.cryptMaxFloor) state.stats.cryptMaxFloor = floors;
+    bumpBountyMetric(state, 'crypt_floor', floors, 'max');
+    if (floors >= 1) {
+      const a = grantAward(state, 'crypt_delver');
+      if (a) extraAwards.push(a);
+    }
+    if (floors >= 3) {
+      const a = grantAward(state, 'crypt_sovereign');
+      if (a) extraAwards.push(a);
+    }
+
+    const retention = extracted ? 1.0 : 0.4;
+    const rawStd = Math.round((26 + floors * 38 + Math.min(85, input.score / 28)) * riskMult);
+    const rawRare = floors >= 1 ? Math.round((22 + floors * 34 + bosses * 18) * riskMult) : Math.round(input.score / 60);
+    const rawHolo = floors >= 2 ? Math.round((floors * 26 + bosses * 34) * riskMult) : 0;
+
+    shardsEarned.standard = Math.max(10, Math.round(rawStd * retention));
+    shardsEarned.rare = Math.round(rawRare * retention);
+    shardsEarned.holo = Math.round(rawHolo * retention);
+
+    state.keyShards.standard += shardsEarned.standard;
+    state.keyShards.rare += shardsEarned.rare;
+    state.keyShards.holo += shardsEarned.holo;
+
+    const runCrates: LootBoxTier[] = [...(input.unbankedCrates ?? [])];
+    if (extracted) {
+      if (floors >= 3) runCrates.push('holo_gold');
+      else if (floors >= 2 && runCrates.length === 0) runCrates.push('rare');
+      for (const tier of runCrates) {
+        state.lootBoxes[tier] = (state.lootBoxes[tier] || 0) + 1;
+        bankedBoxes.push(tier);
+      }
+    } else {
+      forfeitedBoxesCount = runCrates.length;
+    }
+
+    const medQty = Math.max(1, floors);
+    state.supplies.medkit = (state.supplies.medkit || 0) + medQty;
+    suppliesEarned.push({ id: 'medkit', qty: medQty });
+    emitWorldTicker(
+      extracted
+        ? `⚡ Warp-Extracted Floor ${floors} in Crypt of Sparks 3D (+${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} Shards)!`
+        : `⚡ Reactor Crypt run ended · +${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} recovery Key Shards!`
+    );
+  } else if (input.gameId === 'starfall-blitz') {
+    const goals = input.goals || 0;
+    const wins = input.matchesWon || 0;
+    const tierReached = input.championshipTier || 1;
+    state.stats.starfallGoals = (state.stats.starfallGoals || 0) + goals;
+    state.stats.starfallWins = (state.stats.starfallWins || 0) + wins;
+    if (tierReached > (state.stats.starfallMaxTier || 0)) state.stats.starfallMaxTier = tierReached;
+    bumpBountyMetric(state, 'starfall_goals', goals, 'add');
+    bumpBountyMetric(state, 'starfall_wins', wins, 'add');
+
+    if (goals >= 3) {
+      const a = grantAward(state, 'starfall_hattrick');
+      if (a) extraAwards.push(a);
+    }
+    if (wins >= 3 || (extracted && tierReached >= 3)) {
+      const a = grantAward(state, 'starfall_champion');
+      if (a) extraAwards.push(a);
+    }
+
+    const retention = extracted ? 1.0 : 0.4;
+    const rawStd = Math.round((24 + goals * 18 + wins * 34) * riskMult);
+    const rawRare = Math.round((12 + wins * 36 + goals * 10) * riskMult);
+    const rawHolo = wins >= 2 ? Math.round((wins * 32 + tierReached * 28) * riskMult) : 0;
+
+    shardsEarned.standard = Math.max(10, Math.round(rawStd * retention));
+    shardsEarned.rare = Math.round(rawRare * retention);
+    shardsEarned.holo = Math.round(rawHolo * retention);
+
+    state.keyShards.standard += shardsEarned.standard;
+    state.keyShards.rare += shardsEarned.rare;
+    state.keyShards.holo += shardsEarned.holo;
+
+    const runCrates: LootBoxTier[] = [...(input.unbankedCrates ?? [])];
+    if (extracted) {
+      if (wins >= 3) runCrates.push('holo_gold');
+      else if (wins >= 2 && runCrates.length === 0) runCrates.push('rare');
+      for (const tier of runCrates) {
+        state.lootBoxes[tier] = (state.lootBoxes[tier] || 0) + 1;
+        bankedBoxes.push(tier);
+      }
+    } else {
+      forfeitedBoxesCount = runCrates.length;
+    }
+
+    state.supplies.snack_ration = (state.supplies.snack_ration || 0) + Math.max(1, wins + 1);
+    suppliesEarned.push({ id: 'snack_ration', qty: Math.max(1, wins + 1) });
+    emitWorldTicker(
+      extracted
+        ? `⚽ Starfall Blitz 3D Gauntlet Banked (${wins}W · ${goals}G · +${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} Shards)!`
+        : `⚽ Starfall Blitz 3D match finished · +${shardsEarned.standard + shardsEarned.rare + shardsEarned.holo} Key Shards!`
+    );
   }
 
   const boxEarned: LootBoxTier | null = bankedBoxes.includes('holo_gold')

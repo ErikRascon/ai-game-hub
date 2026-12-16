@@ -26,9 +26,14 @@ export type SfxId =
   | 'grenade'
   | 'bounce'
   | 'pod_crack'
-  | 'forge_crate';
+  | 'forge_crate'
+  | 'crypt_slash'
+  | 'boon_pick'
+  | 'kick_shot'
+  | 'goal_horn'
+  | 'whistle';
 
-export type AmbientSceneId = 'park' | 'starship' | 'outpost' | 'vault';
+export type AmbientSceneId = 'park' | 'starship' | 'outpost' | 'vault' | 'crypt' | 'arena';
 
 export interface AudioPrefs {
   sfxEnabled: boolean;
@@ -155,7 +160,7 @@ function encodeMonoWavBlobUrl(samples: Float32Array, sampleRate: number): string
   return url;
 }
 
-function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'vault' | 'weather'): Howl | null {
+function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'vault' | 'crypt' | 'arena' | 'weather'): Howl | null {
   if (typeof window === 'undefined' || typeof URL === 'undefined') return null;
   const key = `ambient_${kind}`;
   const existing = howlRegistry.get(key);
@@ -206,6 +211,22 @@ function buildAmbientHowl(kind: 'park' | 'starship' | 'outpost' | 'vault' | 'wea
       const air = (Math.random() * 2 - 1) * 0.02;
       lp = lp * 0.96 + air * 0.04;
       buf[i] = (sub + fifth + bell + glass) * swell + lp;
+    } else if (kind === 'crypt') {
+      // Deep Reactor Crypt arcane bass pulse + metallic echo shimmer
+      const sub = Math.sin(2 * Math.PI * 44.0 * t) * 0.28;
+      const minor = Math.sin(2 * Math.PI * 130.81 * t + 0.5) * 0.11 * (0.6 + 0.4 * Math.sin(phase * 2));
+      const spark = Math.sin(2 * Math.PI * 311.13 * t) * 0.04 * Math.max(0, Math.cos(phase * 3));
+      const air = (Math.random() * 2 - 1) * 0.04;
+      lp = lp * 0.93 + air * 0.07;
+      buf[i] = (sub + minor + spark) * swell + lp;
+    } else if (kind === 'arena') {
+      // High-energy Cyber-Stadium synth bassline hum + crowd wash
+      const beat = 0.72 + 0.28 * Math.sin(phase * 4);
+      const sub = Math.sin(2 * Math.PI * 82.41 * t) * 0.22 * beat;
+      const chord = Math.sin(2 * Math.PI * 246.94 * t) * 0.09 + Math.sin(2 * Math.PI * 329.63 * t) * 0.06;
+      const crowd = (Math.random() * 2 - 1) * 0.045;
+      lp = lp * 0.9 + crowd * 0.1;
+      buf[i] = (sub + chord * beat) * 0.85 + lp;
     } else {
       // Soft filtered rain / wind noise bed
       const white = Math.random() * 2 - 1;
@@ -230,6 +251,8 @@ function syncAmbientPlayback(prefs: AudioPrefs) {
   const ship = howlRegistry.get('ambient_starship');
   const outpost = howlRegistry.get('ambient_outpost');
   const vault = howlRegistry.get('ambient_vault');
+  const crypt = howlRegistry.get('ambient_crypt');
+  const arena = howlRegistry.get('ambient_arena');
   const weather = howlRegistry.get('ambient_weather');
   const baseVol = Math.min(0.32, 0.22 * prefs.masterVolume);
 
@@ -238,6 +261,8 @@ function syncAmbientPlayback(prefs: AudioPrefs) {
     ship?.fade(ship.volume(), 0, 450);
     outpost?.fade(outpost.volume(), 0, 450);
     vault?.fade(vault.volume(), 0, 450);
+    crypt?.fade(crypt.volume(), 0, 450);
+    arena?.fade(arena.volume(), 0, 450);
     weather?.fade(weather.volume(), 0, 450);
     return;
   }
@@ -247,6 +272,8 @@ function syncAmbientPlayback(prefs: AudioPrefs) {
     ['starship', ship],
     ['outpost', outpost],
     ['vault', vault],
+    ['crypt', crypt],
+    ['arena', arena],
   ];
   for (const [id, h] of scenes) {
     if (!h) continue;
@@ -260,7 +287,7 @@ function syncAmbientPlayback(prefs: AudioPrefs) {
 
   if (weather) {
     const targetW =
-      weatherBedActive && desiredAmbientScene !== 'outpost' && desiredAmbientScene !== 'vault'
+      weatherBedActive && (desiredAmbientScene === 'park' || desiredAmbientScene === 'starship')
         ? baseVol * 0.72
         : 0;
     if (targetW > 0 && !weather.playing()) weather.play();
@@ -312,7 +339,7 @@ export function stopAmbientAudio(): void {
   desiredAmbientScene = null;
   activeAmbientScene = null;
   weatherBedActive = false;
-  for (const key of ['ambient_park', 'ambient_starship', 'ambient_outpost', 'ambient_vault', 'ambient_weather']) {
+  for (const key of ['ambient_park', 'ambient_starship', 'ambient_outpost', 'ambient_vault', 'ambient_crypt', 'ambient_arena', 'ambient_weather']) {
     const h = howlRegistry.get(key);
     if (h) {
       h.fade(h.volume(), 0, 350);
@@ -488,6 +515,27 @@ export function playSfx(id: SfxId, volumeScale = 1): void {
     case 'forge_crate':
       playSynthTone(ctx, 310, 620, 0.16, 'triangle', vol * 0.85);
       playSynthTone(ctx, 620, 1240, 0.24, 'sine', vol * 0.82, 0.1);
+      break;
+    case 'crypt_slash':
+      playSynthTone(ctx, 420 * pitchJitter, 980 * pitchJitter, 0.09, 'sawtooth', vol * 0.65);
+      playSynthTone(ctx, 680 * pitchJitter, 240 * pitchJitter, 0.08, 'triangle', vol * 0.45, 0.03);
+      break;
+    case 'boon_pick':
+      playSynthTone(ctx, 523.25, 783.99, 0.13, 'triangle', vol * 0.8);
+      playSynthTone(ctx, 783.99, 1174.66, 0.22, 'sine', vol * 0.85, 0.08);
+      break;
+    case 'kick_shot':
+      playSynthTone(ctx, 210 * pitchJitter, 78 * pitchJitter, 0.11, 'triangle', vol * 0.92);
+      playSynthTone(ctx, 520 * pitchJitter, 280 * pitchJitter, 0.07, 'sine', vol * 0.55, 0.015);
+      break;
+    case 'goal_horn':
+      playSynthTone(ctx, 261.63, 392.0, 0.22, 'sawtooth', vol * 0.85);
+      playSynthTone(ctx, 392.0, 523.25, 0.34, 'triangle', vol * 0.9, 0.1);
+      playSynthTone(ctx, 523.25, 1046.5, 0.36, 'sine', vol * 0.75, 0.22);
+      break;
+    case 'whistle':
+      playSynthTone(ctx, 1850 * pitchJitter, 2100 * pitchJitter, 0.14, 'sine', vol * 0.55);
+      playSynthTone(ctx, 2100 * pitchJitter, 1780 * pitchJitter, 0.16, 'sine', vol * 0.5, 0.12);
       break;
   }
 }

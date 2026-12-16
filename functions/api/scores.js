@@ -1,6 +1,7 @@
 const ALLOWED_GAMES = new Set([
   'crypt-of-sparks',
   'deadblock-outpost',
+  'starfall-blitz',
   'crt-overload',
   'turf-blitz',
   'stacker-tower',
@@ -27,6 +28,7 @@ const ALLOWED_GAMES = new Set([
 const MAX_SCORE_BY_GAME = {
   'crypt-of-sparks': 10000000,
   'deadblock-outpost': 10000000,
+  'starfall-blitz': 10000000,
   'crt-overload': 5000000,
   'turf-blitz': 5000000,
   'stacker-tower': 500000,
@@ -151,7 +153,7 @@ export async function onRequestPost({ env, request }) {
     return json({ error: 'Unsupported game for leaderboard' }, 400);
   }
 
-  const initials = String(body?.initials || '')
+  const initials = String(body?.initials || body?.tag || '')
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')

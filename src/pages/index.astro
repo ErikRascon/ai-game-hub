@@ -1,12 +1,69 @@
-﻿---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import SpriteWorldHabitat from '../components/SpriteWorldHabitat';
 ---
-
-<BaseLayout
-  title="Living Sanctuary · Vibe Park & Starship Odyssey"
-  description="Explore the Living Sprite Sanctuary, equip 5-slot visual gear in the 3D Loot Vault, and defend Deadblock Outpost."
-  gameClientMode={true}
->
-  <SpriteWorldHabitat client:load heroMode fullViewport />
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { ARCADE_SPRITES, getSpriteSvgDataUri } from '../lib/sprites';
+const games = [
+  ['/play','Deadblock Outpost','Survival','Rescue sprites and hold the line through the night.','#ffbf62'],
+  ['/crypt','Crypt of Sparks','Dungeon • Preview','Explore the crypt or take on the daily challenge.','#ba9aff'],
+  ['/starfall','Starfall Blitz','Arena • Preview','Step into the arena for a quick run.','#66ddff']
+];
+const club = import.meta.env.PUBLIC_VIBE_CLUB_URL;
+---
+<BaseLayout title="VibeArcade | Game library" description="Play Deadblock Outpost, Crypt of Sparks and Starfall Blitz or visit your sprite sanctuary.">
+<div class="library">
+  <header>
+    <div><small>VIBE ARCADE</small><h1>Choose your game</h1>
+    <a href="/sanctuary">Visit the Sanctuary →</a></div>
+    <img width="160" height="160" alt="" src={getSpriteSvgDataUri(ARCADE_SPRITES[0])}/>
+  </header>
+  <section aria-label="Games">
+    {games.map(([path,name,genre,desc,color],i)=>(
+      <article style={'--accent:'+color}>
+        <a href={path}>
+          <div class="stage"><img width="126" height="126" alt="" src={getSpriteSvgDataUri(ARCADE_SPRITES[3+i*3])}/></div>
+          <small>{genre}</small><h2>{name}</h2><p>{desc}</p><strong>Play now ↗</strong>
+        </a>
+        <button aria-label={'Favorite '+name} aria-pressed="false" data-game={path}>☆</button>
+      </article>
+    ))}
+  </section>
+  <aside>Stars mark your favorites on this device. {club?.startsWith('https://') && <a href={club}>Support the arcade with Vibe Club ↗</a>}</aside>
+</div>
 </BaseLayout>
+<script>
+  document.addEventListener('astro:page-load',()=>{
+    document.querySelectorAll<HTMLButtonElement>('button[data-game]').forEach(button=>{
+      const key='arcade:favorite:'+button.dataset.game;
+      function render(saved:boolean){
+        button.setAttribute('aria-pressed',String(saved));
+        button.textContent=saved?'★':'☆';
+      }
+      try { render(localStorage.getItem(key)==='1'); } catch {}
+      button.onclick=()=>{
+        const saved=button.getAttribute('aria-pressed')!=='true';
+        render(saved);
+        try {localStorage.setItem(key,saved?'1':'0');} catch {button.title='Available for this visit only';}
+      };
+    });
+  });
+</script>
+<style>
+.library{color:white;--accent:#64f5ce}
+header,article{border:1px solid #ffffff24;border-radius:24px;overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;padding:clamp(20px,4vw,44px);background:radial-gradient(circle at 85% 60%,#25696c,transparent 33%),linear-gradient(115deg,#191544,#10112b)}
+header img{width:min(25%,160px);filter:drop-shadow(0 10px 15px #0006)}
+h1{font-size:clamp(28px,5vw,55px);letter-spacing:-.055em;font-weight:900;line-height:1.05;margin:12px 0 22px}
+header a,aside a{color:var(--accent);font-weight:700}
+small{color:var(--accent);font-size:11px;letter-spacing:.15em;text-transform:uppercase;font-weight:800}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;margin:24px 0}
+article{position:relative;background:#14132b}
+article:hover,article:focus-within{border-color:var(--accent)}
+article a{display:flex;flex-direction:column;padding:20px;height:100%}
+.stage{display:grid;place-items:center;margin:-20px -20px 20px;height:178px;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 45%,transparent),transparent 68%),repeating-linear-gradient(135deg,#ffffff07 0 2px,transparent 2px 14px)}
+.stage img{filter:drop-shadow(0 12px 7px #07071d88)}
+button{position:absolute;right:12px;top:12px;border-radius:50%;background:#09091eda;width:44px;height:44px;font-size:26px;cursor:pointer}
+button[aria-pressed=true]{color:#ffce58}
+h2{font-size:22px;font-weight:800;letter-spacing:-.04em;margin:6px 0}
+p,aside{color:#bebdd6;font-size:14px;line-height:1.6}
+strong{background:var(--accent);color:#0a0921;border-radius:12px;text-align:center;padding:11px;margin-top:auto}
+p{padding-bottom:22px}
+</style>

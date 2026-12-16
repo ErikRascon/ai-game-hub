@@ -137,7 +137,7 @@ export default function GameClientChrome() {
   const navTabs = [
     {
       href: '/',
-      label: 'Sanctuary',
+      label: 'Arcade',
       icon: Trees,
       active: pathname === '/',
       activeClass: 'bg-emerald-400 text-slate-950 shadow-[0_0_16px_rgba(52,211,153,0.45)]',

@@ -24,7 +24,7 @@ export interface GearItem {
   perks: GearPerks;
   exclusiveSource?: string;
   bossDrop?: boolean;
-  bossSource?: 'deadblock-outpost';
+  bossSource?: 'deadblock-outpost' | 'crypt-of-sparks' | 'starfall-blitz';
 }
 
 export type SpriteGearLoadout = Partial<Record<GearSlot, string>>;
@@ -194,9 +194,9 @@ export const GEAR_CATALOG: readonly GearItem[] = [
     accentColor: '#ef4444',
     shopCost: 280,
     perks: { warmth: 38, defense: 34, speedPct: 16, miningPct: 22, carryBonus: 1 },
-    exclusiveSource: 'Outpost Apex Boss Drop · Cinder Siege',
+    exclusiveSource: 'Crypt of Sparks 3D Boss Drop · Cinder Warden',
     bossDrop: true,
-    bossSource: 'deadblock-outpost',
+    bossSource: 'crypt-of-sparks',
   },
 
   // ================= SHOULDERS (6) =================
@@ -662,8 +662,18 @@ export function getGearBySlot(slot: GearSlot): GearItem[] {
   return GEAR_CATALOG.filter((g) => g.slot === slot);
 }
 
-export function getBossGearBySource(source: 'deadblock-outpost'): GearItem[] {
-  return GEAR_CATALOG.filter((g) => g.bossDrop && g.bossSource === source);
+export function getBossGearBySource(
+  source: 'deadblock-outpost' | 'crypt-of-sparks' | 'starfall-blitz'
+): GearItem[] {
+  if (source === 'starfall-blitz') {
+    const picks = ['holo_crown', 'pixel_jetpack', 'starlight_slacks']
+      .map((id) => GEAR_MAP.get(id))
+      .filter((g): g is GearItem => Boolean(g));
+    return picks;
+  }
+  const exact = GEAR_CATALOG.filter((g) => g.bossDrop && g.bossSource === source);
+  if (exact.length > 0) return exact;
+  return GEAR_CATALOG.filter((g) => g.bossDrop);
 }
 
 export function computeSpriteGearStats(loadout?: SpriteGearLoadout | null): GearPerks & { equippedCount: number } {
